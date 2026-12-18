@@ -256,7 +256,6 @@
     const blinkCount = all.filter(c => c.isBlink || c.blinkPattern).length;
 
     const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-    setEl('drawerCountAll', all.length);
     setEl('drawerCountAc', acCount);
     setEl('drawerCountWasher', washerCount);
     setEl('drawerCountFridge', fridgeCount);
@@ -273,9 +272,7 @@
   function updateDrawerActiveUI() {
     document.querySelectorAll('.drawer-item[data-drawer-nav]').forEach(btn => {
       const nav = btn.dataset.drawerNav;
-      let isActive = false;
-      if (state.activeTab === 'home' && nav === 'home') isActive = true;
-      else if (state.activeTab === 'search' && !state.blinkOnly && state.selectedDevice === nav) isActive = true;
+      const isActive = state.activeTab === 'search' && !state.blinkOnly && state.selectedDevice === nav;
       btn.classList.toggle('active', isActive);
     });
 
@@ -2298,6 +2295,15 @@
     // Left Drawer open/close & navigation
     document.getElementById('btnOpenDrawer').addEventListener('click', openDrawer);
     document.getElementById('btnCloseDrawer').addEventListener('click', closeDrawer);
+    ['btnDrawerGoHome', 'btnDrawerTitleGoHome'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('click', () => {
+          closeDrawer();
+          switchTab('home');
+        });
+      }
+    });
     const drawerOverlay = document.getElementById('sideDrawer');
     drawerOverlay.addEventListener('click', (e) => {
       if (e.target === drawerOverlay) closeDrawer();
@@ -2307,11 +2313,7 @@
       btn.addEventListener('click', () => {
         const nav = btn.dataset.drawerNav;
         closeDrawer();
-        if (nav === 'home') {
-          switchTab('home');
-        } else {
-          goToDeviceCategory(nav, false);
-        }
+        goToDeviceCategory(nav, false);
       });
     });
 

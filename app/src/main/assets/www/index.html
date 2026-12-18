@@ -18,8 +18,8 @@
   <!-- ==================== TOP APP BAR ==================== -->
   <header class="app-header">
     <button class="brand-logo" id="btnOpenDrawer" aria-label="Mở menu danh mục">
-      <div class="logo-badge">
-        ❄️
+      <div class="logo-badge logo-badge-img">
+        <img src="icons/icon-192.png" alt="Sổ Tay HVAC" class="app-logo-img" />
         <span class="logo-menu-dot">☰</span>
       </div>
       <div class="brand-title">
@@ -38,9 +38,15 @@
     <aside class="drawer-panel" aria-label="Menu chính">
       <div class="drawer-header">
         <div class="drawer-brand">
-          <div class="logo-badge">❄️</div>
+          <button type="button" class="drawer-home-icon-btn" id="btnDrawerGoHome" aria-label="Về Trang chủ">
+            <div class="logo-badge logo-badge-img">
+              <img src="icons/icon-192.png" alt="Sổ Tay HVAC" class="app-logo-img" />
+            </div>
+          </button>
           <div>
-            <strong>Sổ Tay HVAC</strong>
+            <button type="button" class="drawer-home-title-btn" id="btnDrawerTitleGoHome" aria-label="Về Trang chủ">
+              <strong>Sổ Tay HVAC</strong>
+            </button>
             <div class="drawer-ver-row">
               <span class="drawer-ver-text" id="drawerVersionText">v1.8.0</span>
               <button type="button" class="drawer-update-btn" id="btnCheckUpdate" aria-label="Kiểm tra cập nhật">↻ Update</button>
@@ -52,14 +58,6 @@
 
       <nav class="drawer-menu">
         <div class="drawer-section-label">Danh mục chính</div>
-
-        <button class="drawer-item active" data-drawer-nav="home">
-          <span class="drawer-item-left">
-            <span class="drawer-item-icon">🏠</span>
-            <span>Trang Chủ</span>
-          </span>
-          <span class="drawer-count" id="drawerCountAll">0</span>
-        </button>
 
         <button class="drawer-item" data-drawer-nav="ac">
           <span class="drawer-item-left">
