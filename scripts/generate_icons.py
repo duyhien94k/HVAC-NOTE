@@ -21,6 +21,16 @@ SIZES = {
     "mipmap-xxxhdpi": 192,
 }
 
+ADAPTIVE_SIZES = {
+    "mipmap-mdpi": 108,
+    "mipmap-hdpi": 162,
+    "mipmap-xhdpi": 216,
+    "mipmap-xxhdpi": 324,
+    "mipmap-xxxhdpi": 432,
+}
+
+BG_RGB = (17, 45, 75)  # #112D4B matching @color/ic_launcher_background
+
 
 def paeth(a, b, c):
     p = a + b - c
@@ -120,25 +130,43 @@ def write_png(path, width, height, rgba_bytes):
         f.write(png)
 
 
-def downsample_rgba(src_w, src_h, src_rgba, dst_sz, opaque_square=False):
-    if src_w == dst_sz and src_h == dst_sz and not opaque_square:
+def downsample_rgba(src_w, src_h, src_rgba, dst_sz, opaque_square=False, content_scale=1.0):
+    if src_w == dst_sz and src_h == dst_sz and not opaque_square and abs(content_scale - 1.0) < 1e-6:
         return src_rgba
 
     buf = bytearray(dst_sz * dst_sz * 4)
-    scale_x = src_w / dst_sz
-    scale_y = src_h / dst_sz
-    bg_r, bg_g, bg_b = 11, 35, 62
+    bg_r, bg_g, bg_b = BG_RGB
+    if opaque_square:
+        for i in range(0, len(buf), 4):
+            buf[i] = bg_r
+            buf[i + 1] = bg_g
+            buf[i + 2] = bg_b
+            buf[i + 3] = 255
+
+    draw_sz = dst_sz * content_scale
+    offset = (dst_sz - draw_sz) / 2.0
 
     for dy in range(dst_sz):
-        sy0 = dy * scale_y
-        sy1 = (dy + 1) * scale_y
-        iy0 = int(sy0)
+        ny0 = (dy - offset) / draw_sz
+        ny1 = (dy + 1 - offset) / draw_sz
+        if ny1 <= 0.0 or ny0 >= 1.0:
+            continue
+        sy0 = max(0.0, ny0) * src_h
+        sy1 = min(1.0, ny1) * src_h
+        iy0 = max(0, int(sy0))
         iy1 = min(src_h - 1, int(sy1))
+        cov_y = min(1.0, (min(1.0, ny1) - max(0.0, ny0)) * draw_sz)
+
         for dx in range(dst_sz):
-            sx0 = dx * scale_x
-            sx1 = (dx + 1) * scale_x
-            ix0 = int(sx0)
+            nx0 = (dx - offset) / draw_sz
+            nx1 = (dx + 1 - offset) / draw_sz
+            if nx1 <= 0.0 or nx0 >= 1.0:
+                continue
+            sx0 = max(0.0, nx0) * src_w
+            sx1 = min(1.0, nx1) * src_w
+            ix0 = max(0, int(sx0))
             ix1 = min(src_w - 1, int(sx1))
+            cov_x = min(1.0, (min(1.0, nx1) - max(0.0, nx0)) * draw_sz)
 
             ar = ag = ab = aa = wsum = 0.0
             for sy in range(iy0, iy1 + 1):
@@ -161,7 +189,7 @@ def downsample_rgba(src_w, src_h, src_rgba, dst_sz, opaque_square=False):
 
             idx = (dy * dst_sz + dx) * 4
             if aa > 1e-6 and wsum > 0:
-                alpha = min(1.0, aa / wsum)
+                alpha = min(1.0, (aa / wsum) * cov_x * cov_y)
                 r = ar / aa
                 g = ag / aa
                 b = ab / aa
@@ -190,15 +218,21 @@ if __name__ == "__main__":
 
     for folder, sz in SIZES.items():
         out = os.path.join(BASE_RES, folder, "ic_launcher.png")
-        write_png(out, sz, sz, downsample_rgba(src_w, src_h, src_rgba, sz))
+        write_png(out, sz, sz, downsample_rgba(src_w, src_h, src_rgba, sz, opaque_square=True))
+        print(f"Generated {out} ({sz}x{sz})")
+
+    for folder, sz in ADAPTIVE_SIZES.items():
+        out = os.path.join(BASE_RES, folder, "ic_launcher_foreground.png")
+        write_png(out, sz, sz, downsample_rgba(src_w, src_h, src_rgba, sz, opaque_square=False, content_scale=0.68))
         print(f"Generated {out} ({sz}x{sz})")
 
     pwa_targets = [
-        ("icon-192.png", 192, False),
-        ("icon-512.png", 512, False),
-        ("apple-touch-icon.png", 180, True),
+        ("icon-192.png", 192, True, 1.0),
+        ("icon-512.png", 512, True, 1.0),
+        ("icon-512-maskable.png", 512, True, 0.76),
+        ("apple-touch-icon.png", 180, True, 1.0),
     ]
-    for fname, sz, sq in pwa_targets:
+    for fname, sz, sq, sc in pwa_targets:
         out = os.path.join(PWA_ICONS_DIR, fname)
-        write_png(out, sz, sz, downsample_rgba(src_w, src_h, src_rgba, sz, opaque_square=sq))
+        write_png(out, sz, sz, downsample_rgba(src_w, src_h, src_rgba, sz, opaque_square=sq, content_scale=sc))
         print(f"Generated {out} ({sz}x{sz})")

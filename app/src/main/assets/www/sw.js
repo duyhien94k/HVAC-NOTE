@@ -9,6 +9,7 @@ const CORE_ASSETS = [
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './icons/icon-512-maskable.png',
   './icons/apple-touch-icon.png',
   './data/brands.js',
   './data/taxonomy.js',

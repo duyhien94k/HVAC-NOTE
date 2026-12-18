@@ -1054,6 +1054,34 @@
     renderRemoteBrandList();
   }
 
+  function parseBrandCheckSections(b) {
+    if (Array.isArray(b.checkSections) && b.checkSections.length) {
+      return b.checkSections;
+    }
+    const raw = String(b.checkMethod || '').trim();
+    if (!raw) return [];
+    const lines = raw.split(/\r?\n+/).map(s => s.trim()).filter(Boolean);
+    if (lines.length > 1) {
+      return lines.map(line => {
+        const m = line.match(/^([^:]{2,36}):\s*(.+)$/);
+        if (m) {
+          const title = m[1].trim();
+          const low = normalizeVi(title);
+          let icon = '📋';
+          let color = '#0EA5E9';
+          if (low.includes('may giat')) { icon = '🫧'; color = '#8B5CF6'; }
+          else if (low.includes('tu lanh')) { icon = '🧊'; color = '#10B981'; }
+          else if (low.includes('den') || low.includes('nhay') || low.includes('bo ')) { icon = '💡'; color = '#F59E0B'; }
+          else if (low.includes('chiller') || low.includes('vrv') || low.includes('cong nghiep')) { icon = '🏭'; color = '#06B6D4'; }
+          else if (low.includes('may lanh') || low.includes('dieu hoa')) { icon = '❄️'; color = '#0EA5E9'; }
+          return { icon, title, color, steps: [m[2].trim()] };
+        }
+        return { icon: '📋', title: 'Hướng dẫn kiểm tra', color: b.color || '#0EA5E9', steps: [line] };
+      });
+    }
+    return [{ icon: '📋', title: 'Hướng dẫn gọi mã & đọc đèn', color: b.color || '#0EA5E9', steps: [raw] }];
+  }
+
   function showBrandCheckTip(brandId) {
     const b = getBrandInfo(brandId);
     if (!b) return;
@@ -1065,15 +1093,32 @@
       </div>
     ` : '';
 
+    const sections = parseBrandCheckSections(b);
+    const sectionsHtml = sections.length
+      ? `<div class="brand-tip-sections">
+          ${sections.map(sec => `
+            <div class="brand-tip-card" style="--tip-accent:${escapeHtml(sec.color || b.color || '#0EA5E9')};">
+              <div class="brand-tip-card-head">
+                <span class="brand-tip-card-icon">${escapeHtml(sec.icon || '📋')}</span>
+                <span class="brand-tip-card-title">${escapeHtml(sec.title || 'Hướng dẫn')}</span>
+              </div>
+              <ul class="brand-tip-steps">
+                ${(sec.steps || []).map(st => `<li>${escapeHtml(st)}</li>`).join('')}
+              </ul>
+            </div>
+          `).join('')}
+        </div>`
+      : `<div class="brand-tip-empty">Chưa có hướng dẫn chi tiết cho hãng này.</div>`;
+
     document.getElementById('brandTipBody').innerHTML = `
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+      <div class="brand-tip-header">
         ${getBrandLogoHtml(b, 'brand-logo-inline')}
-        <span class="brand-tag" style="background:${b.color};font-size:13px;padding:4px 10px;">${escapeHtml(b.name)}</span>
-        <span style="font-size:13px;color:var(--text-secondary);">${escapeHtml(b.category || '')}</span>
+        <div class="brand-tip-meta">
+          <div class="brand-tip-brand">${escapeHtml(b.name)}</div>
+          ${b.category ? `<div class="brand-tip-cat">${escapeHtml(b.category)}</div>` : ''}
+        </div>
       </div>
-      <div class="detail-list" style="margin-bottom:14px;">
-        <li style="line-height:1.55;">${escapeHtml(b.checkMethod || 'Chưa có hướng dẫn chi tiết cho hãng này.')}</li>
-      </div>
+      ${sectionsHtml}
       <button class="btn btn-primary btn-block" id="btnFilterThisBrand">🔎 Xem toàn bộ mã lỗi ${escapeHtml(b.name)}</button>
       ${customActions}
     `;
