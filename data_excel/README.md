@@ -10,13 +10,15 @@ Cây thư mục chuẩn được phân cấp theo **Thiết bị → Hãng → L
 - `cam_bien/`:
   - `may_lanh/`, `tu_lanh/`, `bang_ntc/`: chứa `ma_loi_chung.xlsx` bảng tổng hợp thông số cảm biến theo hãng và bảng điện trở NTC.
 - `remote/`:
-  - `dong_remote/danh_sach_remote.xlsx`: danh sách các dòng remote đa năng (`Chunghop`, `Qunda`, `Huayu`...) kèm hướng dẫn nhập mã thủ công và dò tự động.
-  - `theo_hang/<hang>/ma_remote.xlsx`: bảng mã remote đa năng theo từng hãng điều hòa (`daikin/`, `panasonic/`, `mitsubishi_electric/`, `mitsubishi_heavy/`, ...). Có thể thêm thư mục hãng mới hoặc file `.xlsx` trực tiếp trong `theo_hang/`.
+  - Chia theo **thư mục hãng remote** (`chunghop/`, `qunda/`, `huayu/`, ...), không cần chia thư mục riêng theo từng hãng máy lạnh.
+  - Mỗi hãng remote chứa file `ma_remote.xlsx` (hoặc `<ten_model_remote>.xlsx` nếu một hãng có nhiều dòng remote) gồm 2 sheet:
+    - `ThongTin_Remote`: thông tin dòng remote và hướng dẫn nhập mã thủ công / dò tự động.
+    - `BangMa`: bảng mã của tất cả hãng điều hòa áp dụng cho dòng remote đó (`brand`, `code`, `aliases`, `popular`, `tip`).
 
 ## Quy tắc khi thêm dữ liệu mới
 
-1. Có thể tạo thêm thư mục hãng hoặc loại máy mới (VD: `may_lanh/daikin/ap_tran/`, `may_giat/hang_moi/cua_ngang/`, hoặc `remote/theo_hang/hang_moi/ma_remote.xlsx`) hoặc file `<model>.xlsx` mới trong thư mục loại máy.
-2. Khi nhập dòng mới trong Excel, các cột `id`, `group`, `brand`, `deviceType`, `systemType`, `machineType`, `model` (hoặc `brand`/`label` với remote) có thể để trống — script sẽ tự suy ra từ đường dẫn thư mục, tên file hoặc `dong_remote`.
+1. Có thể tạo thêm thư mục hãng hoặc loại máy mới (VD: `may_lanh/daikin/ap_tran/`, `may_giat/hang_moi/cua_ngang/`, hoặc `remote/hang_remote_moi/ma_remote.xlsx`) hoặc file `<model>.xlsx` mới trong thư mục loại máy.
+2. Khi nhập dòng mới trong Excel, các cột `id`, `group`, `brand`, `deviceType`, `systemType`, `machineType`, `model` có thể để trống — script sẽ tự suy ra từ đường dẫn thư mục, tên file hoặc sheet `ThongTin_Remote`.
 3. Chạy đồng bộ để cập nhật dữ liệu vào ứng dụng:
    ```bash
    python3 scripts/excel_sync.py --build

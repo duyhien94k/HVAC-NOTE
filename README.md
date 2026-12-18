@@ -52,8 +52,8 @@ data_excel/
 │   ├── tu_lanh/      (ma_loi_chung.xlsx - trị số đầu dò Tủ lạnh)
 │   └── bang_ntc/     (ma_loi_chung.xlsx - bảng điện trở NTC -15°C → 50°C)
 └── remote/
-    ├── dong_remote/  (danh_sach_remote.xlsx - Chunghop, Qunda, Huayu & hướng dẫn cài đặt)
-    └── theo_hang/    (<hang>/ma_remote.xlsx - bảng mã remote đa năng theo từng hãng)
+    └── <hang_remote>/ (chunghop/, qunda/, huayu/, ...)
+        └── ma_remote.xlsx (2 sheet: ThongTin_Remote & BangMa tất cả hãng điều hòa)
 ```
 
 - `scripts/excel_sync.py` — Công cụ đồng bộ 2 chiều cây thư mục Excel ↔ JS (không cần cài thêm thư viện ngoài):

@@ -79,7 +79,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "740 – 759, 751 – 774"
       }
     ],
@@ -102,7 +102,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "660 – 689, 690 – 705"
       }
     ],
@@ -125,7 +125,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "551 – 599, 589 – 635"
       }
     ],
@@ -148,7 +148,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "551 – 599, 589 – 635"
       }
     ],
@@ -171,7 +171,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "600 – 609, 636 – 645"
       }
     ],
@@ -194,7 +194,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "610 – 629, 646 – 665"
       }
     ],
@@ -217,7 +217,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "630 – 639, 666 – 675, 950 – 951"
       }
     ],
@@ -240,7 +240,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "000 – 019, 020 – 039"
       }
     ],
@@ -263,7 +263,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "038 – 059"
       }
     ],
@@ -286,7 +286,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "040 – 059, 098, 180 – 189"
       }
     ],
@@ -309,7 +309,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "500 – 550, 860"
       }
     ],
@@ -332,7 +332,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "180 – 199, 090"
       }
     ],
@@ -355,7 +355,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "040 – 059, 180 – 199"
       }
     ],
@@ -378,7 +378,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "278 – 280, 040 – 059"
       }
     ],
@@ -401,7 +401,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "690 – 699, 706 – 718, 890 – 899"
       }
     ],
@@ -424,7 +424,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "059 – 079, 934, 947"
       }
     ],
@@ -447,7 +447,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "080 – 099"
       }
     ],
@@ -459,14 +459,14 @@ window.HVAC_REMOTE_BRANDS = [
     "popular": false,
     "codes": [
       {
-        "modelId": "qunda_kt9018e",
-        "label": "Qunda KT-9018E / KT-E08 / KT-518",
-        "code": "Chunlan: 0345–0350, 0453 • Aucma: 0288–0296 • Philco: 0210–0211, 0487–0490"
-      },
-      {
         "modelId": "chunghop_k1028e",
         "label": "Chunghop K-1028E / K-1088E / K-2080E",
         "code": "Dò tự động (000 – 999)"
+      },
+      {
+        "modelId": "qunda_kt9018e",
+        "label": "Qunda KT-9018E / KT-E08 / KT-518",
+        "code": "Chunlan: 0345–0350, 0453 • Aucma: 0288–0296 • Philco: 0210–0211, 0487–0490"
       }
     ],
     "tip": "Các hãng ít gặp nên dùng mã Qunda hoặc dò tự động để tìm nhanh nhất."
@@ -488,7 +488,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "332 – 333"
       }
     ],
@@ -511,7 +511,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "471 – 474, 250 – 256, 497"
       }
     ],
@@ -534,7 +534,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "719 – 736"
       }
     ],
@@ -557,7 +557,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "769, 992, 000 – 130"
       }
     ],
@@ -580,7 +580,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "134 – 149, 936 – 940"
       }
     ],
@@ -603,7 +603,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "020 – 037"
       }
     ],
@@ -626,7 +626,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "230 – 239, 109 – 119"
       }
     ],
@@ -649,7 +649,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "640 – 659, 674 – 689"
       }
     ],
@@ -672,7 +672,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "780 – 789"
       }
     ],
@@ -695,7 +695,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "109 – 119, 230 – 239"
       }
     ],
@@ -718,7 +718,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "002, 017, 040 – 059"
       }
     ],
@@ -741,7 +741,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "181, 201, 769, 094, 095"
       }
     ],
@@ -764,7 +764,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "720 – 739, 744 – 750"
       }
     ],
@@ -787,7 +787,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "198, 001 – 130"
       }
     ],
@@ -810,7 +810,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "120 – 133"
       }
     ],
@@ -833,7 +833,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "812 – 816, 644, 987, 989"
       }
     ],
@@ -856,7 +856,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "165, 230 – 239, 770 – 774"
       }
     ],
@@ -879,7 +879,7 @@ window.HVAC_REMOTE_BRANDS = [
       },
       {
         "modelId": "huayu_rml1107",
-        "label": "Huayu / RM-L1107 / KT-1000 / KT-4000",
+        "label": "Huayu K-1028E / RM-L1107 / KT-1000 / KT-4000",
         "code": "775 – 779"
       }
     ],

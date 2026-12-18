@@ -8,10 +8,11 @@ Cấu trúc thư mục nguồn chuẩn trong data_excel/:
   ├── may_lanh/<hang>/<loai_may>/<ma_loi_chung.xlsx | model.xlsx>
   ├── may_giat/<hang>/<loai_may>/<ma_loi_chung.xlsx | model.xlsx>
   ├── tu_lanh/<hang>/<loai_may>/<ma_loi_chung.xlsx | model.xlsx>
-  └── cam_bien/
-      ├── may_lanh/<ma_loi_chung.xlsx | model.xlsx>
-      ├── tu_lanh/<ma_loi_chung.xlsx | model.xlsx>
-      └── bang_ntc/<ma_loi_chung.xlsx>
+  ├── cam_bien/
+  │   ├── may_lanh/<ma_loi_chung.xlsx | model.xlsx>
+  │   ├── tu_lanh/<ma_loi_chung.xlsx | model.xlsx>
+  │   └── bang_ntc/<ma_loi_chung.xlsx>
+  └── remote/<hang_remote>/<ma_remote.xlsx | model_remote.xlsx>
 
 Cách dùng:
   python3 scripts/excel_sync.py --build    # Quét cây thư mục Excel -> sinh các file JS trong www/data/
@@ -49,8 +50,14 @@ NTC_WIDTHS = [10, 10, 10, 10, 10, 10, 10]
 REMOTE_MODEL_COLUMNS = ["id", "name", "shortName", "digits", "modelsIncluded", "manualGuide", "autoSearchGuide"]
 REMOTE_MODEL_WIDTHS = [20, 36, 30, 26, 44, 52, 52]
 
-REMOTE_BRAND_COLUMNS = ["brand", "aliases", "popular", "modelId", "label", "code", "tip"]
-REMOTE_BRAND_WIDTHS = [24, 30, 10, 20, 36, 40, 52]
+REMOTE_CODE_COLUMNS = ["brand", "code", "aliases", "popular", "tip"]
+REMOTE_CODE_WIDTHS = [24, 42, 30, 10, 54]
+
+REMOTE_MODEL_ORDER = {
+    "chunghop_k1028e": 1,
+    "qunda_kt9018e": 2,
+    "huayu_rml1107": 3,
+}
 
 # Ánh xạ thư mục cấp 1 <-> deviceType
 FOLDER_TO_DEVICE = {
@@ -687,7 +694,7 @@ def export_all():
         "widths": NTC_WIDTHS,
     }])
 
-    # 5. Remote đa năng (remote/dong_remote/, remote/theo_hang/<hang>/)
+    # 5. Remote đa năng (remote/<hang_remote>/ma_remote.xlsx)
     remote_path = os.path.join(WWW_DATA_DIR, "remoteCodes.js")
     remote_models_cnt = 0
     remote_brands_cnt = 0
@@ -696,45 +703,58 @@ def export_all():
         remote_models = parse_js_var(remote_txt, "HVAC_REMOTE_MODELS")
         remote_brands = parse_js_var(remote_txt, "HVAC_REMOTE_BRANDS")
 
-        model_rows = []
-        for rm in remote_models:
-            model_rows.append([
-                rm.get("id", ""),
-                rm.get("name", ""),
-                rm.get("shortName", ""),
-                rm.get("digits", ""),
-                rm.get("modelsIncluded", ""),
-                "\n".join(rm.get("manualGuide") or []),
-                "\n".join(rm.get("autoSearchGuide") or []),
-            ])
-        write_xlsx(os.path.join(EXCEL_DIR, "remote", "dong_remote", "danh_sach_remote.xlsx"), [{
-            "name": "Dong_Remote",
-            "headers": REMOTE_MODEL_COLUMNS,
-            "rows": model_rows,
-            "widths": REMOTE_MODEL_WIDTHS,
-        }])
-        remote_models_cnt = len(remote_models)
+        def _remote_brand_folder(rm):
+            mid = str(rm.get("id", "")).strip()
+            if "_" in mid:
+                return _file_slug(mid.split("_", 1)[0])
+            name = str(rm.get("name", "")).strip()
+            first_tok = re.split(r"[\s/\-(]+", name)[0] if name else mid
+            return _file_slug(first_tok or mid or "remote")
 
-        for rb in remote_brands:
-            brand_name = rb.get("brand", "")
-            brand_slug = _file_slug(brand_name)
-            rows = []
-            for idx, c in enumerate(rb.get("codes") or []):
-                rows.append([
-                    brand_name,
-                    rb.get("aliases", "") if idx == 0 else "",
-                    ("TRUE" if rb.get("popular") else "FALSE") if idx == 0 else "",
-                    c.get("modelId", ""),
-                    c.get("label", ""),
-                    c.get("code", ""),
-                    rb.get("tip", "") if idx == 0 else "",
+        models_by_folder = {}
+        for rm in remote_models:
+            folder = _remote_brand_folder(rm)
+            models_by_folder.setdefault(folder, []).append(rm)
+
+        for folder, folder_models in models_by_folder.items():
+            for rm in folder_models:
+                mid = rm.get("id", "")
+                fname = "ma_remote.xlsx" if len(folder_models) == 1 else f"{_file_slug(mid)}.xlsx"
+                info_rows = [[
+                    mid,
+                    rm.get("name", ""),
+                    rm.get("shortName", ""),
+                    rm.get("digits", ""),
+                    rm.get("modelsIncluded", ""),
+                    "\n".join(rm.get("manualGuide") or []),
+                    "\n".join(rm.get("autoSearchGuide") or []),
+                ]]
+                code_rows = []
+                for rb in remote_brands:
+                    matched_codes = [c for c in (rb.get("codes") or []) if c.get("modelId") == mid]
+                    for c in matched_codes:
+                        code_rows.append([
+                            rb.get("brand", ""),
+                            c.get("code", ""),
+                            rb.get("aliases", ""),
+                            "TRUE" if rb.get("popular") else "FALSE",
+                            rb.get("tip", ""),
+                        ])
+                write_xlsx(os.path.join(EXCEL_DIR, "remote", folder, fname), [
+                    {
+                        "name": "ThongTin_Remote",
+                        "headers": REMOTE_MODEL_COLUMNS,
+                        "rows": info_rows,
+                        "widths": REMOTE_MODEL_WIDTHS,
+                    },
+                    {
+                        "name": "BangMa",
+                        "headers": REMOTE_CODE_COLUMNS,
+                        "rows": code_rows,
+                        "widths": REMOTE_CODE_WIDTHS,
+                    },
                 ])
-            write_xlsx(os.path.join(EXCEL_DIR, "remote", "theo_hang", brand_slug, "ma_remote.xlsx"), [{
-                "name": "Ma_Remote",
-                "headers": REMOTE_BRAND_COLUMNS,
-                "rows": rows,
-                "widths": REMOTE_BRAND_WIDTHS,
-            }])
+        remote_models_cnt = len(remote_models)
         remote_brands_cnt = len(remote_brands)
 
     print(
@@ -999,21 +1019,53 @@ def build_all():
             f"window.HVAC_TAXONOMY = {json.dumps(taxonomy_payload, ensure_ascii=False, indent=2)};\n"
         )
 
-    # 6. Sinh remoteCodes.js từ data_excel/remote/ (nếu có)
+    # 6. Sinh remoteCodes.js từ data_excel/remote/<hang_remote>/*.xlsx (nếu có)
     remote_dir = os.path.join(EXCEL_DIR, "remote")
     remote_models = []
     remote_brands = []
     if os.path.isdir(remote_dir):
-        model_label_map = {}
-        for xlsx_path in _sorted_xlsx_files(os.path.join(remote_dir, "dong_remote")):
-            for rows in read_xlsx(xlsx_path).values():
+        remote_files = []
+        for fp in _sorted_xlsx_files(remote_dir):
+            stem = os.path.splitext(os.path.basename(fp))[0]
+            remote_files.append((stem, fp))
+        for d in sorted(os.listdir(remote_dir)):
+            dp = os.path.join(remote_dir, d)
+            if os.path.isdir(dp) and not d.startswith("."):
+                for fp in _sorted_xlsx_files(dp):
+                    remote_files.append((d, fp))
+
+        remote_models_map = {}
+        brand_map = {}
+
+        for folder_name, fp in remote_files:
+            sheets = read_xlsx(fp)
+            info_sheets = []
+            code_sheets = []
+            for sh_name, rows in sheets.items():
+                if not rows:
+                    continue
+                sample_keys = set(rows[0].keys())
+                is_info = (
+                    sh_name.lower().startswith(("thongtin", "dong_remote"))
+                    or ("name" in sample_keys and bool(sample_keys & {"manualGuide", "autoSearchGuide", "digits", "modelsIncluded"}))
+                )
+                is_code = (
+                    sh_name.lower().startswith(("bangma", "ma_remote"))
+                    or ("code" in sample_keys and "brand" in sample_keys)
+                )
+                if is_info:
+                    info_sheets.append(rows)
+                elif is_code:
+                    code_sheets.append(rows)
+
+            file_models = []
+            for rows in info_sheets:
                 for r in rows:
-                    mid = str(r.get("id", "")).strip()
-                    name = str(r.get("name", "")).strip()
+                    mid = str(r.get("id", "")).strip() or _file_slug(folder_name)
+                    name = str(r.get("name", "")).strip() or _pretty_label(folder_name)
                     if not mid or not name:
                         continue
-                    model_label_map[mid] = name
-                    remote_models.append({
+                    model_obj = {
                         "id": mid,
                         "name": name,
                         "shortName": str(r.get("shortName", "")).strip() or name,
@@ -1021,29 +1073,34 @@ def build_all():
                         "modelsIncluded": str(r.get("modelsIncluded", "")).strip(),
                         "manualGuide": _split_lines(r.get("manualGuide")),
                         "autoSearchGuide": _split_lines(r.get("autoSearchGuide")),
-                    })
+                    }
+                    file_models.append(model_obj)
+                    remote_models_map[mid] = model_obj
 
-        theo_hang_dir = os.path.join(remote_dir, "theo_hang")
-        brand_files = []
-        if os.path.isdir(theo_hang_dir):
-            for fp in _sorted_xlsx_files(theo_hang_dir):
-                brand_files.append(("", fp))
-            for d in sorted(os.listdir(theo_hang_dir)):
-                dp = os.path.join(theo_hang_dir, d)
-                if os.path.isdir(dp) and not d.startswith("."):
-                    for fp in _sorted_xlsx_files(dp):
-                        brand_files.append((_pretty_label(d), fp))
+            if not file_models and code_sheets:
+                stem = os.path.splitext(os.path.basename(fp))[0]
+                fallback_slug = _file_slug(folder_name if stem == "ma_remote" else stem)
+                fallback_name = _pretty_label(folder_name if stem == "ma_remote" else stem)
+                fallback_model = {
+                    "id": fallback_slug,
+                    "name": fallback_name,
+                    "shortName": fallback_name,
+                    "digits": "",
+                    "modelsIncluded": "",
+                    "manualGuide": [],
+                    "autoSearchGuide": [],
+                }
+                file_models.append(fallback_model)
+                remote_models_map.setdefault(fallback_slug, fallback_model)
 
-        brand_map = {}
-        for folder_brand, fp in brand_files:
-            for rows in read_xlsx(fp).values():
-                last_brand = folder_brand
+            default_model = file_models[0] if file_models else None
+
+            for rows in code_sheets:
                 for r in rows:
                     code_val = str(r.get("code", "")).strip()
                     if not code_val:
                         continue
-                    bname = str(r.get("brand", "")).strip() or last_brand or "Khác"
-                    last_brand = bname
+                    bname = str(r.get("brand", "")).strip() or "Khác"
                     if bname not in brand_map:
                         brand_map[bname] = {
                             "brand": bname,
@@ -1060,13 +1117,23 @@ def build_all():
                     if not entry["tip"] and str(r.get("tip", "")).strip():
                         entry["tip"] = str(r.get("tip", "")).strip()
 
-                    mid = str(r.get("modelId", "")).strip() or "chunghop_k1028e"
-                    label = str(r.get("label", "")).strip() or model_label_map.get(mid, mid)
-                    entry["codes"].append({
-                        "modelId": mid,
-                        "label": label,
-                        "code": code_val,
-                    })
+                    mid = str(r.get("modelId", "")).strip() or (default_model["id"] if default_model else _file_slug(folder_name))
+                    m_meta = remote_models_map.get(mid) or default_model
+                    label = str(r.get("label", "")).strip() or (m_meta["name"] if m_meta else mid)
+                    if not any(c["modelId"] == mid and c["code"] == code_val for c in entry["codes"]):
+                        entry["codes"].append({
+                            "modelId": mid,
+                            "label": label,
+                            "code": code_val,
+                        })
+
+        remote_models = sorted(
+            remote_models_map.values(),
+            key=lambda m: (REMOTE_MODEL_ORDER.get(m["id"], 99), m["id"].lower()),
+        )
+        model_order_idx = {m["id"]: idx for idx, m in enumerate(remote_models)}
+        for entry in brand_map.values():
+            entry["codes"].sort(key=lambda c: (model_order_idx.get(c["modelId"], 999), c["label"].lower()))
 
         popular_order = {
             "daikin": 1, "panasonic": 2, "mitsubishi electric": 3, "mitsubishi heavy": 4,

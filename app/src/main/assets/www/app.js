@@ -997,21 +997,22 @@
     const countEl = document.getElementById('remoteResultsCount');
     if (!list) return;
 
-    const q = normalizeText(state.remoteQuery || '').trim();
+    const q = normalizeVi(state.remoteQuery || '').trim();
+    const tokens = q ? q.split(' ').filter(Boolean) : [];
     const brands = window.HVAC_REMOTE_BRANDS || [];
     const filtered = brands.filter(item => {
       const codes = state.remoteModel === 'all'
         ? item.codes
         : item.codes.filter(c => c.modelId === state.remoteModel);
       if (codes.length === 0) return false;
-      if (!q) return true;
-      const haystack = normalizeText([
+      if (!tokens.length) return true;
+      const haystack = normalizeVi([
         item.brand,
         item.aliases || '',
         item.tip || '',
         ...codes.map(c => `${c.label} ${c.code}`)
       ].join(' '));
-      return haystack.includes(q);
+      return tokens.every(t => haystack.includes(t));
     });
 
     if (countEl) {
