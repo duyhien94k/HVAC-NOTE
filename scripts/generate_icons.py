@@ -3,7 +3,6 @@
 Tạo bộ icon ứng dụng Android (ic_launcher.png) cho mọi độ phân giải mipmap
 Không phụ thuộc thư viện ngoài (chỉ dùng thư viện chuẩn Python).
 """
-import math
 import os
 import struct
 import zlib
@@ -12,6 +11,8 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE_RES = os.path.join(BASE_DIR, "app", "src", "main", "res")
 PWA_ICONS_DIR = os.path.join(BASE_DIR, "app", "src", "main", "assets", "www", "icons")
 
+MASTER_ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app_icon.png")
+
 SIZES = {
     "mipmap-mdpi": 48,
     "mipmap-hdpi": 72,
@@ -19,6 +20,87 @@ SIZES = {
     "mipmap-xxhdpi": 144,
     "mipmap-xxxhdpi": 192,
 }
+
+
+def paeth(a, b, c):
+    p = a + b - c
+    pa = abs(p - a)
+    pb = abs(p - b)
+    pc = abs(p - c)
+    if pa <= pb and pa <= pc:
+        return a
+    if pb <= pc:
+        return b
+    return c
+
+
+def read_png_rgba(path):
+    data = open(path, "rb").read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError(f"Not a valid PNG: {path}")
+    pos = 8
+    width = height = bit_depth = color_type = 0
+    idat = bytearray()
+    while pos < len(data):
+        length = struct.unpack("!I", data[pos:pos + 4])[0]
+        tag = data[pos + 4:pos + 8]
+        chunk_data = data[pos + 8:pos + 8 + length]
+        pos += 12 + length
+        if tag == b"IHDR":
+            width, height, bit_depth, color_type, _, _, _ = struct.unpack("!IIBBBBB", chunk_data)
+        elif tag == b"IDAT":
+            idat.extend(chunk_data)
+        elif tag == b"IEND":
+            break
+
+    if bit_depth != 8 or color_type not in (2, 6):
+        raise ValueError(f"Unsupported PNG format: bit_depth={bit_depth}, color_type={color_type}")
+
+    bpp = 4 if color_type == 6 else 3
+    stride = width * bpp
+    raw = zlib.decompress(bytes(idat))
+    rgba = bytearray(width * height * 4)
+    prev = bytearray(stride)
+
+    in_pos = 0
+    for y in range(height):
+        ftype = raw[in_pos]
+        in_pos += 1
+        row = bytearray(raw[in_pos:in_pos + stride])
+        in_pos += stride
+        if ftype == 1:
+            for i in range(bpp, stride):
+                row[i] = (row[i] + row[i - bpp]) & 0xFF
+        elif ftype == 2:
+            for i in range(stride):
+                row[i] = (row[i] + prev[i]) & 0xFF
+        elif ftype == 3:
+            for i in range(stride):
+                left = row[i - bpp] if i >= bpp else 0
+                row[i] = (row[i] + ((left + prev[i]) >> 1)) & 0xFF
+        elif ftype == 4:
+            for i in range(stride):
+                left = row[i - bpp] if i >= bpp else 0
+                up = prev[i]
+                up_left = prev[i - bpp] if i >= bpp else 0
+                row[i] = (row[i] + paeth(left, up, up_left)) & 0xFF
+        elif ftype != 0:
+            raise ValueError(f"Unsupported PNG filter type: {ftype}")
+
+        prev = row
+        out_base = y * width * 4
+        if bpp == 4:
+            rgba[out_base:out_base + width * 4] = row
+        else:
+            for x in range(width):
+                s = x * 3
+                d = out_base + x * 4
+                rgba[d] = row[s]
+                rgba[d + 1] = row[s + 1]
+                rgba[d + 2] = row[s + 2]
+                rgba[d + 3] = 255
+
+    return width, height, bytes(rgba)
 
 
 def write_png(path, width, height, rgba_bytes):
@@ -38,98 +120,77 @@ def write_png(path, width, height, rgba_bytes):
         f.write(png)
 
 
-def dist_segment(px, py, x1, y1, x2, y2):
-    dx, dy = x2 - x1, y2 - y1
-    l2 = dx * dx + dy * dy
-    if l2 == 0:
-        return math.hypot(px - x1, py - y1)
-    t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / l2))
-    return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+def downsample_rgba(src_w, src_h, src_rgba, dst_sz, opaque_square=False):
+    if src_w == dst_sz and src_h == dst_sz and not opaque_square:
+        return src_rgba
 
+    buf = bytearray(dst_sz * dst_sz * 4)
+    scale_x = src_w / dst_sz
+    scale_y = src_h / dst_sz
+    bg_r, bg_g, bg_b = 11, 35, 62
 
-def render_icon(size, opaque_square=False):
-    buf = bytearray(size * size * 4)
-    cx = cy = (size - 1) / 2.0
-    radius = size * 0.45
-    corner_r = size * 0.22
-    half_box = size * 0.44 - corner_r
+    for dy in range(dst_sz):
+        sy0 = dy * scale_y
+        sy1 = (dy + 1) * scale_y
+        iy0 = int(sy0)
+        iy1 = min(src_h - 1, int(sy1))
+        for dx in range(dst_sz):
+            sx0 = dx * scale_x
+            sx1 = (dx + 1) * scale_x
+            ix0 = int(sx0)
+            ix1 = min(src_w - 1, int(sx1))
 
-    # Precompute 6 snowflake branches + chevrons
-    segments = []
-    arm_len = size * 0.30
-    for k in range(6):
-        ang = math.radians(k * 60 - 90)
-        ex = cx + math.cos(ang) * arm_len
-        ey = cy + math.sin(ang) * arm_len
-        segments.append((cx, cy, ex, ey))
-        # Branches on each arm
-        for frac, blen in [(0.56, arm_len * 0.34), (0.80, arm_len * 0.22)]:
-            bx = cx + math.cos(ang) * (arm_len * frac)
-            by = cy + math.sin(ang) * (arm_len * frac)
-            for side in (-1, 1):
-                bang = ang + side * math.radians(48)
-                segments.append((bx, by, bx + math.cos(bang) * blen, by + math.sin(bang) * blen))
-
-    stroke = max(1.6, size * 0.036)
-
-    for y in range(size):
-        for x in range(size):
-            if opaque_square:
-                alpha_bg = 1.0
-            else:
-                # Rounded square SDF
-                qx = abs(x - cx) - half_box
-                qy = abs(y - cy) - half_box
-                sdf = math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0) - corner_r
-                if sdf > 1.0:
+            ar = ag = ab = aa = wsum = 0.0
+            for sy in range(iy0, iy1 + 1):
+                wy = min(sy + 1.0, sy1) - max(float(sy), sy0)
+                if wy <= 0:
                     continue
-                alpha_bg = max(0.0, min(1.0, 0.5 - sdf))
+                row_off = sy * src_w * 4
+                for sx in range(ix0, ix1 + 1):
+                    wx = min(sx + 1.0, sx1) - max(float(sx), sx0)
+                    if wx <= 0:
+                        continue
+                    w = wx * wy
+                    i = row_off + sx * 4
+                    a = src_rgba[i + 3] / 255.0
+                    ar += src_rgba[i] * a * w
+                    ag += src_rgba[i + 1] * a * w
+                    ab += src_rgba[i + 2] * a * w
+                    aa += a * w
+                    wsum += w
 
-            # Rich cyan-to-deep-navy diagonal gradient
-            t = max(0.0, min(1.0, (x + y) / (2.0 * size)))
-            r = int(14 * (1 - t) + 15 * t)
-            g = int(165 * (1 - t) + 23 * t)
-            b = int(233 * (1 - t) + 42 * t)
+            idx = (dy * dst_sz + dx) * 4
+            if aa > 1e-6 and wsum > 0:
+                alpha = min(1.0, aa / wsum)
+                r = ar / aa
+                g = ag / aa
+                b = ab / aa
+            else:
+                alpha = 0.0
+                r = g = b = 0.0
 
-            # Subtle outer ring glow
-            d_center = math.hypot(x - cx, y - cy)
-            ring_dist = abs(d_center - radius * 0.80)
-            if ring_dist < stroke * 0.7:
-                glow = max(0.0, 1.0 - ring_dist / (stroke * 0.7)) * 0.25
-                r = int(r * (1 - glow) + 56 * glow)
-                g = int(g * (1 - glow) + 189 * glow)
-                b = int(b * (1 - glow) + 248 * glow)
+            if opaque_square:
+                r = r * alpha + bg_r * (1.0 - alpha)
+                g = g * alpha + bg_g * (1.0 - alpha)
+                b = b * alpha + bg_b * (1.0 - alpha)
+                alpha_byte = 255
+            else:
+                alpha_byte = int(round(alpha * 255.0))
 
-            # Snowflake foreground
-            min_d = 9999.0
-            for x1, y1, x2, y2 in segments:
-                d = dist_segment(x, y, x1, y1, x2, y2)
-                if d < min_d:
-                    min_d = d
-
-            # Center hex hub
-            hub_d = d_center - size * 0.065
-            fg_d = min(min_d - stroke * 0.5, hub_d)
-
-            if fg_d < 1.0:
-                fg_a = max(0.0, min(1.0, 0.5 - fg_d))
-                r = int(r * (1 - fg_a) + 248 * fg_a)
-                g = int(g * (1 - fg_a) + 250 * fg_a)
-                b = int(b * (1 - fg_a) + 252 * fg_a)
-
-            idx = (y * size + x) * 4
-            buf[idx] = r
-            buf[idx + 1] = g
-            buf[idx + 2] = b
-            buf[idx + 3] = int(alpha_bg * 255)
+            buf[idx] = max(0, min(255, int(round(r))))
+            buf[idx + 1] = max(0, min(255, int(round(g))))
+            buf[idx + 2] = max(0, min(255, int(round(b))))
+            buf[idx + 3] = alpha_byte
 
     return bytes(buf)
 
 
 if __name__ == "__main__":
+    src_w, src_h, src_rgba = read_png_rgba(MASTER_ICON)
+
     for folder, sz in SIZES.items():
         out = os.path.join(BASE_RES, folder, "ic_launcher.png")
-        write_png(out, sz, sz, render_icon(sz))
+        write_png(out, sz, sz, downsample_rgba(src_w, src_h, src_rgba, sz))
         print(f"Generated {out} ({sz}x{sz})")
 
     pwa_targets = [
@@ -139,5 +200,5 @@ if __name__ == "__main__":
     ]
     for fname, sz, sq in pwa_targets:
         out = os.path.join(PWA_ICONS_DIR, fname)
-        write_png(out, sz, sz, render_icon(sz, opaque_square=sq))
+        write_png(out, sz, sz, downsample_rgba(src_w, src_h, src_rgba, sz, opaque_square=sq))
         print(f"Generated {out} ({sz}x{sz})")
