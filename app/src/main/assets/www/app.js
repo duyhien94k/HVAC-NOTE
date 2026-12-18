@@ -1,0 +1,3192 @@
+/**
+ * Tra Cứu Mã Lỗi - Logic ứng dụng Android Hybrid/WebView (100% Offline)
+ * Hỗ trợ Máy lạnh (HVAC + Đèn nháy), Máy giặt, Tủ lạnh & Công cụ điện lạnh
+ */
+(function () {
+  'use strict';
+
+  // ==================== STORAGE KEYS & STATE ====================
+  const STORAGE_KEYS = {
+    FAVORITES: 'hvac_favorites_v1',
+    HISTORY: 'hvac_history_v1',
+    NOTES: 'hvac_notes_v1',
+    CUSTOM_CODES: 'hvac_custom_codes_v1',
+    CUSTOM_BRANDS: 'hvac_custom_brands_v1',
+    CUSTOM_DEVICES: 'hvac_custom_devices_v1',
+    CUSTOM_SENSORS: 'hvac_custom_sensors_v1',
+    CHECKLIST: 'hvac_checklist_v1',
+    THEME: 'hvac_theme_v1',
+    UPDATE_DISMISSED_VER: 'hvac_update_dismissed_ver_v1'
+  };
+
+  const state = {
+    activeTab: 'home',
+    activeNotebookSub: 'favorites',
+    activeTool: 'pt',
+    activeNtcTab: 'ac',
+    selectedDevice: 'all', // 'all' | 'ac' | 'washer' | 'fridge' | custom device id
+    selectedBrand: 'all',
+    selectedSystem: 'all',
+    selectedModel: 'all',
+    blinkOnly: false,
+    searchQuery: '',
+    selectedGas: 'R32',
+    ptTemp: 7,
+    currentDetailId: null,
+    favorites: loadJSON(STORAGE_KEYS.FAVORITES, []),
+    history: loadJSON(STORAGE_KEYS.HISTORY, []),
+    notes: loadJSON(STORAGE_KEYS.NOTES, {}),
+    customCodes: loadJSON(STORAGE_KEYS.CUSTOM_CODES, []),
+    customBrands: loadJSON(STORAGE_KEYS.CUSTOM_BRANDS, []),
+    customDevices: loadJSON(STORAGE_KEYS.CUSTOM_DEVICES, []),
+    customSensors: loadJSON(STORAGE_KEYS.CUSTOM_SENSORS, []),
+    checklist: loadJSON(STORAGE_KEYS.CHECKLIST, {})
+  };
+
+  const BRAND_COLOR_PALETTE = [
+    '#0EA5E9', '#005BAC', '#D91E2A', '#10B981', '#8B5CF6',
+    '#F59E0B', '#EC4899', '#06B6D4', '#E11D48', '#14B8A6'
+  ];
+  const DEVICE_ICON_PALETTE = ['🔧', '🌬️', '🧊', '🫧', '❄️', '🧺', '🍽️', '🏭', '🌡️', '⚡'];
+
+  function getDeviceMap() {
+    const map = { ...(window.DEVICE_TYPES || {}) };
+    (state.customDevices || []).forEach(d => {
+      if (d && d.id) map[d.id] = { label: d.label, icon: d.icon || '🔧', color: d.color || '#06B6D4', isCustom: true };
+    });
+    return map;
+  }
+
+  function getDeviceList() {
+    const map = getDeviceMap();
+    return Object.keys(map).map(id => ({ id, ...map[id] }));
+  }
+
+  function getDeviceInfo(id) {
+    const map = getDeviceMap();
+    return map[id] || { label: id || 'Thiết bị', icon: '🔧', color: '#64748B' };
+  }
+
+  function getSystemTypeMap() {
+    const map = { ...(window.HVAC_SYSTEM_TYPES || {}) };
+    const taxMachines = (window.HVAC_TAXONOMY && Array.isArray(window.HVAC_TAXONOMY.machineTypes))
+      ? window.HVAC_TAXONOMY.machineTypes
+      : [];
+    taxMachines.forEach(m => {
+      if (m && m.systemType && !map[m.systemType]) {
+        map[m.systemType] = { label: m.label || m.systemType, color: m.color || '#38BDF8', device: m.device || 'ac' };
+      }
+    });
+    return map;
+  }
+
+  function getSystemTypeInfo(sysId, devId) {
+    const map = getSystemTypeMap();
+    if (sysId && map[sysId]) return map[sysId];
+    const dev = getDeviceInfo(devId);
+    return { label: sysId || dev.label, color: dev.color || '#38BDF8', device: devId };
+  }
+
+  function getAllBrands() {
+    return [...(window.HVAC_BRANDS || []), ...(state.customBrands || [])];
+  }
+
+  function getBrandInfo(id) {
+    return getAllBrands().find(b => b.id === id) || {
+      id: id || 'other',
+      name: id || 'Khác',
+      color: '#64748B',
+      category: 'Hãng khác',
+      devices: []
+    };
+  }
+
+  // ==================== HELPERS ====================
+  function loadJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function saveJSON(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {}
+  }
+
+  function normalizeVi(str) {
+    if (!str) return '';
+    return String(str)
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/[^a-z0-9\s-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function inferDeviceType(item) {
+    if (item.deviceType) return item.deviceType;
+    const sys = item.systemType;
+    if (sys === 'front_load' || sys === 'top_load') return 'washer';
+    if (sys === 'inverter_fridge' || sys === 'mono_fridge') return 'fridge';
+    return 'ac';
+  }
+
+  function getAllCodes() {
+    const builtIn = [
+      ...(window.HVAC_CODES_RESIDENTIAL || []),
+      ...(window.HVAC_CODES_INDUSTRIAL || []),
+      ...(window.AC_BLINK_CODES || []),
+      ...(window.AC_EXTENDED_CODES || []),
+      ...(window.WASHER_CODES || []),
+      ...(window.FRIDGE_CODES || [])
+    ].map(c => ({ ...c, deviceType: inferDeviceType(c) }));
+
+    const custom = (state.customCodes || []).map(c => ({ ...c, deviceType: inferDeviceType(c) }));
+    return [...custom, ...builtIn];
+  }
+
+  function findCodeById(id) {
+    return getAllCodes().find(c => c.id === id);
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
+  }
+
+  function nativeVibrate() {
+    try {
+      if (window.AndroidBridge && window.AndroidBridge.vibrate) {
+        window.AndroidBridge.vibrate();
+        return;
+      }
+      if (navigator.vibrate) {
+        navigator.vibrate(14);
+      }
+    } catch (_) {}
+  }
+
+  function nativeCopy(text, successMsg) {
+    try {
+      if (window.AndroidBridge && window.AndroidBridge.copyToClipboard) {
+        window.AndroidBridge.copyToClipboard(text);
+        showToast(successMsg || 'Đã sao chép vào bộ nhớ tạm');
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg || 'Đã sao chép');
+        });
+        return;
+      }
+    } catch (_) {}
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast(successMsg || 'Đã sao chép');
+  }
+
+  function nativeShare(title, text) {
+    try {
+      if (window.AndroidBridge && window.AndroidBridge.shareText) {
+        window.AndroidBridge.shareText(title, text);
+        return;
+      }
+      if (navigator.share) {
+        navigator.share({ title, text }).catch(() => {});
+        return;
+      }
+    } catch (_) {}
+    nativeCopy(text, 'Đã sao chép nội dung để gửi chia sẻ');
+  }
+
+  // ==================== THEME ====================
+  function initTheme() {
+    const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+    if (saved === 'light') {
+      document.body.classList.add('light-mode');
+      document.getElementById('btnToggleTheme').textContent = '🌙';
+    }
+    document.getElementById('btnToggleTheme').addEventListener('click', () => {
+      const isLight = document.body.classList.toggle('light-mode');
+      localStorage.setItem(STORAGE_KEYS.THEME, isLight ? 'light' : 'dark');
+      document.getElementById('btnToggleTheme').textContent = isLight ? '🌙' : '☀️';
+      nativeVibrate();
+    });
+  }
+
+  // ==================== LEFT SLIDE-OUT DRAWER ====================
+  function openDrawer() {
+    updateDrawerActiveUI();
+    document.getElementById('sideDrawer').classList.add('open');
+    nativeVibrate();
+  }
+
+  function closeDrawer() {
+    document.getElementById('sideDrawer').classList.remove('open');
+  }
+
+  function updateDrawerCounts() {
+    const all = getAllCodes();
+    const acCount = all.filter(c => c.deviceType === 'ac').length;
+    const washerCount = all.filter(c => c.deviceType === 'washer').length;
+    const fridgeCount = all.filter(c => c.deviceType === 'fridge').length;
+    const blinkCount = all.filter(c => c.isBlink || c.blinkPattern).length;
+
+    const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setEl('drawerCountAll', all.length);
+    setEl('drawerCountAc', acCount);
+    setEl('drawerCountWasher', washerCount);
+    setEl('drawerCountFridge', fridgeCount);
+    setEl('drawerCountBlink', blinkCount);
+
+    setEl('homeCountAc', `${acCount} mã`);
+    setEl('homeCountWasher', `${washerCount} mã`);
+    setEl('homeCountFridge', `${fridgeCount} mã`);
+
+    document.getElementById('headerSubtitle').textContent =
+      `Offline • ${all.length} Mã lỗi`;
+  }
+
+  function updateDrawerActiveUI() {
+    document.querySelectorAll('.drawer-item[data-drawer-nav]').forEach(btn => {
+      const nav = btn.dataset.drawerNav;
+      let isActive = false;
+      if (state.activeTab === 'home' && nav === 'home') isActive = true;
+      else if (state.activeTab === 'search' && !state.blinkOnly && state.selectedDevice === nav) isActive = true;
+      btn.classList.toggle('active', isActive);
+    });
+
+    document.querySelectorAll('.drawer-item[data-drawer-action]').forEach(btn => {
+      const act = btn.dataset.drawerAction;
+      let isActive = false;
+      if (act === 'blink' && state.activeTab === 'search' && state.blinkOnly) isActive = true;
+      else if (act === state.activeTab) isActive = true;
+      btn.classList.toggle('active', isActive);
+    });
+  }
+
+  function goToDeviceCategory(deviceType, blinkOnly = false) {
+    state.selectedDevice = deviceType;
+    state.selectedBrand = 'all';
+    state.selectedSystem = 'all';
+    state.selectedModel = 'all';
+    state.blinkOnly = blinkOnly;
+    updateDevicePillsUI();
+    renderBrandChips();
+    renderSystemFilters();
+    renderModelFilters();
+    renderCodeList();
+    switchTab('search');
+  }
+
+  // ==================== NAVIGATION & MODALS ====================
+  function switchTab(tabName) {
+    state.activeTab = tabName;
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    const panel = document.getElementById('tab-' + tabName);
+    const navBtn = document.querySelector(`.nav-item[data-tab="${tabName}"]`);
+    if (panel) panel.classList.add('active');
+    if (navBtn) navBtn.classList.add('active');
+
+    if (tabName === 'home') renderHomeRecent();
+    if (tabName === 'notebook') renderNotebook();
+    if (tabName === 'brands') renderBrandsGrid();
+    updateDrawerActiveUI();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function openModal(id) {
+    const m = document.getElementById(id);
+    if (m) m.classList.add('open');
+  }
+
+  function closeModal(id) {
+    const m = document.getElementById(id);
+    if (m) m.classList.remove('open');
+    if (id === 'backupModal' && typeof stopQrCamera === 'function') {
+      stopQrCamera();
+    }
+  }
+
+  function closeTopModal() {
+    const stack = ['pickerModal', 'updateModal', 'brandModal', 'deviceModal', 'feedbackModal', 'guideModal', 'backupModal', 'sensorModal', 'customModal', 'brandTipModal', 'detailModal'];
+    for (let i = 0; i < stack.length; i++) {
+      const el = document.getElementById(stack[i]);
+      if (el && el.classList.contains('open')) {
+        closeModal(stack[i]);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Hook cho nút Back vật lý của Android MainActivity
+  window.handleAndroidBack = function () {
+    const drawer = document.getElementById('sideDrawer');
+    if (drawer && drawer.classList.contains('open')) {
+      closeDrawer();
+      return 'handled';
+    }
+    if (closeTopModal()) return 'handled';
+    if (state.activeTab !== 'home') {
+      switchTab('home');
+      return 'handled';
+    }
+    return 'exit';
+  };
+
+  // ==================== TAB 0: HOME DASHBOARD ====================
+  function renderHomeRecent() {
+    updateDrawerCounts();
+    const wrap = document.getElementById('homeRecentWrap');
+    const list = document.getElementById('homeRecentList');
+    const recentItems = state.history.slice(0, 5).map(findCodeById).filter(Boolean);
+    if (!recentItems.length) {
+      wrap.style.display = 'none';
+      return;
+    }
+    wrap.style.display = 'block';
+    list.innerHTML = recentItems.map(buildCodeCardHTML).join('');
+    bindCardClicks(list);
+  }
+
+  // ==================== TAB 1: SEARCH & FILTER ====================
+  function renderDeviceFilters() {
+    const container = document.getElementById('deviceFilters');
+    if (!container) return;
+    const devices = getDeviceList();
+    const allPill = `<button class="sys-pill ${state.selectedDevice === 'all' ? 'active' : ''}" data-device="all">Tất cả thiết bị</button>`;
+    const devPills = devices.map(d => `
+      <button class="sys-pill ${state.selectedDevice === d.id ? 'active' : ''}" data-device="${escapeHtml(d.id)}">
+        ${escapeHtml(d.icon)} ${escapeHtml(d.label)}
+      </button>
+    `).join('');
+    container.innerHTML = allPill + devPills;
+
+    container.querySelectorAll('.sys-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.selectedDevice = btn.dataset.device;
+        state.selectedBrand = 'all';
+        state.selectedSystem = 'all';
+        state.selectedModel = 'all';
+        updateDevicePillsUI();
+        renderBrandChips();
+        renderSystemFilters();
+        renderModelFilters();
+        renderCodeList();
+        updateDrawerActiveUI();
+      });
+    });
+  }
+
+  function updateDevicePillsUI() {
+    renderDeviceFilters();
+  }
+
+  function renderBrandChips() {
+    const container = document.getElementById('brandChips');
+    const brands = getAllBrands().filter(b => {
+      if (state.selectedDevice === 'all') return true;
+      return !b.devices || !b.devices.length || b.devices.includes(state.selectedDevice);
+    });
+
+    const allChip = `<button class="chip ${state.selectedBrand === 'all' ? 'active' : ''}" data-brand="all">Tất cả hãng</button>`;
+    const chips = brands.map(b => `
+      <button class="chip ${state.selectedBrand === b.id ? 'active' : ''}" data-brand="${escapeHtml(b.id)}">
+        <span class="chip-dot" style="background:${b.color}"></span>
+        ${escapeHtml(b.name)}
+      </button>
+    `).join('');
+    container.innerHTML = allChip + chips;
+
+    container.querySelectorAll('.chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.selectedBrand = btn.dataset.brand;
+        state.selectedModel = 'all';
+        renderBrandChips();
+        renderModelFilters();
+        renderCodeList();
+      });
+    });
+  }
+
+  function renderSystemFilters() {
+    const container = document.getElementById('systemFilters');
+    const pills = [{ key: 'all', label: 'Tất cả loại máy', type: 'sys' }];
+    pills.push({ key: 'blink', label: '💡 Mã đèn nháy', type: 'blink' });
+
+    const sysMap = getSystemTypeMap();
+    const allCodes = getAllCodes();
+    const usedSystems = new Set(allCodes.map(c => c.systemType).filter(Boolean));
+    const sysOrder = Object.keys(sysMap);
+
+    sysOrder.forEach(sysKey => {
+      const meta = sysMap[sysKey];
+      if (!meta) return;
+      if (state.selectedDevice !== 'all' && meta.device !== state.selectedDevice) return;
+      // Hiện các loại máy có dữ liệu hoặc thuộc nhóm mặc định (ẩn mục rỗng nếu chưa dùng tới)
+      if (!usedSystems.has(sysKey)) return;
+      pills.push({ key: sysKey, label: meta.label, type: 'sys' });
+    });
+
+    container.innerHTML = pills.map(p => {
+      const active = p.type === 'blink'
+        ? state.blinkOnly
+        : (!state.blinkOnly && state.selectedSystem === p.key);
+      return `<button class="sys-pill ${active ? 'active' : ''}" data-filter-type="${p.type}" data-filter-key="${escapeHtml(p.key)}">${escapeHtml(p.label)}</button>`;
+    }).join('');
+
+    container.querySelectorAll('.sys-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const fType = btn.dataset.filterType;
+        const fKey = btn.dataset.filterKey;
+        if (fType === 'blink') {
+          state.blinkOnly = !state.blinkOnly;
+          if (state.blinkOnly) state.selectedSystem = 'all';
+        } else {
+          state.blinkOnly = false;
+          state.selectedSystem = fKey;
+        }
+        state.selectedModel = 'all';
+        renderSystemFilters();
+        renderModelFilters();
+        renderCodeList();
+        updateDrawerActiveUI();
+      });
+    });
+  }
+
+  function renderModelFilters() {
+    const container = document.getElementById('modelFilters');
+    if (!container) return;
+
+    const subset = getAllCodes().filter(item => {
+      if (state.selectedDevice !== 'all' && item.deviceType !== state.selectedDevice) return false;
+      if (state.selectedBrand !== 'all' && item.brand !== state.selectedBrand) return false;
+      if (state.blinkOnly && !(item.isBlink || item.blinkPattern)) return false;
+      if (state.selectedSystem !== 'all' && item.systemType !== state.selectedSystem) return false;
+      return true;
+    });
+
+    const modelCounts = {};
+    let commonCount = 0;
+    subset.forEach(item => {
+      const m = (item.model || '').trim();
+      if (m) {
+        modelCounts[m] = (modelCounts[m] || 0) + 1;
+      } else {
+        commonCount++;
+      }
+    });
+
+    const models = Object.keys(modelCounts).sort((a, b) => a.localeCompare(b, 'vi'));
+    if (!models.length) {
+      if (state.selectedModel !== 'all') state.selectedModel = 'all';
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+
+    if (state.selectedModel !== 'all' && state.selectedModel !== '__common__' && !modelCounts[state.selectedModel]) {
+      state.selectedModel = 'all';
+    }
+
+    const pills = [{ key: 'all', label: 'Tất cả model' }];
+    if (commonCount > 0) {
+      pills.push({ key: '__common__', label: `Mã lỗi chung (${commonCount})` });
+    }
+    models.forEach(m => {
+      pills.push({ key: m, label: `📌 ${m} (${modelCounts[m]})` });
+    });
+
+    container.style.display = 'flex';
+    container.innerHTML = pills.map(p => `
+      <button class="sys-pill ${state.selectedModel === p.key ? 'active' : ''}" data-model="${escapeHtml(p.key)}">
+        ${escapeHtml(p.label)}
+      </button>
+    `).join('');
+
+    container.querySelectorAll('.sys-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.selectedModel = btn.dataset.model;
+        renderModelFilters();
+        renderCodeList();
+      });
+    });
+  }
+
+  function getFilteredCodes() {
+    const all = getAllCodes();
+    const q = normalizeVi(state.searchQuery);
+    const tokens = q ? q.split(' ').filter(Boolean) : [];
+
+    return all.filter(item => {
+      if (state.selectedDevice !== 'all' && item.deviceType !== state.selectedDevice) return false;
+      if (state.selectedBrand !== 'all' && item.brand !== state.selectedBrand) return false;
+      if (state.blinkOnly && !(item.isBlink || item.blinkPattern)) return false;
+      if (state.selectedSystem !== 'all' && item.systemType !== state.selectedSystem) return false;
+      if (state.selectedModel === '__common__' && (item.model || '').trim()) return false;
+      if (state.selectedModel !== 'all' && state.selectedModel !== '__common__' && (item.model || '').trim() !== state.selectedModel) return false;
+      if (!tokens.length) return true;
+
+      const brandName = getBrandInfo(item.brand).name;
+      const devLabel = getDeviceInfo(item.deviceType).label;
+      const sysLabel = getSystemTypeInfo(item.systemType, item.deviceType).label;
+      const noteText = state.notes[item.id] || '';
+      const haystack = normalizeVi([
+        item.code,
+        brandName,
+        devLabel,
+        sysLabel,
+        item.machineType || '',
+        item.model || '',
+        item.title,
+        item.component,
+        item.blinkPattern || '',
+        (item.symptoms || []).join(' '),
+        (item.causes || []).join(' '),
+        noteText
+      ].join(' '));
+
+      return tokens.every(t => haystack.includes(t));
+    }).sort((a, b) => {
+      if (q) {
+        const ac = normalizeVi(a.code);
+        const bc = normalizeVi(b.code);
+        if (ac === q && bc !== q) return -1;
+        if (bc === q && ac !== q) return 1;
+        if (ac.startsWith(q) && !bc.startsWith(q)) return -1;
+        if (bc.startsWith(q) && !ac.startsWith(q)) return 1;
+      }
+      return 0;
+    });
+  }
+
+  function buildCodeCardHTML(item) {
+    const brand = getBrandInfo(item.brand);
+    const sev = window.HVAC_SEVERITY[item.severity] || window.HVAC_SEVERITY.warning;
+    const dev = getDeviceInfo(item.deviceType);
+    const sys = getSystemTypeInfo(item.systemType, item.deviceType);
+    const isFav = state.favorites.includes(item.id);
+    const hasNote = Boolean(state.notes[item.id] && state.notes[item.id].trim());
+    const hasBlink = Boolean(item.isBlink || item.blinkPattern);
+    const modelName = (item.model || '').trim();
+
+    return `
+      <article class="code-card" data-id="${escapeHtml(item.id)}">
+        <div class="code-card-top">
+          <div class="code-badge-group">
+            <span class="code-pill">${escapeHtml(item.code)}</span>
+            <span class="brand-tag" style="background:${brand.color}">${escapeHtml(brand.name)}</span>
+            <span class="sys-tag">${dev.icon} ${escapeHtml(sys.label)}</span>
+            ${modelName ? `<span class="model-tag">📌 ${escapeHtml(modelName)}</span>` : ''}
+            ${hasBlink ? '<span class="blink-badge">💡 Đèn nháy</span>' : ''}
+          </div>
+          <span class="severity-badge" style="color:${sev.color};background:${sev.bg}">${sev.label}</span>
+        </div>
+        ${item.blinkPattern ? `<div class="blink-preview">💡 <strong>Nhịp đèn:</strong> ${escapeHtml(item.blinkPattern)}</div>` : ''}
+        <div class="code-title">${escapeHtml(item.title)}</div>
+        <div class="code-footer">
+          <span class="code-component">🔧 ${escapeHtml(item.component || dev.label)}</span>
+          <div class="card-indicators">
+            ${item.isCustom ? '<span class="custom-badge">Tự thêm</span>' : ''}
+            ${hasNote ? '<span title="Có ghi chú">📝</span>' : ''}
+            ${isFav ? '<span style="color:#F59E0B">★</span>' : ''}
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderCodeList() {
+    updateDrawerCounts();
+    const listEl = document.getElementById('codeList');
+    const countEl = document.getElementById('resultsCount');
+    const resetBtn = document.getElementById('btnResetFilters');
+    const filtered = getFilteredCodes();
+    const total = getAllCodes().length;
+
+    const isFiltered =
+      state.selectedDevice !== 'all' ||
+      state.selectedBrand !== 'all' ||
+      state.selectedSystem !== 'all' ||
+      state.selectedModel !== 'all' ||
+      state.blinkOnly ||
+      state.searchQuery.trim() !== '';
+
+    resetBtn.style.display = isFiltered ? 'inline-block' : 'none';
+
+    const activeDev = getDeviceInfo(state.selectedDevice);
+    const devPrefix = state.selectedDevice !== 'all'
+      ? `${activeDev.icon} ${activeDev.label}: `
+      : '';
+
+    countEl.textContent = isFiltered
+      ? `${devPrefix}${filtered.length} mã phù hợp`
+      : `Hiển thị tất cả ${filtered.length} / ${total} mã lỗi`;
+
+    if (!filtered.length) {
+      listEl.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">🔍</div>
+          <p><strong>Không tìm thấy mã lỗi phù hợp</strong></p>
+          <p style="font-size:13px;margin-top:6px;">Thử đổi thiết bị, bỏ bộ lọc đèn nháy hoặc tự thêm mã lỗi mới vào sổ tay.</p>
+          <button class="btn btn-primary" style="margin-top:14px;" id="btnEmptyAddCustom">＋ Thêm mã lỗi mới</button>
+        </div>
+      `;
+      const addBtn = document.getElementById('btnEmptyAddCustom');
+      if (addBtn) addBtn.addEventListener('click', () => openCustomCodeModal(null, state.searchQuery));
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(buildCodeCardHTML).join('');
+    bindCardClicks(listEl);
+  }
+
+  function bindCardClicks(container) {
+    container.querySelectorAll('.code-card').forEach(card => {
+      card.addEventListener('click', () => openCodeDetail(card.dataset.id));
+    });
+  }
+
+  // ==================== ERROR CODE DETAIL MODAL ====================
+  function addToHistory(id) {
+    state.history = [id, ...state.history.filter(x => x !== id)].slice(0, 40);
+    saveJSON(STORAGE_KEYS.HISTORY, state.history);
+  }
+
+  function toggleFavorite(id) {
+    if (state.favorites.includes(id)) {
+      state.favorites = state.favorites.filter(x => x !== id);
+      showToast('Đã bỏ khỏi mục Yêu thích');
+    } else {
+      state.favorites = [id, ...state.favorites];
+      showToast('★ Đã lưu vào mục Yêu thích');
+    }
+    saveJSON(STORAGE_KEYS.FAVORITES, state.favorites);
+    nativeVibrate();
+    renderCodeList();
+    if (state.activeTab === 'notebook') renderNotebook();
+  }
+
+  function openCodeDetail(id) {
+    const item = findCodeById(id);
+    if (!item) return;
+
+    state.currentDetailId = id;
+    addToHistory(id);
+
+    const brand = getBrandInfo(item.brand);
+    const sev = window.HVAC_SEVERITY[item.severity] || window.HVAC_SEVERITY.warning;
+    const dev = getDeviceInfo(item.deviceType);
+    const sys = getSystemTypeInfo(item.systemType, item.deviceType);
+    const modelName = (item.model || '').trim();
+    const isFav = state.favorites.includes(id);
+    const savedChecks = state.checklist[id] || {};
+    const savedNote = state.notes[id] || '';
+
+    document.getElementById('modalHeaderBadges').innerHTML = `
+      <span class="code-pill" style="font-size:17px;">${escapeHtml(item.code)}</span>
+      <span class="brand-tag" style="background:${brand.color}">${escapeHtml(brand.name)}</span>
+      <span class="sys-tag">${dev.icon} ${escapeHtml(sys.label)}</span>
+      ${modelName ? `<span class="model-tag">📌 ${escapeHtml(modelName)}</span>` : ''}
+    `;
+
+    const blinkHtml = item.blinkPattern
+      ? `<div class="blink-callout">💡 <strong>Nhận biết đèn nháy:</strong> ${escapeHtml(item.blinkPattern)}</div>`
+      : '';
+
+    const symptomsHtml = (item.symptoms && item.symptoms.length)
+      ? `<div class="detail-section">
+          <div class="detail-section-title">⚡ Triệu chứng nhận biết</div>
+          <div class="symptom-tags">
+            ${item.symptoms.map(s => `<span class="symptom-tag">${escapeHtml(s)}</span>`).join('')}
+          </div>
+        </div>` : '';
+
+    const causesHtml = (item.causes && item.causes.length)
+      ? `<div class="detail-section">
+          <div class="detail-section-title">🔎 Nguyên nhân thường gặp</div>
+          <ul class="detail-list">
+            ${item.causes.map(c => `<li>• ${escapeHtml(c)}</li>`).join('')}
+          </ul>
+        </div>` : '';
+
+    const stepsHtml = (item.checkSteps && item.checkSteps.length)
+      ? `<div class="detail-section">
+          <div class="detail-section-title">🛠️ Các bước kiểm tra đo đạc (Tích chọn)</div>
+          <div class="detail-list">
+            ${item.checkSteps.map((step, idx) => {
+              const checked = Boolean(savedChecks[idx]);
+              return `
+                <label class="checklist-item ${checked ? 'checked' : ''}">
+                  <input type="checkbox" data-step="${idx}" ${checked ? 'checked' : ''} />
+                  <span><strong>Bước ${idx + 1}:</strong> ${escapeHtml(step)}</span>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        </div>` : '';
+
+    const solutionsHtml = (item.solutions && item.solutions.length)
+      ? `<div class="detail-section">
+          <div class="detail-section-title">✅ Hướng dẫn khắc phục</div>
+          <ul class="detail-list">
+            ${item.solutions.map(s => `<li class="solution-item">${escapeHtml(s)}</li>`).join('')}
+          </ul>
+        </div>` : '';
+
+    const customControls = item.isCustom
+      ? `<div style="display:flex;gap:8px;margin-top:12px;">
+          <button class="btn btn-secondary btn-block" id="btnEditCustom">✏️ Sửa mã lỗi</button>
+          <button class="btn btn-danger btn-block" id="btnDeleteCustom">🗑️ Xóa mã lỗi</button>
+        </div>` : '';
+
+    document.getElementById('detailModalBody').innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <span style="font-size:12.5px;color:var(--text-secondary);">🔧 ${escapeHtml(item.component || dev.label)}</span>
+        <span class="severity-badge" style="color:${sev.color};background:${sev.bg}">${sev.label}</span>
+      </div>
+      <h2 style="font-size:17px;line-height:1.35;margin-bottom:12px;">${escapeHtml(item.title)}</h2>
+
+      ${blinkHtml}
+
+      <div class="detail-action-row">
+        <button class="btn ${isFav ? 'btn-primary' : 'btn-secondary'}" style="flex:1;" id="btnDetailFav">
+          ${isFav ? '★ Đã yêu thích' : '☆ Yêu thích'}
+        </button>
+        <button class="btn btn-secondary" style="flex:1;" id="btnDetailShare">📤 Chia sẻ / Copy</button>
+      </div>
+
+      ${symptomsHtml}
+      ${causesHtml}
+      ${stepsHtml}
+      ${solutionsHtml}
+
+      <div class="detail-section">
+        <div class="detail-section-title">📝 Ghi chú kỹ thuật viên (Lưu offline)</div>
+        <textarea id="detailNoteInput" class="form-control" placeholder="Ghi lại kinh nghiệm thực tế, dòng đo được, vị trí linh kiện thay thế...">${escapeHtml(savedNote)}</textarea>
+        <button class="btn btn-primary btn-block" style="margin-top:8px;" id="btnSaveNote">💾 Lưu ghi chú cá nhân</button>
+      </div>
+
+      ${customControls}
+    `;
+
+    document.getElementById('btnDetailFav').addEventListener('click', () => {
+      toggleFavorite(id);
+      openCodeDetail(id);
+    });
+
+    document.getElementById('btnDetailShare').addEventListener('click', () => {
+      const shareBody = [
+        `[${dev.label} - ${sys.label}${modelName ? ' - ' + modelName : ''} - ${brand.name} - Mã ${item.code}] ${item.title}`,
+        item.blinkPattern ? `Đèn nháy: ${item.blinkPattern}` : '',
+        `Bộ phận: ${item.component || '-'}`,
+        `Nguyên nhân:\n- ${(item.causes || []).join('\n- ')}`,
+        `Kiểm tra:\n- ${(item.checkSteps || []).join('\n- ')}`,
+        `Khắc phục:\n- ${(item.solutions || []).join('\n- ')}`,
+        state.notes[id] ? `Ghi chú KTV: ${state.notes[id]}` : ''
+      ].filter(Boolean).join('\n\n');
+      nativeShare(`Mã lỗi ${brand.name} ${item.code}`, shareBody);
+    });
+
+    document.querySelectorAll('#detailModalBody input[type="checkbox"][data-step]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const stepIdx = cb.dataset.step;
+        if (!state.checklist[id]) state.checklist[id] = {};
+        state.checklist[id][stepIdx] = cb.checked;
+        saveJSON(STORAGE_KEYS.CHECKLIST, state.checklist);
+        cb.closest('.checklist-item').classList.toggle('checked', cb.checked);
+        nativeVibrate();
+      });
+    });
+
+    document.getElementById('btnSaveNote').addEventListener('click', () => {
+      const val = document.getElementById('detailNoteInput').value.trim();
+      if (val) {
+        state.notes[id] = val;
+      } else {
+        delete state.notes[id];
+      }
+      saveJSON(STORAGE_KEYS.NOTES, state.notes);
+      renderCodeList();
+      showToast('💾 Đã lưu ghi chú cá nhân');
+      nativeVibrate();
+    });
+
+    if (item.isCustom) {
+      document.getElementById('btnEditCustom').addEventListener('click', () => {
+        closeModal('detailModal');
+        openCustomCodeModal(item);
+      });
+      document.getElementById('btnDeleteCustom').addEventListener('click', () => {
+        if (confirm(`Xóa mã lỗi tự thêm "${item.code}"?`)) {
+          state.customCodes = state.customCodes.filter(c => c.id !== item.id);
+          saveJSON(STORAGE_KEYS.CUSTOM_CODES, state.customCodes);
+          closeModal('detailModal');
+          renderCodeList();
+          renderNotebook();
+          showToast('Đã xóa mã lỗi tự thêm');
+        }
+      });
+    }
+
+    openModal('detailModal');
+  }
+
+  // ==================== TAB 2: BRANDS DIRECTORY ====================
+  const BRAND_LOGO_FILES = {
+    daikin: 'logos/daikin.svg',
+    panasonic: 'logos/panasonic.svg',
+    mitsubishi: 'logos/mitsubishi.svg',
+    lg: 'logos/lg.svg',
+    samsung: 'logos/samsung.svg',
+    toshiba: 'logos/toshiba.svg',
+    electrolux: 'logos/electrolux.svg',
+    hitachi: 'logos/hitachi.svg',
+    aqua: 'logos/aqua.png',
+    sharp: 'logos/sharp.svg',
+    reetech: 'logos/reetech.png',
+    nagakawa: 'logos/nagakawa.png',
+    aux: 'logos/aux.svg',
+    hisense: 'logos/hisense.svg',
+    gree: 'logos/gree.svg',
+    midea: 'logos/midea.svg',
+    casper: 'logos/casper.png',
+    beko: 'logos/beko.svg',
+    carrier: 'logos/carrier.svg',
+    trane: 'logos/trane.svg',
+    york: 'logos/york.svg'
+  };
+
+  function getBrandLogoHtml(b, extraClass) {
+    const id = (b && b.id) ? String(b.id).toLowerCase() : '';
+    const file = BRAND_LOGO_FILES[id];
+    const cls = extraClass ? `brand-logo-banner ${extraClass}` : 'brand-logo-banner';
+    if (file) {
+      return `<div class="${cls}"><img class="brand-logo-img" src="${file}" alt="${escapeHtml(b.name)}" /></div>`;
+    }
+    const bg = (b && b.color) ? b.color : '#0284C7';
+    return `<div class="${cls}"><span style="font-size:15px;font-weight:900;letter-spacing:0.6px;color:${escapeHtml(bg)};text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(b.name || 'HVAC')}</span></div>`;
+  }
+
+  function renderBrandsGrid() {
+    const grid = document.getElementById('brandsGrid');
+    const allCodes = getAllCodes();
+    const brands = getAllBrands();
+    document.getElementById('brandsHeading').textContent = `Danh sách hãng (${brands.length})`;
+
+    grid.innerHTML = brands.map(b => {
+      const count = allCodes.filter(c => c.brand === b.id).length;
+      return `
+        <div class="brand-card" data-brand="${escapeHtml(b.id)}">
+          ${getBrandLogoHtml(b)}
+          <div class="brand-name-row">
+            <div class="brand-name">${escapeHtml(b.name)}</div>
+            <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+              ${b.isCustom ? '<span class="custom-badge">Tự thêm</span>' : ''}
+              <span class="brand-count">${count} mã</span>
+            </div>
+          </div>
+          <div class="brand-cat">${escapeHtml(b.category || 'Hãng thiết bị')}</div>
+          <div class="brand-tip-btn" data-tip-brand="${escapeHtml(b.id)}">📋 Cách gọi mã</div>
+        </div>
+      `;
+    }).join('');
+
+    grid.querySelectorAll('.brand-card').forEach(card => {
+      card.addEventListener('click', (e) => {
+        const tipBtn = e.target.closest('[data-tip-brand]');
+        if (tipBtn) {
+          e.stopPropagation();
+          showBrandCheckTip(tipBtn.dataset.tipBrand);
+          return;
+        }
+        state.selectedDevice = 'all';
+        state.selectedBrand = card.dataset.brand;
+        state.selectedSystem = 'all';
+        state.selectedModel = 'all';
+        state.blinkOnly = false;
+        updateDevicePillsUI();
+        renderBrandChips();
+        renderSystemFilters();
+        renderModelFilters();
+        renderCodeList();
+        switchTab('search');
+      });
+    });
+  }
+
+  function showBrandCheckTip(brandId) {
+    const b = getBrandInfo(brandId);
+    if (!b) return;
+    document.getElementById('brandTipTitle').textContent = `Cách gọi mã & đọc đèn — ${b.name}`;
+    const customActions = b.isCustom ? `
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button class="btn btn-secondary btn-block" id="btnEditCustomBrand">✏️ Sửa hãng</button>
+        <button class="btn btn-danger btn-block" id="btnDeleteCustomBrand">🗑️ Xóa hãng</button>
+      </div>
+    ` : '';
+
+    document.getElementById('brandTipBody').innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+        ${getBrandLogoHtml(b, 'brand-logo-inline')}
+        <span class="brand-tag" style="background:${b.color};font-size:13px;padding:4px 10px;">${escapeHtml(b.name)}</span>
+        <span style="font-size:13px;color:var(--text-secondary);">${escapeHtml(b.category || '')}</span>
+      </div>
+      <div class="detail-list" style="margin-bottom:14px;">
+        <li style="line-height:1.55;">${escapeHtml(b.checkMethod || 'Chưa có hướng dẫn chi tiết cho hãng này.')}</li>
+      </div>
+      <button class="btn btn-primary btn-block" id="btnFilterThisBrand">🔎 Xem toàn bộ mã lỗi ${escapeHtml(b.name)}</button>
+      ${customActions}
+    `;
+
+    document.getElementById('btnFilterThisBrand').addEventListener('click', () => {
+      closeModal('brandTipModal');
+      state.selectedDevice = 'all';
+      state.selectedBrand = b.id;
+      state.selectedSystem = 'all';
+      state.selectedModel = 'all';
+      state.blinkOnly = false;
+      updateDevicePillsUI();
+      renderBrandChips();
+      renderSystemFilters();
+      renderModelFilters();
+      renderCodeList();
+      switchTab('search');
+    });
+
+    if (b.isCustom) {
+      document.getElementById('btnEditCustomBrand').addEventListener('click', () => {
+        closeModal('brandTipModal');
+        openBrandModal(b);
+      });
+      document.getElementById('btnDeleteCustomBrand').addEventListener('click', () => {
+        if (confirm(`Xóa hãng "${b.name}"? Các mã lỗi/cảm biến đã lưu vẫn được giữ nguyên.`)) {
+          state.customBrands = state.customBrands.filter(x => x.id !== b.id);
+          saveJSON(STORAGE_KEYS.CUSTOM_BRANDS, state.customBrands);
+          if (state.selectedBrand === b.id) state.selectedBrand = 'all';
+          closeModal('brandTipModal');
+          renderBrandChips();
+          renderBrandsGrid();
+          renderCodeList();
+          showToast(`Đã xóa hãng ${b.name}`);
+        }
+      });
+    }
+
+    openModal('brandTipModal');
+  }
+
+  // ==================== TAB 3: TECHNICIAN TOOLS ====================
+  function interpolatePsi(ptObj, temp) {
+    if (ptObj[String(temp)] !== undefined) return ptObj[String(temp)];
+    const keys = Object.keys(ptObj).map(Number).sort((a, b) => a - b);
+    if (temp <= keys[0]) return ptObj[String(keys[0])];
+    if (temp >= keys[keys.length - 1]) return ptObj[String(keys[keys.length - 1])];
+    for (let i = 0; i < keys.length - 1; i++) {
+      const t1 = keys[i], t2 = keys[i + 1];
+      if (temp >= t1 && temp <= t2) {
+        const p1 = ptObj[String(t1)], p2 = ptObj[String(t2)];
+        return p1 + ((temp - t1) / (t2 - t1)) * (p2 - p1);
+      }
+    }
+    return 0;
+  }
+
+  function renderPTChartTool() {
+    const gasPills = document.getElementById('gasPills');
+    const gases = Object.keys(window.HVAC_REFRIGERANTS || {});
+
+    gasPills.innerHTML = gases.map(g => `
+      <button class="gas-pill ${state.selectedGas === g ? 'active' : ''}" data-gas="${g}">${g}</button>
+    `).join('');
+
+    gasPills.querySelectorAll('.gas-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.selectedGas = btn.dataset.gas;
+        renderPTChartTool();
+      });
+    });
+
+    const ref = window.HVAC_REFRIGERANTS[state.selectedGas];
+    if (!ref) return;
+
+    document.getElementById('gasSpecs').innerHTML = `
+      <div class="spec-box"><div class="spec-label">Áp hút chuẩn (Cooling)</div><div class="spec-val" style="color:var(--accent)">${ref.suctionNormal}</div></div>
+      <div class="spec-box"><div class="spec-label">Áp đẩy chuẩn</div><div class="spec-val">${ref.dischargeNormal}</div></div>
+      <div class="spec-box"><div class="spec-label">Áp tĩnh (@30°C)</div><div class="spec-val">${ref.staticNormal}</div></div>
+      <div class="spec-box"><div class="spec-label">Dầu / Cách nạp</div><div class="spec-val">${ref.oil} • ${ref.chargeMode}</div></div>
+    `;
+
+    updatePTSliderValues();
+
+    const tbody = document.getElementById('ptTableBody');
+    const temps = Object.keys(ref.pt).map(Number).sort((a, b) => a - b);
+    tbody.innerHTML = temps.map(t => {
+      const psi = ref.pt[String(t)];
+      const bar = (psi * 0.0689476).toFixed(2);
+      const mpa = (psi * 0.00689476).toFixed(2);
+      const isNormalEvap = t >= 4 && t <= 10;
+      return `
+        <tr class="${isNormalEvap ? 'highlight-row' : ''}">
+          <td>${t}°C</td>
+          <td>${psi.toFixed(1)}</td>
+          <td>${bar}</td>
+          <td>${mpa}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function updatePTSliderValues() {
+    const ref = window.HVAC_REFRIGERANTS[state.selectedGas];
+    if (!ref) return;
+    const t = Number(state.ptTemp);
+    const psi = interpolatePsi(ref.pt, t);
+    document.getElementById('ptTempDisplay').textContent = `${t} °C`;
+    document.getElementById('ptPsiVal').textContent = psi.toFixed(1);
+    document.getElementById('ptBarVal').textContent = (psi * 0.0689476).toFixed(2);
+    document.getElementById('ptMpaVal').textContent = (psi * 0.00689476).toFixed(2);
+    updateSuperheat();
+  }
+
+  function updateSuperheat() {
+    const input = document.getElementById('shMeasuredTemp');
+    const out = document.getElementById('shResult');
+    if (!input || !out) return;
+    if (input.value === '') {
+      out.textContent = 'Nhập nhiệt ống hút';
+      out.style.color = 'var(--text-muted)';
+      return;
+    }
+    const measured = parseFloat(input.value);
+    const sh = measured - Number(state.ptTemp);
+    let status = 'Chuẩn (5–8°C)';
+    let color = 'var(--success)';
+    if (sh < 4) { status = 'Thấp (Nguy cơ ngập lỏng!)'; color = 'var(--danger)'; }
+    else if (sh > 10) { status = 'Cao (Thiếu gas / nghẹt)'; color = 'var(--warning)'; }
+    out.textContent = `${sh.toFixed(1)}°C • ${status}`;
+    out.style.color = color;
+  }
+
+  function initBTUConverter() {
+    const btuEl = document.getElementById('convBtu');
+    const hpEl = document.getElementById('convHp');
+    const kwEl = document.getElementById('convKw');
+    const rtEl = document.getElementById('convRt');
+
+    function updateFromBtu(btu) {
+      if (isNaN(btu) || btu < 0) return;
+      hpEl.value = (btu / 9000).toFixed(2);
+      kwEl.value = (btu / 3412.14).toFixed(2);
+      rtEl.value = (btu / 12000).toFixed(2);
+    }
+
+    btuEl.addEventListener('input', () => updateFromBtu(parseFloat(btuEl.value)));
+    hpEl.addEventListener('input', () => {
+      const btu = parseFloat(hpEl.value) * 9000;
+      if (!isNaN(btu)) {
+        btuEl.value = Math.round(btu);
+        kwEl.value = (btu / 3412.14).toFixed(2);
+        rtEl.value = (btu / 12000).toFixed(2);
+      }
+    });
+    kwEl.addEventListener('input', () => {
+      const btu = parseFloat(kwEl.value) * 3412.14;
+      if (!isNaN(btu)) {
+        btuEl.value = Math.round(btu);
+        hpEl.value = (btu / 9000).toFixed(2);
+        rtEl.value = (btu / 12000).toFixed(2);
+      }
+    });
+    rtEl.addEventListener('input', () => {
+      const btu = parseFloat(rtEl.value) * 12000;
+      if (!isNaN(btu)) {
+        btuEl.value = Math.round(btu);
+        hpEl.value = (btu / 9000).toFixed(2);
+        kwEl.value = (btu / 3412.14).toFixed(2);
+      }
+    });
+
+    const roomInput = document.getElementById('roomType');
+
+    function getRoomFactorObj(val) {
+      const list = window.HVAC_ROOM_FACTORS || [];
+      return list.find(f => String(f.btuPerM3) === String(val)) || list[0] || { label: 'Phòng ngủ gia đình', btuPerM3: 200 };
+    }
+
+    function syncRoomTypeTrigger() {
+      const f = getRoomFactorObj(roomInput.value);
+      roomInput.value = String(f.btuPerM3);
+      renderTriggerBadge('roomTypeTrigger', {
+        icon: '🏠',
+        label: f.label,
+        sub: `${f.btuPerM3} BTU/m³`
+      });
+    }
+
+    function calcRoom() {
+      const l = parseFloat(document.getElementById('roomL').value) || 0;
+      const w = parseFloat(document.getElementById('roomW').value) || 0;
+      const h = parseFloat(document.getElementById('roomH').value) || 0;
+      const factor = parseFloat(roomInput.value) || 200;
+      const area = l * w;
+      const vol = area * h;
+      const neededBtu = Math.round(vol * factor);
+
+      const stdSizes = [9000, 12000, 18000, 24000, 28000, 36000, 48000, 60000];
+      const recommended = stdSizes.find(s => s >= neededBtu) || (Math.ceil(neededBtu / 6000) * 6000);
+      const hpRec = (recommended / 9000).toFixed(1);
+
+      document.getElementById('roomResult').innerHTML = `
+        <div style="font-size:12.5px;color:var(--text-secondary);">Diện tích: <strong>${area.toFixed(1)} m²</strong> • Thể tích: <strong>${vol.toFixed(1)} m³</strong></div>
+        <div style="font-size:17px;font-weight:800;margin:6px 0;color:var(--primary-strong);">
+          Công suất cần: ${neededBtu.toLocaleString('vi-VN')} BTU/h
+        </div>
+        <div style="font-size:13px;">
+          👉 Khuyên dùng máy: <strong>${recommended.toLocaleString('vi-VN')} BTU (~${hpRec} HP)</strong>
+        </div>
+      `;
+    }
+
+    document.getElementById('roomTypeTrigger').addEventListener('click', () => {
+      const opts = (window.HVAC_ROOM_FACTORS || []).map(f => ({
+        value: String(f.btuPerM3),
+        label: f.label,
+        sub: `Hệ số tải lạnh: ${f.btuPerM3} BTU/m³`,
+        icon: '🏠'
+      }));
+      openPickerSheet({
+        title: 'Chọn loại không gian',
+        subtitle: 'Tự động tính tải lạnh theo thể tích phòng',
+        searchable: false,
+        selectedValue: String(roomInput.value),
+        options: opts,
+        onSelect: (val) => {
+          roomInput.value = val;
+          syncRoomTypeTrigger();
+          calcRoom();
+        }
+      });
+    });
+
+    ['roomL', 'roomW', 'roomH'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calcRoom);
+      document.getElementById(id).addEventListener('change', calcRoom);
+    });
+    syncRoomTypeTrigger();
+    calcRoom();
+  }
+
+  function switchNtcTab(key) {
+    state.activeNtcTab = key;
+    document.querySelectorAll('#ntcSubTabs .sub-tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.ntc === key);
+    });
+    ['ac', 'fridge', 'other', 'table'].forEach(k => {
+      const panel = document.getElementById('ntc-panel-' + k);
+      if (panel) panel.style.display = (k === key) ? 'block' : 'none';
+    });
+  }
+
+  function renderSensorNotesList(containerEl, specs) {
+    if (!containerEl) return;
+    if (!specs.length) {
+      containerEl.innerHTML = '';
+      return;
+    }
+    containerEl.innerHTML = specs.map(s => {
+      const devBadge = s.deviceType && s.deviceType !== 'ac' && s.deviceType !== 'fridge'
+        ? `<span class="sys-tag">${escapeHtml(getDeviceInfo(s.deviceType).icon)} ${escapeHtml(getDeviceInfo(s.deviceType).label)}</span>`
+        : '';
+      const actions = s.isCustom ? `
+        <div class="mini-actions">
+          <span class="custom-badge">Tự thêm</span>
+          <button type="button" class="btn-mini" data-edit-sensor="${escapeHtml(s.id)}">✏️ Sửa</button>
+          <button type="button" class="btn-mini danger" data-del-sensor="${escapeHtml(s.id)}">🗑️</button>
+        </div>
+      ` : '';
+      return `
+        <div class="sensor-note-card">
+          <div class="sensor-note-head">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="color:var(--text);">${escapeHtml(s.brand)}</strong>
+              ${devBadge}
+            </div>
+            ${actions}
+          </div>
+          ${s.note ? `<div>${escapeHtml(s.note)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    containerEl.querySelectorAll('[data-edit-sensor]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const found = (state.customSensors || []).find(x => x.id === btn.dataset.editSensor);
+        if (found) openSensorModal(found);
+      });
+    });
+    containerEl.querySelectorAll('[data-del-sensor]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const found = (state.customSensors || []).find(x => x.id === btn.dataset.delSensor);
+        if (found && confirm(`Xóa trị số cảm biến tự thêm của hãng "${found.brandName || found.brand}"?`)) {
+          state.customSensors = state.customSensors.filter(x => x.id !== found.id);
+          saveJSON(STORAGE_KEYS.CUSTOM_SENSORS, state.customSensors);
+          renderNTCTable();
+          showToast('Đã xóa trị số cảm biến');
+        }
+      });
+    });
+  }
+
+  function renderNTCTable() {
+    const customList = state.customSensors || [];
+    const formatCustomName = (s) => {
+      const bName = s.brandId ? getBrandInfo(s.brandId).name : (s.brandName || 'Hãng khác');
+      return s.isCustom ? `${bName} ★` : bName;
+    };
+
+    // 1. Bảng đầu dò Điều hòa theo hãng
+    const acBody = document.getElementById('acSensorTableBody');
+    const acNotes = document.getElementById('acSensorNotes');
+    const customAc = customList.filter(s => s.deviceType === 'ac').map(s => ({
+      ...s,
+      brand: s.brandId ? getBrandInfo(s.brandId).name : s.brandName,
+      displayBrand: formatCustomName(s),
+      room: s.col1 || '—',
+      indoorCoil: s.col2 || '—',
+      outdoor: s.col3 || '—',
+      discharge: s.col4 || '—'
+    }));
+    const allAcSpecs = [...customAc, ...(window.AC_SENSOR_SPECS || [])];
+
+    if (acBody) {
+      acBody.innerHTML = allAcSpecs.map(s => `
+        <tr>
+          <td style="text-align:left;font-family:inherit;font-weight:700;color:var(--primary-strong);">
+            ${escapeHtml(s.displayBrand || s.brand)}
+            ${s.model ? `<div style="font-size:10.5px;color:var(--text-secondary);font-weight:600;">${escapeHtml(s.model)}</div>` : ''}
+          </td>
+          <td>${escapeHtml(s.room)}</td>
+          <td>${escapeHtml(s.indoorCoil)}</td>
+          <td>${escapeHtml(s.outdoor)}</td>
+          <td>${escapeHtml(s.discharge)}</td>
+        </tr>
+      `).join('');
+      renderSensorNotesList(acNotes, allAcSpecs);
+    }
+
+    // 2. Bảng đầu dò Tủ lạnh theo hãng
+    const frBody = document.getElementById('fridgeSensorTableBody');
+    const frNotes = document.getElementById('fridgeSensorNotes');
+    const customFridge = customList.filter(s => s.deviceType === 'fridge').map(s => ({
+      ...s,
+      brand: s.brandId ? getBrandInfo(s.brandId).name : s.brandName,
+      displayBrand: formatCustomName(s),
+      freezer: s.col1 || '—',
+      fridge: s.col2 || '—',
+      defrost: s.col3 || '—',
+      atZero: s.col4 || '—'
+    }));
+    const allFridgeSpecs = [...customFridge, ...(window.FRIDGE_SENSOR_SPECS || [])];
+
+    if (frBody) {
+      frBody.innerHTML = allFridgeSpecs.map(s => `
+        <tr>
+          <td style="text-align:left;font-family:inherit;font-weight:700;color:#34D399;">
+            ${escapeHtml(s.displayBrand || s.brand)}
+            ${s.model ? `<div style="font-size:10.5px;color:var(--text-secondary);font-weight:600;">${escapeHtml(s.model)}</div>` : ''}
+          </td>
+          <td>${escapeHtml(s.freezer)}</td>
+          <td>${escapeHtml(s.fridge)}</td>
+          <td>${escapeHtml(s.defrost)}</td>
+          <td>${escapeHtml(s.atZero)}</td>
+        </tr>
+      `).join('');
+      renderSensorNotesList(frNotes, allFridgeSpecs);
+    }
+
+    // 3. Bảng đầu dò Máy giặt & Thiết bị khác
+    const otherBody = document.getElementById('otherSensorTableBody');
+    const otherNotes = document.getElementById('otherSensorNotes');
+    const otherSpecs = customList.filter(s => s.deviceType !== 'ac' && s.deviceType !== 'fridge').map(s => ({
+      ...s,
+      brand: s.brandId ? getBrandInfo(s.brandId).name : s.brandName
+    }));
+    if (otherBody) {
+      if (!otherSpecs.length) {
+        otherBody.innerHTML = `
+          <tr>
+            <td colspan="5" style="padding:14px 8px;color:var(--text-muted);font-family:inherit;">
+              Chưa có trị số tự thêm cho Máy giặt / thiết bị khác. Bấm <strong>"＋ Thêm trị số"</strong> ở trên để lưu thông số đầu dò của hãng bạn hay làm.
+            </td>
+          </tr>
+        `;
+      } else {
+        otherBody.innerHTML = otherSpecs.map(s => {
+          const dev = getDeviceInfo(s.deviceType);
+          return `
+            <tr>
+              <td style="text-align:left;font-family:inherit;font-weight:700;color:#A78BFA;">
+                ${escapeHtml(s.brand)}
+                <div style="font-size:10.5px;color:var(--text-secondary);font-weight:600;">${escapeHtml(dev.icon)} ${escapeHtml(dev.label)}</div>
+              </td>
+              <td>${escapeHtml(s.col1 || '—')}</td>
+              <td>${escapeHtml(s.col2 || '—')}</td>
+              <td>${escapeHtml(s.col3 || '—')}</td>
+              <td>${escapeHtml(s.col4 || '—')}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+      renderSensorNotesList(otherNotes, otherSpecs);
+    }
+
+    // 4. Bảng đối chiếu Nhiệt độ - Điện trở NTC (-15°C → 50°C)
+    const tbody = document.getElementById('ntcTableBody');
+    if (tbody) {
+      tbody.innerHTML = (window.HVAC_NTC_TABLE || []).map(row => `
+        <tr class="${row.temp === 25 ? 'highlight-row' : ''}">
+          <td>${row.temp}°C</td>
+          <td>${row.r2k.toFixed(1)}</td>
+          <td>${row.r5k.toFixed(1)}</td>
+          <td>${row.r10k.toFixed(1)}</td>
+          <td>${row.r15k.toFixed(1)}</td>
+          <td>${row.r20k.toFixed(1)}</td>
+          <td>${row.r50k.toFixed(1)}</td>
+        </tr>
+      `).join('');
+    }
+  }
+
+  // ==================== TAB 4: NOTEBOOK (FAV / HISTORY / CUSTOM) ====================
+  function renderNotebook() {
+    const actionsEl = document.getElementById('notebookActions');
+    const listEl = document.getElementById('notebookList');
+    let items = [];
+
+    if (state.activeNotebookSub === 'favorites') {
+      actionsEl.innerHTML = '';
+      items = state.favorites.map(findCodeById).filter(Boolean);
+      if (!items.length) {
+        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">★</div><p>Chưa có mã lỗi yêu thích nào.</p><p style="font-size:13px;margin-top:5px;">Mở bất kỳ mã lỗi nào và bấm "Yêu thích" để lưu lại dùng nhanh.</p></div>`;
+        return;
+      }
+    } else if (state.activeNotebookSub === 'history') {
+      actionsEl.innerHTML = state.history.length
+        ? `<button class="btn btn-danger btn-block" id="btnClearHistory">🗑️ Xóa lịch sử tra cứu (${state.history.length})</button>`
+        : '';
+      const clrBtn = document.getElementById('btnClearHistory');
+      if (clrBtn) {
+        clrBtn.addEventListener('click', () => {
+          state.history = [];
+          saveJSON(STORAGE_KEYS.HISTORY, []);
+          renderNotebook();
+          renderHomeRecent();
+          showToast('Đã xóa lịch sử tra cứu');
+        });
+      }
+      items = state.history.map(findCodeById).filter(Boolean);
+      if (!items.length) {
+        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🕒</div><p>Lịch sử tra cứu trống.</p></div>`;
+        return;
+      }
+    } else {
+      actionsEl.innerHTML = `
+        <button class="btn btn-primary" style="flex:1;" id="btnAddCustomFromTab">＋ Thêm mã lỗi mới</button>
+        <button class="btn btn-secondary" id="btnOpenBackupFromTab">📲 QR Sao lưu</button>
+      `;
+      document.getElementById('btnAddCustomFromTab').addEventListener('click', () => openCustomCodeModal(null));
+      document.getElementById('btnOpenBackupFromTab').addEventListener('click', () => openBackupModal('export'));
+
+      items = state.customCodes.map(c => ({ ...c, deviceType: inferDeviceType(c) }));
+      if (!items.length) {
+        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🛠️</div><p>Bạn chưa tự thêm mã lỗi riêng nào.</p><p style="font-size:13px;margin-top:5px;">Lưu lại các mã lỗi hiếm gặp ngoài công trường để tra cứu lại chỉ trong 1 giây!</p></div>`;
+        return;
+      }
+    }
+
+    listEl.innerHTML = items.map(buildCodeCardHTML).join('');
+    bindCardClicks(listEl);
+  }
+
+  // ==================== CUSTOM BOTTOM-SHEET PICKER ENGINE ====================
+  function renderTriggerBadge(triggerId, { icon, color, label, sub }) {
+    const btn = document.getElementById(triggerId);
+    if (!btn) return;
+    const badgeContent = color
+      ? `<span class="picker-dot" style="background:${color}"></span>`
+      : escapeHtml(icon || '⚙️');
+    btn.innerHTML = `
+      <div class="picker-trigger-left">
+        <span class="picker-badge">${badgeContent}</span>
+        <div class="picker-text">
+          <span class="picker-val">${escapeHtml(label || '')}</span>
+          ${sub ? `<span class="picker-sub">${escapeHtml(sub)}</span>` : ''}
+        </div>
+      </div>
+      <span class="picker-chevron">▾</span>
+    `;
+  }
+
+  function openPickerSheet(config) {
+    const {
+      title = 'Chọn mục',
+      subtitle = '',
+      searchable = false,
+      selectedValue = '',
+      options = [],
+      addLabel = '',
+      onAdd = null,
+      onSearchAdd = null,
+      onSelect = null
+    } = config;
+
+    document.getElementById('pickerTitle').textContent = title;
+    document.getElementById('pickerSubtitle').textContent = subtitle;
+
+    const searchWrap = document.getElementById('pickerSearchWrap');
+    const searchInput = document.getElementById('pickerSearchInput');
+    const showSearch = searchable || options.length >= 6;
+    searchWrap.style.display = showSearch ? 'block' : 'none';
+    searchInput.value = '';
+
+    const footerEl = document.getElementById('pickerFooter');
+    if (addLabel && onAdd) {
+      footerEl.style.display = 'block';
+      footerEl.innerHTML = `<button type="button" class="btn btn-primary btn-block" id="btnPickerFooterAdd">${escapeHtml(addLabel)}</button>`;
+      document.getElementById('btnPickerFooterAdd').addEventListener('click', () => {
+        closeModal('pickerModal');
+        onAdd();
+      });
+    } else {
+      footerEl.style.display = 'none';
+      footerEl.innerHTML = '';
+    }
+
+    const listEl = document.getElementById('pickerOptionsList');
+
+    function renderOptions(query) {
+      const q = normalizeVi(query);
+      const filtered = q
+        ? options.filter(o => normalizeVi(`${o.label} ${o.sub || ''}`).includes(q))
+        : options;
+
+      let html = filtered.map(o => {
+        const isSel = String(o.value) === String(selectedValue);
+        const iconHtml = o.color
+          ? `<span class="picker-dot" style="background:${o.color}"></span>`
+          : escapeHtml(o.icon || '•');
+        return `
+          <button type="button" class="picker-option ${isSel ? 'selected' : ''}" data-opt-val="${escapeHtml(o.value)}">
+            <div class="picker-option-left">
+              <span class="picker-option-icon">${iconHtml}</span>
+              <div style="min-width:0;flex:1;">
+                <div class="picker-option-title">
+                  <span>${escapeHtml(o.label)}</span>
+                  ${o.badge ? `<span class="custom-badge">${escapeHtml(o.badge)}</span>` : ''}
+                </div>
+                ${o.sub ? `<div class="picker-option-sub">${escapeHtml(o.sub)}</div>` : ''}
+              </div>
+            </div>
+            <span class="picker-check">✓</span>
+          </button>
+        `;
+      }).join('');
+
+      if (q && onSearchAdd && !filtered.some(o => normalizeVi(o.label) === q)) {
+        html += `
+          <button type="button" class="btn btn-secondary btn-block" id="btnPickerQuickCreate" style="margin-top:4px;">
+            ＋ Thêm mới "${escapeHtml(query.trim())}"
+          </button>
+        `;
+      } else if (!filtered.length) {
+        html = `<div style="text-align:center;padding:24px 10px;color:var(--text-muted);font-size:13px;">Không tìm thấy lựa chọn phù hợp.</div>`;
+      }
+
+      listEl.innerHTML = html;
+
+      listEl.querySelectorAll('.picker-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+          nativeVibrate();
+          closeModal('pickerModal');
+          if (onSelect) onSelect(btn.dataset.optVal);
+        });
+      });
+
+      const quickBtn = document.getElementById('btnPickerQuickCreate');
+      if (quickBtn && onSearchAdd) {
+        quickBtn.addEventListener('click', () => {
+          closeModal('pickerModal');
+          onSearchAdd(query.trim());
+        });
+      }
+    }
+
+    searchInput.oninput = () => renderOptions(searchInput.value);
+    renderOptions('');
+    openModal('pickerModal');
+  }
+
+  function buildDevicePickerOptions() {
+    return getDeviceList().map(d => ({
+      value: d.id,
+      label: d.label,
+      icon: d.icon,
+      sub: d.isCustom ? 'Loại thiết bị tự thêm' : 'Danh mục chuẩn hệ thống',
+      badge: d.isCustom ? 'Tự thêm' : ''
+    }));
+  }
+
+  function buildBrandPickerOptions() {
+    return getAllBrands().map(b => {
+      const devLabels = (b.devices || []).map(id => getDeviceInfo(id).label).join(' • ');
+      return {
+        value: b.id,
+        label: b.name,
+        color: b.color,
+        sub: b.category || devLabels || 'Hãng thiết bị',
+        badge: b.isCustom ? 'Tự thêm' : ''
+      };
+    });
+  }
+
+  // ==================== CUSTOM BRAND & DEVICE MODALS ====================
+  let onBrandSavedCallback = null;
+  let onDeviceSavedCallback = null;
+
+  function openBrandModal(existingBrand, onSaved, prefillName) {
+    onBrandSavedCallback = onSaved || null;
+    document.getElementById('brandForm').reset();
+    document.getElementById('bfId').value = existingBrand ? existingBrand.id : '';
+    document.getElementById('brandModalTitle').textContent = existingBrand
+      ? `Sửa hãng ${existingBrand.name}`
+      : 'Thêm hãng mới';
+    document.getElementById('bfName').value = existingBrand ? existingBrand.name : (prefillName || '');
+    document.getElementById('bfCheckMethod').value = existingBrand ? (existingBrand.checkMethod || '') : '';
+
+    const activeColor = existingBrand ? existingBrand.color : BRAND_COLOR_PALETTE[0];
+    document.getElementById('bfColor').value = activeColor;
+    const swatchEl = document.getElementById('bfColorSwatches');
+    swatchEl.innerHTML = BRAND_COLOR_PALETTE.map(c =>
+      `<button type="button" class="color-swatch ${c === activeColor ? 'active' : ''}" data-color="${c}" style="background:${c}"></button>`
+    ).join('');
+    swatchEl.querySelectorAll('.color-swatch').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('bfColor').value = btn.dataset.color;
+        swatchEl.querySelectorAll('.color-swatch').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    const activeDevs = new Set(existingBrand && existingBrand.devices && existingBrand.devices.length
+      ? existingBrand.devices
+      : ['ac', 'washer', 'fridge']);
+    const devGroup = document.getElementById('bfDevicesGroup');
+    devGroup.innerHTML = getDeviceList().map(d => `
+      <button type="button" class="multi-chip ${activeDevs.has(d.id) ? 'active' : ''}" data-dev-id="${escapeHtml(d.id)}">
+        ${escapeHtml(d.icon)} ${escapeHtml(d.label)}
+      </button>
+    `).join('');
+    devGroup.querySelectorAll('.multi-chip').forEach(btn => {
+      btn.addEventListener('click', () => btn.classList.toggle('active'));
+    });
+
+    openModal('brandModal');
+  }
+
+  function handleBrandFormSubmit(e) {
+    e.preventDefault();
+    const editId = document.getElementById('bfId').value;
+    const name = document.getElementById('bfName').value.trim();
+    if (!name) return;
+
+    const selectedDevs = Array.from(document.querySelectorAll('#bfDevicesGroup .multi-chip.active'))
+      .map(b => b.dataset.devId);
+    const devices = selectedDevs.length ? selectedDevs : ['ac'];
+    const category = devices.map(id => getDeviceInfo(id).label).join(' • ');
+    const slug = normalizeVi(name).replace(/\s+/g, '-') || 'brand';
+
+    const brandObj = {
+      id: editId || (`custom-brand-${slug}-${Date.now().toString(36)}`),
+      name,
+      color: document.getElementById('bfColor').value || '#0EA5E9',
+      category,
+      devices,
+      systems: [],
+      checkMethod: document.getElementById('bfCheckMethod').value.trim(),
+      isCustom: true
+    };
+
+    if (editId) {
+      state.customBrands = state.customBrands.map(b => b.id === editId ? brandObj : b);
+    } else {
+      state.customBrands = [...state.customBrands, brandObj];
+    }
+    saveJSON(STORAGE_KEYS.CUSTOM_BRANDS, state.customBrands);
+    closeModal('brandModal');
+    renderBrandChips();
+    renderBrandsGrid();
+    renderCodeList();
+    showToast(`💾 Đã lưu hãng ${brandObj.name}`);
+    nativeVibrate();
+
+    if (onBrandSavedCallback) {
+      const cb = onBrandSavedCallback;
+      onBrandSavedCallback = null;
+      cb(brandObj);
+    }
+  }
+
+  function openDeviceModal(onSaved, prefillName) {
+    onDeviceSavedCallback = onSaved || null;
+    document.getElementById('deviceForm').reset();
+    document.getElementById('dfId').value = '';
+    document.getElementById('dfName').value = prefillName || '';
+
+    const activeIcon = DEVICE_ICON_PALETTE[0];
+    document.getElementById('dfIcon').value = activeIcon;
+    const iconWrap = document.getElementById('dfIconSwatches');
+    iconWrap.innerHTML = DEVICE_ICON_PALETTE.map(ic =>
+      `<button type="button" class="emoji-swatch ${ic === activeIcon ? 'active' : ''}" data-icon="${ic}">${ic}</button>`
+    ).join('');
+    iconWrap.querySelectorAll('.emoji-swatch').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('dfIcon').value = btn.dataset.icon;
+        iconWrap.querySelectorAll('.emoji-swatch').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    const activeColor = BRAND_COLOR_PALETTE[7];
+    document.getElementById('dfColor').value = activeColor;
+    const colorWrap = document.getElementById('dfColorSwatches');
+    colorWrap.innerHTML = BRAND_COLOR_PALETTE.map(c =>
+      `<button type="button" class="color-swatch ${c === activeColor ? 'active' : ''}" data-color="${c}" style="background:${c}"></button>`
+    ).join('');
+    colorWrap.querySelectorAll('.color-swatch').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('dfColor').value = btn.dataset.color;
+        colorWrap.querySelectorAll('.color-swatch').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    openModal('deviceModal');
+  }
+
+  function handleDeviceFormSubmit(e) {
+    e.preventDefault();
+    const label = document.getElementById('dfName').value.trim();
+    if (!label) return;
+    const slug = normalizeVi(label).replace(/\s+/g, '_') || 'device';
+    const devObj = {
+      id: `custom_dev_${slug}_${Date.now().toString(36)}`,
+      label,
+      icon: document.getElementById('dfIcon').value || '🔧',
+      color: document.getElementById('dfColor').value || '#06B6D4',
+      isCustom: true
+    };
+    state.customDevices = [...(state.customDevices || []), devObj];
+    saveJSON(STORAGE_KEYS.CUSTOM_DEVICES, state.customDevices);
+    closeModal('deviceModal');
+    renderDeviceFilters();
+    showToast(`💾 Đã thêm loại thiết bị "${devObj.label}"`);
+    nativeVibrate();
+
+    if (onDeviceSavedCallback) {
+      const cb = onDeviceSavedCallback;
+      onDeviceSavedCallback = null;
+      cb(devObj);
+    }
+  }
+
+  // ==================== CUSTOM SENSOR SPECS MODAL ====================
+  function updateSensorModalFieldLabels(devId) {
+    const l1 = document.getElementById('sfLabel1');
+    const l2 = document.getElementById('sfLabel2');
+    const l3 = document.getElementById('sfLabel3');
+    const l4 = document.getElementById('sfLabel4');
+    const i1 = document.getElementById('sfCol1');
+    const i2 = document.getElementById('sfCol2');
+    const i3 = document.getElementById('sfCol3');
+    const i4 = document.getElementById('sfCol4');
+
+    if (devId === 'fridge') {
+      l1.textContent = 'Cảm biến ngăn đá (@25°C) *';
+      l2.textContent = 'Cảm biến ngăn mát (@25°C)';
+      l3.textContent = 'Cảm biến xả đá';
+      l4.textContent = 'Trị số tại 0°C';
+      i1.placeholder = 'VD: 2 – 2.5 kΩ';
+      i2.placeholder = 'VD: 5 kΩ';
+      i3.placeholder = 'VD: 2 kΩ';
+      i4.placeholder = 'VD: ~6.5 – 8 kΩ';
+    } else if (devId === 'ac') {
+      l1.textContent = 'Cảm biến phòng (@25°C) *';
+      l2.textContent = 'Cảm biến dàn lạnh';
+      l3.textContent = 'Ngoài trời';
+      l4.textContent = 'Ống đẩy';
+      i1.placeholder = 'VD: 10 kΩ';
+      i2.placeholder = 'VD: 10 kΩ';
+      i3.placeholder = 'VD: 10 kΩ';
+      i4.placeholder = 'VD: 50 kΩ';
+    } else {
+      l1.textContent = 'Cảm biến nước / chính (@25°C) *';
+      l2.textContent = 'Cảm biến phụ / sấy';
+      l3.textContent = 'Phao / Áp lực / Khác';
+      l4.textContent = 'Trị số tham chiếu';
+      i1.placeholder = 'VD: 10 kΩ @ 25°C';
+      i2.placeholder = 'VD: 5 kΩ / 50 kΩ';
+      i3.placeholder = 'VD: ~22–26 kHz';
+      i4.placeholder = 'VD: ~32 kΩ @ 0°C';
+    }
+  }
+
+  function syncSensorFormTriggers() {
+    const devId = document.getElementById('sfDevice').value || 'ac';
+    const dev = getDeviceInfo(devId);
+    renderTriggerBadge('sfDeviceTrigger', {
+      icon: dev.icon,
+      label: dev.label
+    });
+
+    const brandId = document.getElementById('sfBrand').value || 'daikin';
+    const brand = getBrandInfo(brandId);
+    renderTriggerBadge('sfBrandTrigger', {
+      color: brand.color,
+      label: brand.name
+    });
+
+    updateSensorModalFieldLabels(devId);
+  }
+
+  function openSensorModal(existingSensor) {
+    document.getElementById('sensorForm').reset();
+    if (existingSensor) {
+      document.getElementById('sensorModalTitle').textContent = 'Sửa trị số cảm biến';
+      document.getElementById('sfId').value = existingSensor.id;
+      document.getElementById('sfDevice').value = existingSensor.deviceType || 'ac';
+      document.getElementById('sfBrand').value = existingSensor.brandId || getAllBrands()[0].id;
+      document.getElementById('sfCol1').value = existingSensor.col1 || '';
+      document.getElementById('sfCol2').value = existingSensor.col2 || '';
+      document.getElementById('sfCol3').value = existingSensor.col3 || '';
+      document.getElementById('sfCol4').value = existingSensor.col4 || '';
+      document.getElementById('sfNote').value = existingSensor.note || '';
+    } else {
+      document.getElementById('sensorModalTitle').textContent = 'Thêm trị số đầu dò / cảm biến';
+      document.getElementById('sfId').value = '';
+      const defDev = state.activeNtcTab === 'fridge' ? 'fridge' : (state.activeNtcTab === 'other' ? 'washer' : 'ac');
+      document.getElementById('sfDevice').value = defDev;
+      const firstBrand = getAllBrands()[0];
+      document.getElementById('sfBrand').value = state.selectedBrand !== 'all' ? state.selectedBrand : (firstBrand ? firstBrand.id : 'daikin');
+    }
+    syncSensorFormTriggers();
+    openModal('sensorModal');
+  }
+
+  function handleSensorFormSubmit(e) {
+    e.preventDefault();
+    const editId = document.getElementById('sfId').value;
+    const devId = document.getElementById('sfDevice').value || 'ac';
+    const brandId = document.getElementById('sfBrand').value;
+    const brandObj = getBrandInfo(brandId);
+
+    const sensorObj = {
+      id: editId || (`custom-sensor-${Date.now()}`),
+      deviceType: devId,
+      brandId: brandObj.id,
+      brandName: brandObj.name,
+      col1: document.getElementById('sfCol1').value.trim(),
+      col2: document.getElementById('sfCol2').value.trim() || '—',
+      col3: document.getElementById('sfCol3').value.trim() || '—',
+      col4: document.getElementById('sfCol4').value.trim() || '—',
+      note: document.getElementById('sfNote').value.trim(),
+      isCustom: true
+    };
+
+    if (editId) {
+      state.customSensors = state.customSensors.map(s => s.id === editId ? sensorObj : s);
+    } else {
+      state.customSensors = [sensorObj, ...(state.customSensors || [])];
+    }
+    saveJSON(STORAGE_KEYS.CUSTOM_SENSORS, state.customSensors);
+    closeModal('sensorModal');
+    renderNTCTable();
+    switchNtcTab(devId === 'ac' ? 'ac' : (devId === 'fridge' ? 'fridge' : 'other'));
+    showToast(`💾 Đã lưu trị số cảm biến ${brandObj.name}`);
+    nativeVibrate();
+  }
+
+  // ==================== CUSTOM ERROR CODE MODAL ====================
+  function syncCustomFormTriggers() {
+    const devId = document.getElementById('cfDevice').value || 'ac';
+    const dev = getDeviceInfo(devId);
+    renderTriggerBadge('cfDeviceTrigger', { icon: dev.icon, label: dev.label });
+
+    const brandId = document.getElementById('cfBrand').value || 'daikin';
+    const brand = getBrandInfo(brandId);
+    renderTriggerBadge('cfBrandTrigger', { color: brand.color, label: brand.name });
+
+    const sevId = document.getElementById('cfSeverity').value || 'warning';
+    const sev = window.HVAC_SEVERITY[sevId] || window.HVAC_SEVERITY.warning;
+    renderTriggerBadge('cfSeverityTrigger', { color: sev.color, label: sev.label });
+
+    const sysId = document.getElementById('cfSystem').value || 'residential';
+    const sys = getSystemTypeInfo(sysId, devId);
+    renderTriggerBadge('cfSystemTrigger', { color: sys.color, label: sys.label });
+  }
+
+  function openCustomCodeModal(existingItem, prefillCode) {
+    document.getElementById('customCodeForm').reset();
+
+    if (existingItem) {
+      document.getElementById('customModalTitle').textContent = `Sửa mã lỗi ${existingItem.code}`;
+      document.getElementById('cfId').value = existingItem.id;
+      document.getElementById('cfDevice').value = existingItem.deviceType || inferDeviceType(existingItem);
+      document.getElementById('cfBrand').value = existingItem.brand;
+      document.getElementById('cfCode').value = existingItem.code;
+      document.getElementById('cfSystem').value = existingItem.systemType || 'residential';
+      document.getElementById('cfSeverity').value = existingItem.severity || 'warning';
+      document.getElementById('cfBlinkPattern').value = existingItem.blinkPattern || '';
+      const cfModelEl = document.getElementById('cfModel');
+      if (cfModelEl) cfModelEl.value = existingItem.model || '';
+      document.getElementById('cfTitle').value = existingItem.title || '';
+      document.getElementById('cfComponent').value = existingItem.component || '';
+      document.getElementById('cfSymptoms').value = (existingItem.symptoms || []).join(', ');
+      document.getElementById('cfCauses').value = (existingItem.causes || []).join('\n');
+      document.getElementById('cfCheckSteps').value = (existingItem.checkSteps || []).join('\n');
+      document.getElementById('cfSolutions').value = (existingItem.solutions || []).join('\n');
+    } else {
+      document.getElementById('customModalTitle').textContent = 'Thêm mã lỗi cá nhân';
+      document.getElementById('cfId').value = '';
+      const defDev = state.selectedDevice !== 'all' ? state.selectedDevice : 'ac';
+      document.getElementById('cfDevice').value = defDev;
+      document.getElementById('cfSystem').value = defDev === 'washer'
+        ? 'front_load'
+        : (defDev === 'fridge' ? 'inverter_fridge' : 'residential');
+      document.getElementById('cfSeverity').value = 'warning';
+      const cfModelEl = document.getElementById('cfModel');
+      if (cfModelEl) {
+        cfModelEl.value = (state.selectedModel !== 'all' && state.selectedModel !== '__common__') ? state.selectedModel : '';
+      }
+      const firstBrand = getAllBrands()[0];
+      document.getElementById('cfBrand').value = state.selectedBrand !== 'all'
+        ? state.selectedBrand
+        : (firstBrand ? firstBrand.id : 'daikin');
+      if (prefillCode) {
+        document.getElementById('cfCode').value = prefillCode.toUpperCase().trim();
+      }
+    }
+
+    syncCustomFormTriggers();
+    openModal('customModal');
+  }
+
+  function handleCustomFormSubmit(e) {
+    e.preventDefault();
+    const editId = document.getElementById('cfId').value;
+    const splitLines = v => v.split('\n').map(s => s.trim()).filter(Boolean);
+    const splitComma = v => v.split(',').map(s => s.trim()).filter(Boolean);
+    const blinkPat = document.getElementById('cfBlinkPattern').value.trim();
+    const modelVal = document.getElementById('cfModel') ? document.getElementById('cfModel').value.trim() : '';
+
+    const newItem = {
+      id: editId || ('custom-' + Date.now()),
+      deviceType: document.getElementById('cfDevice').value,
+      brand: document.getElementById('cfBrand').value,
+      code: document.getElementById('cfCode').value.trim().toUpperCase(),
+      systemType: document.getElementById('cfSystem').value,
+      model: modelVal,
+      severity: document.getElementById('cfSeverity').value,
+      blinkPattern: blinkPat,
+      isBlink: Boolean(blinkPat),
+      title: document.getElementById('cfTitle').value.trim(),
+      component: document.getElementById('cfComponent').value.trim() || 'Tự thêm bởi KTV',
+      symptoms: splitComma(document.getElementById('cfSymptoms').value),
+      causes: splitLines(document.getElementById('cfCauses').value),
+      checkSteps: splitLines(document.getElementById('cfCheckSteps').value),
+      solutions: splitLines(document.getElementById('cfSolutions').value),
+      isCustom: true
+    };
+
+    if (editId) {
+      state.customCodes = state.customCodes.map(c => c.id === editId ? newItem : c);
+    } else {
+      state.customCodes = [newItem, ...state.customCodes];
+    }
+    saveJSON(STORAGE_KEYS.CUSTOM_CODES, state.customCodes);
+    closeModal('customModal');
+    renderSystemFilters();
+    renderModelFilters();
+    renderCodeList();
+    renderNotebook();
+    renderHomeRecent();
+    showToast(`💾 Đã lưu mã lỗi ${newItem.code}`);
+    nativeVibrate();
+  }
+
+  // ==================== BACKUP & RESTORE (QR / JSON / URL HASH) ====================
+  const PWA_RESTORE_BASE = 'https://duyhien94k.github.io/HVAC-NOTE/';
+  const backupRuntime = {
+    tab: 'export',
+    restoreMode: 'merge',
+    qrPayloads: [],
+    qrIndex: 0,
+    encodedString: '',
+    multiParts: {},
+    multiTotal: 0,
+    pendingRestoreObj: null,
+    camStream: null,
+    camTimer: null
+  };
+
+  function collectBackupObject() {
+    return {
+      v: 1,
+      c: state.customCodes || [],
+      b: state.customBrands || [],
+      d: state.customDevices || [],
+      s: state.customSensors || [],
+      n: state.notes || {},
+      f: state.favorites || []
+    };
+  }
+
+  function normalizeBackupObject(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const c = Array.isArray(raw.c) ? raw.c : (Array.isArray(raw.customCodes) ? raw.customCodes : []);
+    const b = Array.isArray(raw.b) ? raw.b : (Array.isArray(raw.customBrands) ? raw.customBrands : []);
+    const d = Array.isArray(raw.d) ? raw.d : (Array.isArray(raw.customDevices) ? raw.customDevices : []);
+    const s = Array.isArray(raw.s) ? raw.s : (Array.isArray(raw.customSensors) ? raw.customSensors : []);
+    const n = (raw.n && typeof raw.n === 'object') ? raw.n : ((raw.notes && typeof raw.notes === 'object') ? raw.notes : {});
+    const f = Array.isArray(raw.f) ? raw.f : (Array.isArray(raw.favorites) ? raw.favorites : []);
+    return { customCodes: c, customBrands: b, customDevices: d, customSensors: s, notes: n, favorites: f };
+  }
+
+  function uint8ToBase64Url(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+
+  function base64UrlToUint8(b64u) {
+    let b64 = b64u.replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+
+  async function encodeBackupString(obj) {
+    const jsonBytes = new TextEncoder().encode(JSON.stringify(obj));
+    if (typeof CompressionStream === 'function') {
+      try {
+        const cs = new CompressionStream('deflate-raw');
+        const writer = cs.writable.getWriter();
+        writer.write(jsonBytes);
+        writer.close();
+        const compressed = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+        if (compressed.length < jsonBytes.length) {
+          return 'HVACZ1:' + uint8ToBase64Url(compressed);
+        }
+      } catch (_) {}
+    }
+    return 'HVACB1:' + uint8ToBase64Url(jsonBytes);
+  }
+
+  async function decodeBackupPayload(token) {
+    let str = (token || '').trim();
+    const hashMatch = str.match(/#restore=([^\s&#]+)/);
+    if (hashMatch) {
+      str = decodeURIComponent(hashMatch[1]);
+    }
+    if (str.startsWith('HVACZ1:')) {
+      if (typeof DecompressionStream !== 'function') {
+        throw new Error('Trình duyệt không hỗ trợ giải nén deflate-raw, hãy dùng file .json');
+      }
+      const bytes = base64UrlToUint8(str.slice(7));
+      const ds = new DecompressionStream('deflate-raw');
+      const writer = ds.writable.getWriter();
+      writer.write(bytes);
+      writer.close();
+      const out = new Uint8Array(await new Response(ds.readable).arrayBuffer());
+      return normalizeBackupObject(JSON.parse(new TextDecoder().decode(out)));
+    }
+    if (str.startsWith('HVACB1:')) {
+      const bytes = base64UrlToUint8(str.slice(7));
+      return normalizeBackupObject(JSON.parse(new TextDecoder().decode(bytes)));
+    }
+    if (str.startsWith('{')) {
+      return normalizeBackupObject(JSON.parse(str));
+    }
+    return null;
+  }
+
+  function renderBackupStatsUI() {
+    const statsEl = document.getElementById('backupStats');
+    if (!statsEl) return;
+    statsEl.innerHTML = `
+      <span class="backup-stat-pill">🛠️ ${(state.customCodes || []).length} mã tự thêm</span>
+      <span class="backup-stat-pill">🏭 ${(state.customBrands || []).length} hãng mới</span>
+      <span class="backup-stat-pill">🎛️ ${(state.customSensors || []).length} đầu dò</span>
+      <span class="backup-stat-pill">📝 ${Object.keys(state.notes || {}).length} ghi chú</span>
+      <span class="backup-stat-pill">★ ${(state.favorites || []).length} yêu thích</span>
+    `;
+  }
+
+  function renderActiveBackupQr() {
+    const canvas = document.getElementById('backupQrCanvas');
+    const statusEl = document.getElementById('backupQrStatus');
+    const pagerEl = document.getElementById('backupQrPager');
+    const labelEl = document.getElementById('qrPageLabel');
+    const payloads = backupRuntime.qrPayloads;
+    if (!canvas || !payloads.length || !window.HVAC_QR) return;
+
+    const currentText = payloads[backupRuntime.qrIndex];
+    const qrInfo = window.HVAC_QR.drawToCanvas(canvas, currentText, { size: 256, quiet: 3 });
+    if (!qrInfo) {
+      statusEl.textContent = 'Dữ liệu quá lớn để hiển thị QR, hãy tải file .json!';
+      pagerEl.style.display = 'none';
+      return;
+    }
+
+    if (payloads.length === 1) {
+      pagerEl.style.display = 'none';
+      statusEl.textContent = `1 mã QR duy nhất (Version ${qrInfo.version} • ${currentText.length} ký tự). Quét bằng Camera máy mới để mở & phục hồi!`;
+    } else {
+      pagerEl.style.display = 'flex';
+      labelEl.textContent = `${backupRuntime.qrIndex + 1} / ${payloads.length}`;
+      statusEl.textContent = `Dữ liệu lớn được chia thành ${payloads.length} mã QR (đang xem phần ${backupRuntime.qrIndex + 1}). Quét lần lượt từng phần hoặc dùng file .json.`;
+    }
+  }
+
+  async function refreshBackupQrExport() {
+    const statusEl = document.getElementById('backupQrStatus');
+    if (statusEl) statusEl.textContent = 'Đang tạo mã QR sao lưu...';
+    const encoded = await encodeBackupString(collectBackupObject());
+    backupRuntime.encodedString = encoded;
+    backupRuntime.qrIndex = 0;
+
+    const urlPayload = `${PWA_RESTORE_BASE}#restore=${encoded}`;
+    if (urlPayload.length <= 1550) {
+      backupRuntime.qrPayloads = [urlPayload];
+    } else if (encoded.length <= 1850) {
+      backupRuntime.qrPayloads = [encoded];
+    } else {
+      const chunkSize = 1100;
+      const total = Math.ceil(encoded.length / chunkSize);
+      const list = [];
+      for (let i = 0; i < total; i++) {
+        list.push(`HVACP1:${i + 1}/${total}:${encoded.slice(i * chunkSize, (i + 1) * chunkSize)}`);
+      }
+      backupRuntime.qrPayloads = list;
+    }
+    renderActiveBackupQr();
+  }
+
+  function stopQrCamera() {
+    if (backupRuntime.camTimer) {
+      clearInterval(backupRuntime.camTimer);
+      backupRuntime.camTimer = null;
+    }
+    if (backupRuntime.camStream) {
+      backupRuntime.camStream.getTracks().forEach(t => t.stop());
+      backupRuntime.camStream = null;
+    }
+    const wrap = document.getElementById('qrScanWrap');
+    const video = document.getElementById('qrScanVideo');
+    if (video) video.srcObject = null;
+    if (wrap) wrap.style.display = 'none';
+  }
+
+  async function inspectRestoreInput(rawText) {
+    const prevEl = document.getElementById('restorePreviewBox');
+    const trimmed = (rawText || '').trim();
+    if (!trimmed) {
+      backupRuntime.pendingRestoreObj = null;
+      prevEl.style.display = 'none';
+      return;
+    }
+
+    // Handle multi-part QR chunk HVACP1:idx/total:data
+    const partMatch = trimmed.match(/^HVACP1:(\d+)\/(\d+):([\s\S]+)$/);
+    if (partMatch) {
+      const idx = parseInt(partMatch[1], 10);
+      const total = parseInt(partMatch[2], 10);
+      if (backupRuntime.multiTotal !== total) {
+        backupRuntime.multiParts = {};
+        backupRuntime.multiTotal = total;
+      }
+      backupRuntime.multiParts[idx] = partMatch[3].trim();
+      const got = Object.keys(backupRuntime.multiParts).length;
+      if (got < total) {
+        backupRuntime.pendingRestoreObj = null;
+        prevEl.style.display = 'block';
+        prevEl.innerHTML = `📦 Đã nhận phần <strong>${got}/${total}</strong>. Hãy quét hoặc dán tiếp các phần còn lại!`;
+        return;
+      }
+      let assembled = '';
+      for (let i = 1; i <= total; i++) assembled += (backupRuntime.multiParts[i] || '');
+      return inspectRestoreInput(assembled);
+    }
+
+    try {
+      const parsed = await decodeBackupPayload(trimmed);
+      if (!parsed) throw new Error('Không nhận diện được định dạng sao lưu');
+      backupRuntime.pendingRestoreObj = parsed;
+      prevEl.style.display = 'block';
+      prevEl.innerHTML = `✅ <strong>Dữ liệu hợp lệ:</strong> ${parsed.customCodes.length} mã lỗi • ${parsed.customBrands.length} hãng • ${parsed.customDevices.length} thiết bị • ${parsed.customSensors.length} đầu dò • ${Object.keys(parsed.notes).length} ghi chú • ${parsed.favorites.length} yêu thích.`;
+    } catch (err) {
+      backupRuntime.pendingRestoreObj = null;
+      prevEl.style.display = 'block';
+      prevEl.innerHTML = `⚠️ ${escapeHtml(err.message || 'Mã sao lưu hoặc JSON không hợp lệ')}`;
+    }
+  }
+
+  async function startQrCamera() {
+    if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast('Máy chưa hỗ trợ quét trực tiếp trong web — hãy quét bằng Camera mặc định rồi dán mã hoặc chọn file .json!');
+      return;
+    }
+    try {
+      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      backupRuntime.camStream = stream;
+      const wrap = document.getElementById('qrScanWrap');
+      const video = document.getElementById('qrScanVideo');
+      const hint = document.getElementById('qrScanHint');
+      wrap.style.display = 'block';
+      video.srcObject = stream;
+      await video.play();
+
+      backupRuntime.camTimer = setInterval(async () => {
+        if (!backupRuntime.camStream || video.readyState < 2) return;
+        try {
+          const codes = await detector.detect(video);
+          if (codes && codes.length && codes[0].rawValue) {
+            const val = codes[0].rawValue;
+            document.getElementById('restoreInput').value = val;
+            await inspectRestoreInput(val);
+            nativeVibrate();
+            if (backupRuntime.pendingRestoreObj) {
+              stopQrCamera();
+              showToast('✅ Đã đọc xong mã QR sao lưu!');
+            } else if (backupRuntime.multiTotal > 1) {
+              hint.textContent = `Đã quét ${Object.keys(backupRuntime.multiParts).length}/${backupRuntime.multiTotal} — đưa tiếp phần kế...`;
+            }
+          }
+        } catch (_) {}
+      }, 350);
+    } catch (_) {
+      stopQrCamera();
+      showToast('Không mở được Camera — hãy cấp quyền hoặc dùng Camera mặc định/file .json');
+    }
+  }
+
+  function mergeById(existing, incoming) {
+    const map = new Map();
+    (existing || []).forEach(item => { if (item && item.id) map.set(item.id, item); });
+    (incoming || []).forEach(item => { if (item && item.id) map.set(item.id, item); });
+    return Array.from(map.values());
+  }
+
+  function applyBackupObject(parsed, mode) {
+    if (!parsed) return;
+    if (mode === 'replace') {
+      state.customCodes = parsed.customCodes;
+      state.customBrands = parsed.customBrands;
+      state.customDevices = parsed.customDevices;
+      state.customSensors = parsed.customSensors;
+      state.notes = parsed.notes;
+      state.favorites = parsed.favorites;
+    } else {
+      state.customCodes = mergeById(state.customCodes, parsed.customCodes);
+      state.customBrands = mergeById(state.customBrands, parsed.customBrands);
+      state.customDevices = mergeById(state.customDevices, parsed.customDevices);
+      state.customSensors = mergeById(state.customSensors, parsed.customSensors);
+      state.notes = { ...(state.notes || {}), ...(parsed.notes || {}) };
+      state.favorites = Array.from(new Set([...(parsed.favorites || []), ...(state.favorites || [])]));
+    }
+
+    saveJSON(STORAGE_KEYS.CUSTOM_CODES, state.customCodes);
+    saveJSON(STORAGE_KEYS.CUSTOM_BRANDS, state.customBrands);
+    saveJSON(STORAGE_KEYS.CUSTOM_DEVICES, state.customDevices);
+    saveJSON(STORAGE_KEYS.CUSTOM_SENSORS, state.customSensors);
+    saveJSON(STORAGE_KEYS.NOTES, state.notes);
+    saveJSON(STORAGE_KEYS.FAVORITES, state.favorites);
+
+    updateDrawerCounts();
+    renderDeviceFilters();
+    renderBrandChips();
+    renderBrandsGrid();
+    renderCodeList();
+    renderNotebook();
+    renderHomeRecent();
+    renderNTCTable();
+    renderBackupStatsUI();
+    nativeVibrate();
+  }
+
+  function switchBackupTab(tab) {
+    backupRuntime.tab = tab;
+    document.querySelectorAll('#backupSubTabs .sub-tab-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.backupTab === tab);
+    });
+    document.getElementById('backup-panel-export').style.display = tab === 'export' ? 'block' : 'none';
+    document.getElementById('backup-panel-import').style.display = tab === 'import' ? 'block' : 'none';
+    if (tab !== 'import') stopQrCamera();
+    if (tab === 'export') refreshBackupQrExport();
+  }
+
+  function openBackupModal(initialTab, prefillRestoreText) {
+    renderBackupStatsUI();
+    backupRuntime.multiParts = {};
+    backupRuntime.multiTotal = 0;
+    if (prefillRestoreText) {
+      document.getElementById('restoreInput').value = prefillRestoreText;
+      inspectRestoreInput(prefillRestoreText);
+    } else {
+      document.getElementById('restoreInput').value = '';
+      document.getElementById('restorePreviewBox').style.display = 'none';
+      backupRuntime.pendingRestoreObj = null;
+    }
+    switchBackupTab(initialTab || 'export');
+    openModal('backupModal');
+  }
+
+  // ==================== INIT APP ====================
+  function init() {
+    initTheme();
+    updateDrawerCounts();
+    updateDevicePillsUI();
+    renderBrandChips();
+    renderSystemFilters();
+    renderModelFilters();
+    renderCodeList();
+    renderHomeRecent();
+    renderBrandsGrid();
+    renderPTChartTool();
+    initBTUConverter();
+    renderNTCTable();
+
+    // Left Drawer open/close & navigation
+    document.getElementById('btnOpenDrawer').addEventListener('click', openDrawer);
+    document.getElementById('btnCloseDrawer').addEventListener('click', closeDrawer);
+    const drawerOverlay = document.getElementById('sideDrawer');
+    drawerOverlay.addEventListener('click', (e) => {
+      if (e.target === drawerOverlay) closeDrawer();
+    });
+
+    document.querySelectorAll('.drawer-item[data-drawer-nav]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nav = btn.dataset.drawerNav;
+        closeDrawer();
+        if (nav === 'home') {
+          switchTab('home');
+        } else {
+          goToDeviceCategory(nav, false);
+        }
+      });
+    });
+
+    document.querySelectorAll('.drawer-item[data-drawer-action]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const act = btn.dataset.drawerAction;
+        closeDrawer();
+        if (act === 'blink') {
+          goToDeviceCategory('all', true);
+        } else if (act === 'tools' || act === 'notebook') {
+          switchTab(act);
+        } else if (act === 'backup') {
+          openBackupModal('export');
+        }
+      });
+    });
+
+    // Home dashboard cards & quick actions
+    document.querySelectorAll('.home-cat-card[data-go-device]').forEach(card => {
+      card.addEventListener('click', () => goToDeviceCategory(card.dataset.goDevice, false));
+    });
+    document.getElementById('btnHomeBlink').addEventListener('click', () => goToDeviceCategory('all', true));
+    document.getElementById('btnHomeTools').addEventListener('click', () => switchTab('tools'));
+    document.getElementById('btnHomeAdd').addEventListener('click', () => openCustomCodeModal(null));
+    document.getElementById('btnHomeSeeAllHistory').addEventListener('click', () => {
+      state.activeNotebookSub = 'history';
+      document.querySelectorAll('.sub-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === 'history'));
+      switchTab('notebook');
+    });
+
+    // Home search box jumps cleanly into search tab with synced query
+    const homeSearch = document.getElementById('homeSearchInput');
+    const searchInput = document.getElementById('searchInput');
+    const clearBtn = document.getElementById('btnClearSearch');
+
+    function syncAndSearch(val) {
+      state.searchQuery = val;
+      searchInput.value = val;
+      homeSearch.value = val;
+      clearBtn.classList.toggle('visible', val.length > 0);
+      renderCodeList();
+    }
+
+    homeSearch.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        state.selectedDevice = 'all';
+        state.selectedBrand = 'all';
+        state.selectedSystem = 'all';
+        state.selectedModel = 'all';
+        state.blinkOnly = false;
+        updateDevicePillsUI();
+        renderBrandChips();
+        renderSystemFilters();
+        renderModelFilters();
+        syncAndSearch(homeSearch.value);
+        switchTab('search');
+      }
+    });
+
+    // Bottom Navigation
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Search Input
+    searchInput.addEventListener('input', () => {
+      syncAndSearch(searchInput.value);
+    });
+    clearBtn.addEventListener('click', () => {
+      syncAndSearch('');
+      searchInput.focus();
+    });
+
+    // Reset Filters
+    document.getElementById('btnResetFilters').addEventListener('click', () => {
+      state.selectedDevice = 'all';
+      state.selectedBrand = 'all';
+      state.selectedSystem = 'all';
+      state.selectedModel = 'all';
+      state.blinkOnly = false;
+      updateDevicePillsUI();
+      renderBrandChips();
+      renderSystemFilters();
+      renderModelFilters();
+      syncAndSearch('');
+      updateDrawerActiveUI();
+    });
+
+    // Tool sub-tabs
+    document.querySelectorAll('.tool-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeTool = btn.dataset.tool;
+        document.querySelectorAll('.tool-tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tool-section').forEach(s => s.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tool-' + state.activeTool).classList.add('active');
+      });
+    });
+
+    // NTC sensor sub-tabs
+    document.querySelectorAll('#ntcSubTabs .sub-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchNtcTab(btn.dataset.ntc));
+    });
+
+    // PT Slider & Superheat
+    const ptSlider = document.getElementById('ptTempSlider');
+    ptSlider.addEventListener('input', () => {
+      state.ptTemp = Number(ptSlider.value);
+      updatePTSliderValues();
+    });
+    document.getElementById('shMeasuredTemp').addEventListener('input', updateSuperheat);
+
+    // Notebook sub-tabs
+    document.querySelectorAll('.sub-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeNotebookSub = btn.dataset.sub;
+        document.querySelectorAll('.sub-tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderNotebook();
+      });
+    });
+
+    // Quick Add buttons & Form Submits
+    document.getElementById('btnAddCustomQuick').addEventListener('click', () => openCustomCodeModal(null));
+    document.getElementById('btnOpenAddBrandFromTab').addEventListener('click', () => openBrandModal(null));
+    document.getElementById('btnOpenAddSensor').addEventListener('click', () => openSensorModal(null));
+    document.getElementById('customCodeForm').addEventListener('submit', handleCustomFormSubmit);
+    document.getElementById('sensorForm').addEventListener('submit', handleSensorFormSubmit);
+    document.getElementById('brandForm').addEventListener('submit', handleBrandFormSubmit);
+    document.getElementById('deviceForm').addEventListener('submit', handleDeviceFormSubmit);
+
+    // Inline Quick-Add Buttons inside Modals
+    document.getElementById('btnQuickAddDeviceFromCode').addEventListener('click', () => {
+      openDeviceModal((d) => {
+        document.getElementById('cfDevice').value = d.id;
+        syncCustomFormTriggers();
+      });
+    });
+    document.getElementById('btnQuickAddBrandFromCode').addEventListener('click', () => {
+      openBrandModal(null, (b) => {
+        document.getElementById('cfBrand').value = b.id;
+        syncCustomFormTriggers();
+      });
+    });
+    document.getElementById('btnQuickAddDeviceFromSensor').addEventListener('click', () => {
+      openDeviceModal((d) => {
+        document.getElementById('sfDevice').value = d.id;
+        syncSensorFormTriggers();
+      });
+    });
+    document.getElementById('btnQuickAddBrandFromSensor').addEventListener('click', () => {
+      openBrandModal(null, (b) => {
+        document.getElementById('sfBrand').value = b.id;
+        syncSensorFormTriggers();
+      });
+    });
+
+    // Picker Triggers for Custom Code Modal
+    document.getElementById('cfDeviceTrigger').addEventListener('click', () => {
+      openPickerSheet({
+        title: 'Chọn loại thiết bị',
+        subtitle: 'Có thể thêm loại thiết bị mới nếu cần',
+        selectedValue: document.getElementById('cfDevice').value,
+        options: buildDevicePickerOptions(),
+        addLabel: '＋ Thêm loại thiết bị mới',
+        onAdd: () => openDeviceModal((d) => {
+          document.getElementById('cfDevice').value = d.id;
+          syncCustomFormTriggers();
+        }),
+        onSearchAdd: (q) => openDeviceModal((d) => {
+          document.getElementById('cfDevice').value = d.id;
+          syncCustomFormTriggers();
+        }, q),
+        onSelect: (val) => {
+          document.getElementById('cfDevice').value = val;
+          if (!document.getElementById('cfId').value) {
+            document.getElementById('cfSystem').value = val === 'washer'
+              ? 'front_load'
+              : (val === 'fridge' ? 'inverter_fridge' : 'residential');
+          }
+          syncCustomFormTriggers();
+        }
+      });
+    });
+
+    document.getElementById('cfBrandTrigger').addEventListener('click', () => {
+      openPickerSheet({
+        title: 'Chọn hãng sản xuất',
+        subtitle: 'Gõ để tìm nhanh hoặc thêm hãng mới',
+        searchable: true,
+        selectedValue: document.getElementById('cfBrand').value,
+        options: buildBrandPickerOptions(),
+        addLabel: '＋ Thêm hãng mới',
+        onAdd: () => openBrandModal(null, (b) => {
+          document.getElementById('cfBrand').value = b.id;
+          syncCustomFormTriggers();
+        }),
+        onSearchAdd: (q) => openBrandModal(null, (b) => {
+          document.getElementById('cfBrand').value = b.id;
+          syncCustomFormTriggers();
+        }, q),
+        onSelect: (val) => {
+          document.getElementById('cfBrand').value = val;
+          syncCustomFormTriggers();
+        }
+      });
+    });
+
+    document.getElementById('cfSeverityTrigger').addEventListener('click', () => {
+      const sevMap = window.HVAC_SEVERITY || {};
+      const opts = [
+        { value: 'critical', label: sevMap.critical ? sevMap.critical.label : 'Nghiêm trọng', color: '#EF4444', sub: 'Lỗi nặng / dừng máy hoặc chập công suất' },
+        { value: 'warning', label: sevMap.warning ? sevMap.warning.label : 'Cảnh báo', color: '#F59E0B', sub: 'Sai cảm biến, quạt yếu hoặc giảm hiệu suất' },
+        { value: 'info', label: sevMap.info ? sevMap.info.label : 'Thông tin', color: '#38BDF8', sub: 'Nhắc vệ sinh, hở cửa hoặc cảnh báo nhẹ' }
+      ];
+      openPickerSheet({
+        title: 'Chọn mức độ lỗi',
+        selectedValue: document.getElementById('cfSeverity').value,
+        options: opts,
+        onSelect: (val) => {
+          document.getElementById('cfSeverity').value = val;
+          syncCustomFormTriggers();
+        }
+      });
+    });
+
+    document.getElementById('cfSystemTrigger').addEventListener('click', () => {
+      const sysMap = getSystemTypeMap();
+      const opts = Object.keys(sysMap).map(key => {
+        const s = sysMap[key];
+        const d = getDeviceInfo(s.device);
+        return {
+          value: key,
+          label: s.label,
+          color: s.color,
+          sub: `${d.icon} ${d.label}`
+        };
+      });
+      openPickerSheet({
+        title: 'Chọn phân loại dòng máy',
+        searchable: true,
+        selectedValue: document.getElementById('cfSystem').value,
+        options: opts,
+        onSelect: (val) => {
+          document.getElementById('cfSystem').value = val;
+          syncCustomFormTriggers();
+        }
+      });
+    });
+
+    // Picker Triggers for Sensor Modal
+    document.getElementById('sfDeviceTrigger').addEventListener('click', () => {
+      openPickerSheet({
+        title: 'Chọn loại thiết bị',
+        subtitle: 'Tự động đổi các cột trị số cảm biến tương ứng',
+        selectedValue: document.getElementById('sfDevice').value,
+        options: buildDevicePickerOptions(),
+        addLabel: '＋ Thêm loại thiết bị mới',
+        onAdd: () => openDeviceModal((d) => {
+          document.getElementById('sfDevice').value = d.id;
+          syncSensorFormTriggers();
+        }),
+        onSearchAdd: (q) => openDeviceModal((d) => {
+          document.getElementById('sfDevice').value = d.id;
+          syncSensorFormTriggers();
+        }, q),
+        onSelect: (val) => {
+          document.getElementById('sfDevice').value = val;
+          syncSensorFormTriggers();
+        }
+      });
+    });
+
+    document.getElementById('sfBrandTrigger').addEventListener('click', () => {
+      openPickerSheet({
+        title: 'Chọn hãng cảm biến',
+        subtitle: 'Chọn hãng có sẵn hoặc thêm hãng mới',
+        searchable: true,
+        selectedValue: document.getElementById('sfBrand').value,
+        options: buildBrandPickerOptions(),
+        addLabel: '＋ Thêm hãng mới',
+        onAdd: () => openBrandModal(null, (b) => {
+          document.getElementById('sfBrand').value = b.id;
+          syncSensorFormTriggers();
+        }),
+        onSearchAdd: (q) => openBrandModal(null, (b) => {
+          document.getElementById('sfBrand').value = b.id;
+          syncSensorFormTriggers();
+        }, q),
+        onSelect: (val) => {
+          document.getElementById('sfBrand').value = val;
+          syncSensorFormTriggers();
+        }
+      });
+    });
+
+    // Backup & Restore QR Modal listeners
+    document.querySelectorAll('#backupSubTabs .sub-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchBackupTab(btn.dataset.backupTab));
+    });
+    document.getElementById('btnQrPrev').addEventListener('click', () => {
+      if (backupRuntime.qrIndex > 0) {
+        backupRuntime.qrIndex--;
+        renderActiveBackupQr();
+      }
+    });
+    document.getElementById('btnQrNext').addEventListener('click', () => {
+      if (backupRuntime.qrIndex < backupRuntime.qrPayloads.length - 1) {
+        backupRuntime.qrIndex++;
+        renderActiveBackupQr();
+      }
+    });
+    document.getElementById('btnCopyBackupCode').addEventListener('click', () => {
+      const text = backupRuntime.qrPayloads.length === 1
+        ? backupRuntime.qrPayloads[0]
+        : backupRuntime.encodedString;
+      nativeCopy(text, 'Đã sao chép mã sao lưu (gửi sang máy mới để phục hồi)');
+    });
+    document.getElementById('btnDownloadBackupJson').addEventListener('click', () => {
+      const jsonStr = JSON.stringify({
+        customCodes: state.customCodes,
+        customBrands: state.customBrands,
+        customDevices: state.customDevices,
+        customSensors: state.customSensors,
+        notes: state.notes,
+        favorites: state.favorites
+      }, null, 2);
+      try {
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `SoTayHVAC-Backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('📄 Đang tải file sao lưu .json');
+      } catch (_) {
+        nativeCopy(jsonStr, 'Đã sao chép nội dung JSON sao lưu');
+      }
+    });
+    document.getElementById('btnSaveQrPng').addEventListener('click', () => {
+      const canvas = document.getElementById('backupQrCanvas');
+      if (!canvas) return;
+      canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        const fname = `SoTayHVAC-QR-${backupRuntime.qrIndex + 1}.png`;
+        if (navigator.canShare && typeof File === 'function') {
+          try {
+            const file = new File([blob], fname, { type: 'image/png' });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({ files: [file], title: 'QR Sao lưu Sổ Tay HVAC' });
+              return;
+            }
+          } catch (_) {}
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('🖼️ Đã lưu ảnh mã QR');
+      }, 'image/png');
+    });
+
+    document.getElementById('btnStartQrScan').addEventListener('click', startQrCamera);
+    document.getElementById('btnStopQrScan').addEventListener('click', stopQrCamera);
+    document.getElementById('restoreInput').addEventListener('input', (e) => {
+      inspectRestoreInput(e.target.value);
+    });
+    document.getElementById('backupFileInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById('restoreInput').value = String(reader.result || '');
+        inspectRestoreInput(document.getElementById('restoreInput').value);
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+    document.querySelectorAll('#restoreModeGroup .multi-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        backupRuntime.restoreMode = btn.dataset.rmode;
+        document.querySelectorAll('#restoreModeGroup .multi-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+    document.getElementById('btnApplyRestore').addEventListener('click', () => {
+      if (!backupRuntime.pendingRestoreObj) {
+        showToast('Vui lòng quét QR, chọn file .json hoặc dán mã hợp lệ trước');
+        return;
+      }
+      if (backupRuntime.restoreMode === 'replace' &&
+          !confirm('Ghi đè toàn bộ dữ liệu tự thêm hiện có trên máy này?')) {
+        return;
+      }
+      applyBackupObject(backupRuntime.pendingRestoreObj, backupRuntime.restoreMode);
+      if (window.location.hash && window.location.hash.includes('restore=')) {
+        try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_) {}
+      }
+      closeModal('backupModal');
+      showToast('✅ Đã phục hồi toàn bộ dữ liệu thành công!');
+    });
+
+    // Drawer Footer: Feedback (mailto duyhien94k@gmail.com) & User Guide
+    const FEEDBACK_EMAIL = 'duyhien94k@gmail.com';
+    function buildFeedbackPayload() {
+      const topic = document.getElementById('fbTopic').value || 'Góp ý Sổ Tay HVAC';
+      const sender = document.getElementById('fbSender').value.trim();
+      const devInfo = document.getElementById('fbDeviceInfo').value.trim();
+      const msg = document.getElementById('fbMessage').value.trim();
+      const subject = `[Sổ Tay HVAC] ${topic}${devInfo ? ' - ' + devInfo : ''}`;
+      const body = [
+        `Chủ đề: ${topic}`,
+        sender ? `Người gửi: ${sender}` : '',
+        devInfo ? `Hãng / Dòng máy: ${devInfo}` : '',
+        '',
+        'Nội dung góp ý:',
+        msg
+      ].filter(x => x !== '').join('\n');
+      return { subject, body, msg };
+    }
+
+    document.getElementById('btnOpenFeedback').addEventListener('click', () => {
+      closeDrawer();
+      openModal('feedbackModal');
+    });
+    document.getElementById('btnOpenGuide').addEventListener('click', () => {
+      closeDrawer();
+      openModal('guideModal');
+    });
+    document.getElementById('fbTopicTrigger').addEventListener('click', () => {
+      const opts = [
+        { value: 'Bổ sung mã lỗi mới', label: 'Bổ sung mã lỗi mới', icon: '📌', sub: 'Gửi thêm mã lỗi còn thiếu cho hãng' },
+        { value: 'Bổ sung trị số đầu dò / cảm biến', label: 'Bổ sung trị số đầu dò / cảm biến', icon: '🎛️', sub: 'Thông số NTC thực tế theo hãng' },
+        { value: 'Báo lỗi sai thông tin / hiển thị', label: 'Báo lỗi sai thông tin / hiển thị', icon: '⚠️', sub: 'Sửa nội dung mã lỗi chưa chuẩn' },
+        { value: 'Đề xuất tính năng mới', label: 'Đề xuất tính năng mới', icon: '💡', sub: 'Ý tưởng nâng cấp ứng dụng' },
+        { value: 'Liên hệ khác', label: 'Liên hệ khác', icon: '✉️', sub: 'Trao đổi trực tiếp với tác giả' }
+      ];
+      openPickerSheet({
+        title: 'Chọn chủ đề góp ý',
+        selectedValue: document.getElementById('fbTopic').value,
+        options: opts,
+        onSelect: (val) => {
+          document.getElementById('fbTopic').value = val;
+          const found = opts.find(o => o.value === val) || opts[0];
+          renderTriggerBadge('fbTopicTrigger', { icon: found.icon, label: found.label });
+        }
+      });
+    });
+
+    document.getElementById('feedbackForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const { subject, body, msg } = buildFeedbackPayload();
+      if (!msg) {
+        showToast('Vui lòng nhập nội dung góp ý');
+        return;
+      }
+      if (window.AndroidBridge && window.AndroidBridge.openEmail) {
+        const ok = window.AndroidBridge.openEmail(FEEDBACK_EMAIL, subject, body);
+        if (ok) {
+          closeModal('feedbackModal');
+          showToast('📧 Đang mở ứng dụng Email...');
+          return;
+        }
+      }
+      const mailtoUrl = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.location.href = mailtoUrl;
+      closeModal('feedbackModal');
+      showToast(`📧 Đang mở trình gửi mail tới ${FEEDBACK_EMAIL}`);
+    });
+
+    document.getElementById('btnCopyFeedback').addEventListener('click', () => {
+      const { subject, body } = buildFeedbackPayload();
+      const fullText = `Gửi tới: ${FEEDBACK_EMAIL}\nTiêu đề: ${subject}\n\n${body}`;
+      nativeCopy(fullText, `Đã sao chép nội dung & địa chỉ ${FEEDBACK_EMAIL}`);
+    });
+
+    // ==================== KIỂM TRA CẬP NHẬT & HIỂN THỊ PHIÊN BẢN ====================
+    const RELEASES_API = 'https://api.github.com/repos/duyhien94k/HVAC-NOTE/releases/latest';
+    const RELEASES_PAGE = 'https://github.com/duyhien94k/HVAC-NOTE/releases/latest';
+    const PWA_VERSION_JSON = 'https://duyhien94k.github.io/HVAC-NOTE/version.json';
+
+    const updateState = {
+      checking: false,
+      hasUpdate: false,
+      latestVer: '',
+      downloadUrl: RELEASES_PAGE,
+      releaseUrl: RELEASES_PAGE
+    };
+
+    function normalizeVer(v) {
+      return String(v || '').trim().replace(/^[vV]/, '');
+    }
+
+    function getCurrentAppVersion() {
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function') {
+          const nativeVer = normalizeVer(window.AndroidBridge.getAppVersion());
+          if (nativeVer) return nativeVer;
+        }
+      } catch (e) {}
+      if (window.HVAC_APP_VERSION && window.HVAC_APP_VERSION.version) {
+        return normalizeVer(window.HVAC_APP_VERSION.version);
+      }
+      return '1.8.0';
+    }
+
+    function compareSemVer(a, b) {
+      const pa = normalizeVer(a).split('-')[0].split('.').map(n => parseInt(n, 10) || 0);
+      const pb = normalizeVer(b).split('-')[0].split('.').map(n => parseInt(n, 10) || 0);
+      const len = Math.max(pa.length, pb.length, 3);
+      for (let i = 0; i < len; i++) {
+        const va = pa[i] || 0;
+        const vb = pb[i] || 0;
+        if (va > vb) return 1;
+        if (va < vb) return -1;
+      }
+      return 0;
+    }
+
+    function parseChangelogLines(rawBody, fallbackList) {
+      const lines = [];
+      String(rawBody || '').split(/\r?\n/).forEach(line => {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#') || trimmed.startsWith('---')) return;
+        const cleaned = trimmed.replace(/^[-*•]\s+/, '').trim();
+        if (cleaned && !/^https?:\/\/\S+$/i.test(cleaned)) {
+          lines.push(cleaned);
+        }
+      });
+      if (lines.length) return lines.slice(0, 12);
+      if (Array.isArray(fallbackList) && fallbackList.length) return fallbackList;
+      return ['Cập nhật dữ liệu mã lỗi & cải thiện hiệu năng ứng dụng.'];
+    }
+
+    function fetchJsonTimeout(url, ms) {
+      return new Promise((resolve, reject) => {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = setTimeout(() => {
+          if (ctrl) ctrl.abort();
+          reject(new Error('timeout'));
+        }, ms);
+        fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+          .then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          })
+          .then(data => { clearTimeout(timer); resolve(data); })
+          .catch(err => { clearTimeout(timer); reject(err); });
+      });
+    }
+
+    function formatBytesMb(bytes) {
+      if (!bytes || bytes <= 0) return '0 KB';
+      if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function setCarProgress(pct, downloaded, total, stageText) {
+      const safePct = Math.max(0, Math.min(100, Number(pct) || 0));
+      const wrap = document.getElementById('updProgressWrap');
+      const fill = document.getElementById('updProgressFill');
+      const car = document.getElementById('updProgressCar');
+      const pctEl = document.getElementById('updProgressPct');
+      const bytesEl = document.getElementById('updProgressBytes');
+      const stageEl = document.getElementById('updProgressStage');
+
+      if (wrap) wrap.style.display = '';
+      if (fill) fill.style.width = safePct + '%';
+      if (car) car.style.left = safePct + '%';
+      if (pctEl) pctEl.textContent = safePct + '%';
+      if (stageEl && stageText) stageEl.textContent = stageText;
+      if (bytesEl) {
+        bytesEl.textContent = total > 0
+          ? `${formatBytesMb(downloaded)} / ${formatBytesMb(total)}`
+          : (downloaded > 0 ? `${formatBytesMb(downloaded)} đã tải` : 'Đang kết nối máy chủ...');
+      }
+    }
+
+    window.__onApkDownloadProgress = function (pct, downloaded, total) {
+      setCarProgress(pct, downloaded, total, '🚗 Đang tải bản cập nhật trong app...');
+    };
+
+    window.__onApkDownloadComplete = function (ok, info) {
+      updateState.downloading = false;
+      const confirmBtn = document.getElementById('btnConfirmUpdate');
+      const skipBtn = document.getElementById('btnSkipUpdate');
+      if (skipBtn) skipBtn.disabled = false;
+
+      if (ok && info === 'installing') {
+        updateState.downloadedReady = true;
+        setCarProgress(100, 1, 1, '✅ Tải xong! Đang mở trình cài đặt APK...');
+        const bytesEl = document.getElementById('updProgressBytes');
+        if (bytesEl) bytesEl.textContent = 'Nhấn "Cài đặt" trên hộp thoại Android để hoàn tất';
+        if (confirmBtn) {
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = '📲 Cài đặt ngay';
+        }
+      } else if (ok && info === 'need_install_permission') {
+        updateState.downloadedReady = true;
+        setCarProgress(100, 1, 1, '⚙️ Cần cấp quyền cài đặt 1 lần cho Sổ Tay HVAC');
+        const bytesEl = document.getElementById('updProgressBytes');
+        if (bytesEl) bytesEl.textContent = 'Bật "Cho phép từ nguồn này" rồi quay lại app để tự cài';
+        if (confirmBtn) {
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = '📲 Cài đặt ngay';
+        }
+      } else {
+        updateState.downloadedReady = false;
+        setCarProgress(0, 0, 0, '⚠️ Tải thất bại: ' + (info || 'Vui lòng thử lại'));
+        if (confirmBtn) {
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = '⬇️ Thử tải lại';
+        }
+      }
+    };
+
+    function renderUpdateModalContent({ currentVer, latestVer, hasUpdate, statusText, changelog, isOfflineOrError }) {
+      const isNative = !!(window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function');
+      document.getElementById('updCurrentVer').textContent = 'v' + currentVer;
+      document.getElementById('updLatestVer').textContent = latestVer ? ('v' + latestVer) : '---';
+      document.getElementById('updStatusText').textContent = statusText;
+
+      const logVerTag = document.getElementById('updLogVerTag');
+      if (logVerTag) logVerTag.textContent = 'v' + (latestVer || currentVer);
+
+      const progWrap = document.getElementById('updProgressWrap');
+      if (progWrap && !updateState.downloading) progWrap.style.display = 'none';
+      updateState.downloadedReady = false;
+
+      const badge = document.getElementById('updBadge');
+      const title = document.getElementById('updModalTitle');
+      const skipBtn = document.getElementById('btnSkipUpdate');
+      const confirmBtn = document.getElementById('btnConfirmUpdate');
+      const hintBox = document.getElementById('updHintBox');
+
+      confirmBtn.disabled = false;
+      skipBtn.disabled = false;
+
+      if (hasUpdate) {
+        badge.textContent = 'MỚI';
+        title.textContent = 'Có bản cập nhật mới!';
+        skipBtn.style.display = '';
+        skipBtn.textContent = 'Đóng';
+        confirmBtn.style.display = '';
+        confirmBtn.textContent = isNative ? '⬇️ Cập nhật ngay' : '🔄 Cập nhật ngay';
+        hintBox.innerHTML = isNative
+          ? '💡 Chọn <strong>Cập nhật ngay</strong> để tải trực tiếp và cài ngay trong ứng dụng. Dữ liệu cá nhân vẫn được giữ nguyên.'
+          : '💡 Chọn <strong>Cập nhật ngay</strong> để làm mới bộ nhớ đệm Offline PWA lên phiên bản mới nhất.';
+      } else {
+        badge.textContent = isOfflineOrError ? 'THÔNG TIN' : 'MỚI NHẤT';
+        title.textContent = isOfflineOrError ? 'Phiên bản hiện tại' : 'Đang dùng bản mới nhất';
+        skipBtn.style.display = 'none';
+        confirmBtn.style.display = '';
+        confirmBtn.textContent = 'Đóng';
+        hintBox.innerHTML = '💡 Ứng dụng sẽ tự động kiểm tra bản mới khi có mạng và chỉ hỏi bạn 1 lần cho mỗi bản cập nhật.';
+      }
+
+      const listEl = document.getElementById('updChangelogList');
+      listEl.innerHTML = changelog.map((item, idx) =>
+        `<li><span class="upd-log-idx">${idx + 1}</span><span>${escapeHtml(item)}</span></li>`
+      ).join('');
+    }
+
+    async function fetchRemoteReleaseInfo(localFallback) {
+      try {
+        const data = await fetchJsonTimeout(RELEASES_API, 5500);
+        const latestVer = normalizeVer(data.tag_name);
+        if (latestVer) {
+          const assets = Array.isArray(data.assets) ? data.assets : [];
+          const apkAsset = assets.find(a => a && a.name && a.name.toLowerCase().endsWith('.apk'));
+          return {
+            latestVer,
+            changelog: parseChangelogLines(data.body, localFallback),
+            downloadUrl: (apkAsset && apkAsset.browser_download_url) ? apkAsset.browser_download_url : (data.html_url || RELEASES_PAGE),
+            releaseUrl: data.html_url || RELEASES_PAGE
+          };
+        }
+      } catch (e) {}
+
+      const pwaJson = await fetchJsonTimeout(PWA_VERSION_JSON + '?t=' + Date.now(), 5500);
+      return {
+        latestVer: normalizeVer(pwaJson.version),
+        changelog: parseChangelogLines('', pwaJson.changelog || localFallback),
+        downloadUrl: RELEASES_PAGE,
+        releaseUrl: RELEASES_PAGE
+      };
+    }
+
+    async function checkForAppUpdate(manual) {
+      if (updateState.checking) return;
+      const currentVer = getCurrentAppVersion();
+      const localChangelog = (window.HVAC_APP_VERSION && Array.isArray(window.HVAC_APP_VERSION.changelog))
+        ? window.HVAC_APP_VERSION.changelog
+        : ['Sổ Tay HVAC Offline'];
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (manual) {
+          updateState.hasUpdate = false;
+          renderUpdateModalContent({
+            currentVer,
+            latestVer: '',
+            hasUpdate: false,
+            isOfflineOrError: true,
+            statusText: '📡 Thiết bị đang offline — chưa thể kiểm tra bản mới trên máy chủ.',
+            changelog: localChangelog
+          });
+          openModal('updateModal');
+        }
+        return;
+      }
+
+      const btn = document.getElementById('btnCheckUpdate');
+      updateState.checking = true;
+      if (manual && btn) btn.textContent = '↻ ...';
+
+      try {
+        const remote = await fetchRemoteReleaseInfo(localChangelog);
+        const isNewer = Boolean(remote.latestVer && compareSemVer(remote.latestVer, currentVer) > 0);
+
+        updateState.hasUpdate = isNewer;
+        updateState.latestVer = remote.latestVer || currentVer;
+        updateState.downloadUrl = remote.downloadUrl || RELEASES_PAGE;
+        updateState.releaseUrl = remote.releaseUrl || RELEASES_PAGE;
+
+        if (btn) btn.classList.toggle('has-update', isNewer);
+
+        if (isNewer) {
+          const dismissedVer = localStorage.getItem(STORAGE_KEYS.UPDATE_DISMISSED_VER) || '';
+          const shouldAutoPrompt = !dismissedVer || compareSemVer(remote.latestVer, dismissedVer) > 0;
+          if (manual || shouldAutoPrompt) {
+            // Đánh dấu ngay để chỉ hỏi 1 lần duy nhất cho phiên bản này cho tới khi có bản kế tiếp
+            try {
+              localStorage.setItem(STORAGE_KEYS.UPDATE_DISMISSED_VER, remote.latestVer);
+            } catch (err) {}
+            renderUpdateModalContent({
+              currentVer,
+              latestVer: remote.latestVer,
+              hasUpdate: true,
+              isOfflineOrError: false,
+              statusText: `🎉 Phát hiện phiên bản mới v${remote.latestVer} (hiện tại v${currentVer}).`,
+              changelog: remote.changelog
+            });
+            openModal('updateModal');
+          }
+        } else if (manual) {
+          renderUpdateModalContent({
+            currentVer,
+            latestVer: remote.latestVer || currentVer,
+            hasUpdate: false,
+            isOfflineOrError: false,
+            statusText: `✅ Bạn đang dùng phiên bản mới nhất (v${currentVer}).`,
+            changelog: localChangelog
+          });
+          openModal('updateModal');
+        }
+      } catch (err) {
+        if (manual) {
+          updateState.hasUpdate = false;
+          renderUpdateModalContent({
+            currentVer,
+            latestVer: '',
+            hasUpdate: false,
+            isOfflineOrError: true,
+            statusText: '⚠️ Không kết nối được máy chủ cập nhật lúc này. Vui lòng thử lại sau.',
+            changelog: localChangelog
+          });
+          openModal('updateModal');
+        }
+      } finally {
+        updateState.checking = false;
+        if (btn) btn.textContent = updateState.hasUpdate ? '↻ Mới' : '↻ Update';
+      }
+    }
+
+    const drawerVerEl = document.getElementById('drawerVersionText');
+    if (drawerVerEl) {
+      drawerVerEl.textContent = 'v' + getCurrentAppVersion();
+    }
+
+    document.getElementById('btnCheckUpdate').addEventListener('click', () => {
+      closeDrawer();
+      checkForAppUpdate(true);
+    });
+
+    document.getElementById('btnSkipUpdate').addEventListener('click', () => {
+      closeModal('updateModal');
+    });
+
+    document.getElementById('btnConfirmUpdate').addEventListener('click', async () => {
+      if (!updateState.hasUpdate) {
+        closeModal('updateModal');
+        return;
+      }
+      const isNative = !!(window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function');
+      if (isNative) {
+        if (updateState.downloadedReady && typeof window.AndroidBridge.installCachedApk === 'function') {
+          window.AndroidBridge.installCachedApk();
+          return;
+        }
+        const apkUrl = updateState.downloadUrl || updateState.releaseUrl;
+        if (typeof window.AndroidBridge.downloadAndInstallApk === 'function' && apkUrl.toLowerCase().endsWith('.apk')) {
+          if (updateState.downloading) return;
+          updateState.downloading = true;
+          const confirmBtn = document.getElementById('btnConfirmUpdate');
+          if (confirmBtn) {
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = 'Đang tải...';
+          }
+          setCarProgress(2, 0, 0, '🚗 Đang chuẩn bị tải bản cập nhật...');
+          const started = window.AndroidBridge.downloadAndInstallApk(apkUrl);
+          if (!started) {
+            window.__onApkDownloadComplete(false, 'Không khởi tạo được trình tải');
+          }
+          return;
+        }
+        closeModal('updateModal');
+        showToast('⬇️ Đang mở liên kết tải bản cập nhật APK...');
+        window.location.href = apkUrl;
+        return;
+      }
+      showToast('🔄 Đang tải lại bản PWA mới nhất...');
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.update()));
+        }
+      } catch (e) {}
+      window.location.reload();
+    });
+
+    // Kiểm tra cập nhật nền tự động sau khi mở app (chỉ hỏi 1 lần mỗi phiên bản)
+    setTimeout(() => { checkForAppUpdate(false); }, 1200);
+
+    // Modal close buttons & backdrop clicks
+    document.getElementById('btnCloseDetail').addEventListener('click', () => closeModal('detailModal'));
+    document.getElementById('btnCloseBrandTip').addEventListener('click', () => closeModal('brandTipModal'));
+    document.getElementById('btnCloseCustom').addEventListener('click', () => closeModal('customModal'));
+    document.getElementById('btnCloseSensorModal').addEventListener('click', () => closeModal('sensorModal'));
+    document.getElementById('btnCloseBrandModal').addEventListener('click', () => closeModal('brandModal'));
+    document.getElementById('btnCloseDeviceModal').addEventListener('click', () => closeModal('deviceModal'));
+    document.getElementById('btnClosePicker').addEventListener('click', () => closeModal('pickerModal'));
+    document.getElementById('btnCloseBackupModal').addEventListener('click', () => closeModal('backupModal'));
+    document.getElementById('btnCloseFeedback').addEventListener('click', () => closeModal('feedbackModal'));
+    document.getElementById('btnCloseGuide').addEventListener('click', () => closeModal('guideModal'));
+    document.getElementById('btnCloseUpdate').addEventListener('click', () => closeModal('updateModal'));
+
+    ['detailModal', 'brandTipModal', 'customModal', 'sensorModal', 'brandModal', 'deviceModal', 'pickerModal', 'backupModal', 'feedbackModal', 'guideModal', 'updateModal'].forEach(id => {
+      const overlay = document.getElementById(id);
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) closeModal(id);
+      });
+    });
+
+    // Auto-detect #restore=... URL hash when opened from phone camera QR scan
+    if (window.location.hash && window.location.hash.includes('#restore=')) {
+      openBackupModal('import', window.location.href);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    init();
+    if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  });
+})();

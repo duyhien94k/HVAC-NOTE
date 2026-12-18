@@ -1,0 +1,189 @@
+name: Build Sổ Tay HVAC APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Phiên bản APK tùy chọn (để trống sẽ tự tăng từ AndroidManifest.xml)"
+        required: false
+        default: ""
+      release_notes:
+        description: "Log thay đổi phiên bản (tùy chọn, để trống sẽ lấy từ commit gần nhất)"
+        required: false
+        default: ""
+  push:
+    branches:
+      - main
+    paths:
+      - "data_excel/**"
+      - "app/**"
+      - "scripts/**"
+      - "build_apk.sh"
+      - ".github/workflows/build-apk.yml"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Sync JS datasets from Excel directory tree
+        run: python3 scripts/excel_sync.py --build
+
+      - name: Generate Android & PWA icons
+        run: python3 scripts/generate_icons.py
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Ensure Android Build-Tools 34 & Platform 34
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKM="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          if [ ! -d "$SDK_ROOT/build-tools/34.0.0" ] || [ ! -f "$SDK_ROOT/platforms/android-34/android.jar" ]; then
+            yes | "$SDKM" --licenses > /dev/null || true
+            "$SDKM" "platforms;android-34" "build-tools;34.0.0"
+          fi
+
+      - name: Compile, link, dex, zipalign & sign APK
+        env:
+          HVAC_KEYSTORE_JSON: ${{ secrets.HVAC_KEYSTORE_JSON }}
+          INPUT_VER: ${{ github.event.inputs.version_name }}
+          INPUT_NOTES: ${{ github.event.inputs.release_notes }}
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BT="$SDK_ROOT/build-tools/34.0.0"
+          ANDROID_JAR="$SDK_ROOT/platforms/android-34/android.jar"
+
+          rm -rf build dist keystore
+          mkdir -p build/res_compiled build/gen build/classes dist keystore
+
+          if [ -n "${HVAC_KEYSTORE_JSON:-}" ]; then
+            printf '%s' "$HVAC_KEYSTORE_JSON" > keystore/hvac_release_rsa2048.json
+          fi
+
+          RUN_NUM="${{ github.run_number }}"
+          python3 - "$RUN_NUM" "${INPUT_VER:-}" <<'PY' > build/ver.env
+          import re, sys
+          run_num = int(sys.argv[1])
+          input_ver = sys.argv[2].strip()
+          manifest = open("app/src/main/AndroidManifest.xml", encoding="utf-8").read()
+          base_code = int(re.search(r'android:versionCode="(\d+)"', manifest).group(1))
+          base_name = re.search(r'android:versionName="([^"]+)"', manifest).group(1)
+          parts = base_name.split(".")
+          major_minor = ".".join(parts[:2]) if len(parts) >= 2 else base_name
+          ver_code = base_code + run_num
+          ver_name = input_ver if input_ver else f"{major_minor}.{run_num}"
+          patched = re.sub(r'android:versionCode="\d+"', f'android:versionCode="{ver_code}"', manifest, count=1)
+          patched = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{ver_name}"', patched, count=1)
+          with open("build/AndroidManifest.xml", "w", encoding="utf-8") as f:
+              f.write(patched)
+          print(f"VERSION_CODE={ver_code}")
+          print(f"VERSION_NAME={ver_name}")
+          PY
+          source build/ver.env
+
+          if [ -n "${INPUT_NOTES:-}" ]; then
+            NOTES_RAW="$INPUT_NOTES"
+          else
+            NOTES_RAW="$(git log -n 5 --no-merges --pretty=format:"- %s" || true)"
+          fi
+          python3 scripts/generate_version.py --version "$VERSION_NAME" --code "$VERSION_CODE" --notes "$NOTES_RAW"
+          {
+            echo "### Log thay đổi (v${VERSION_NAME})"
+            printf '%s\n' "$NOTES_RAW"
+            echo ""
+            echo "📦 Đóng gói từ 4 file Excel (\`data_excel/*.xlsx\`). Android 7.0+ (APK v2 signed) & PWA: https://duyhien94k.github.io/HVAC-NOTE/"
+          } > build/release_notes.md
+
+          "$BT/aapt2" compile --dir app/src/main/res -o build/res_compiled/resources.zip
+          "$BT/aapt2" link \
+            -I "$ANDROID_JAR" \
+            --manifest build/AndroidManifest.xml \
+            -A app/src/main/assets \
+            --java build/gen \
+            -o build/unaligned.apk \
+            build/res_compiled/resources.zip
+
+          javac --release 8 -d build/classes -cp "$ANDROID_JAR" \
+            build/gen/com/hvac/errorlookup/R.java \
+            app/src/main/java/com/hvac/errorlookup/ApkFileProvider.java \
+            app/src/main/java/com/hvac/errorlookup/MainActivity.java
+
+          "$BT/d8" --min-api 24 --lib "$ANDROID_JAR" --output build build/classes/com/hvac/errorlookup/*.class
+
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("build/unaligned.apk", "a", compression=zipfile.ZIP_DEFLATED) as zf:
+              zf.write("build/classes.dex", "classes.dex")
+          PY
+
+          "$BT/zipalign" -p -f 4 build/unaligned.apk build/aligned.apk
+
+          FINAL_APK="dist/SoTayHVAC-v${VERSION_NAME}.apk"
+          python3 scripts/sign_apk_v2.py build/aligned.apk "$FINAL_APK" keystore/hvac_release_rsa2048.json
+          "$BT/zipalign" -c 4 "$FINAL_APK"
+          ls -lh "$FINAL_APK"
+
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "FINAL_APK=$FINAL_APK" >> "$GITHUB_ENV"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SoTayHVAC-APK
+          path: dist/*.apk
+          retention-days: 30
+
+      - name: Publish APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${VERSION_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$FINAL_APK" --clobber
+            gh release edit "$TAG" --title "Sổ Tay HVAC ${TAG}" --notes-file build/release_notes.md --latest
+          else
+            gh release create "$TAG" "$FINAL_APK" \
+              --target main \
+              --title "Sổ Tay HVAC ${TAG}" \
+              --notes-file build/release_notes.md \
+              --latest
+          fi
+
+      - name: Keep only latest 3 Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          out = subprocess.check_output(
+              ["gh", "release", "list", "--limit", "50", "--json", "tagName,createdAt,isDraft"],
+              text=True
+          )
+          releases = [r for r in json.loads(out) if not r.get("isDraft")]
+          releases.sort(key=lambda r: r.get("createdAt", ""), reverse=True)
+          to_delete = releases[3:]
+          print(f"Total releases: {len(releases)}, keeping latest 3, pruning {len(to_delete)}")
+          for r in to_delete:
+              tag = r["tagName"]
+              print(f"Deleting old release & tag: {tag}")
+              subprocess.run(["gh", "release", "delete", tag, "--yes", "--cleanup-tag"], check=False)
+          PY

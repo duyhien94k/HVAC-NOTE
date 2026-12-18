@@ -1,0 +1,26 @@
+{
+  "name": "Sổ Tay HVAC",
+  "short_name": "Sổ Tay HVAC",
+  "description": "Tra cứu mã lỗi Điều hoà, Máy giặt, Tủ lạnh & Công cụ điện lạnh 100% Offline",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#050B18",
+  "theme_color": "#091328",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

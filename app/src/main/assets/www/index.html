@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#091328" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sổ Tay HVAC" />
+  <title>Sổ Tay HVAC</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ==================== TOP APP BAR ==================== -->
+  <header class="app-header">
+    <button class="brand-logo" id="btnOpenDrawer" aria-label="Mở menu danh mục">
+      <div class="logo-badge">
+        ❄️
+        <span class="logo-menu-dot">☰</span>
+      </div>
+      <div class="brand-title">
+        <h1>Sổ Tay HVAC</h1>
+        <span id="headerSubtitle">Offline • 624 Mã lỗi</span>
+      </div>
+    </button>
+    <div class="header-actions">
+      <button class="icon-btn" id="btnAddCustomQuick" title="Thêm mã lỗi riêng">＋</button>
+      <button class="icon-btn" id="btnToggleTheme" title="Đổi giao diện Sáng / Tối">☀️</button>
+    </div>
+  </header>
+
+  <!-- ==================== LEFT SLIDE-OUT MENU DRAWER ==================== -->
+  <div class="drawer-overlay" id="sideDrawer">
+    <aside class="drawer-panel" aria-label="Menu chính">
+      <div class="drawer-header">
+        <div class="drawer-brand">
+          <div class="logo-badge">❄️</div>
+          <div>
+            <strong>Sổ Tay HVAC</strong>
+            <div class="drawer-ver-row">
+              <span class="drawer-ver-text" id="drawerVersionText">v1.8.0</span>
+              <button type="button" class="drawer-update-btn" id="btnCheckUpdate" aria-label="Kiểm tra cập nhật">↻ Update</button>
+            </div>
+          </div>
+        </div>
+        <button class="icon-btn" id="btnCloseDrawer" aria-label="Đóng menu">✕</button>
+      </div>
+
+      <nav class="drawer-menu">
+        <div class="drawer-section-label">Danh mục chính</div>
+
+        <button class="drawer-item active" data-drawer-nav="home">
+          <span class="drawer-item-left">
+            <span class="drawer-item-icon">🏠</span>
+            <span>Trang Chủ</span>
+          </span>
+          <span class="drawer-count" id="drawerCountAll">0</span>
+        </button>
+
+        <button class="drawer-item" data-drawer-nav="ac">
+          <span class="drawer-item-left">
+            <span class="drawer-item-icon">❄️</span>
+            <span>Mã Lỗi Điều Hoà</span>
+          </span>
+          <span class="drawer-count" id="drawerCountAc">0</span>
+        </button>
+
+        <button class="drawer-item" data-drawer-nav="washer">
+          <span class="drawer-item-left">
+            <span class="drawer-item-icon">🫧</span>
+            <span>Mã Lỗi Máy Giặt</span>
+          </span>
+          <span class="drawer-count" id="drawerCountWasher">0</span>
+        </button>
+
+        <button class="drawer-item" data-drawer-nav="fridge">
+          <span class="drawer-item-left">
+            <span class="drawer-item-icon">🧊</span>
+            <span>Mã Lỗi Tủ Lạnh</span>
+          </span>
+          <span class="drawer-count" id="drawerCountFridge">0</span>
+        </button>
+
+        <div class="drawer-section-label" style="margin-top:8px;">Tiện ích kỹ thuật viên</div>
+
+        <button class="drawer-item" data-drawer-action="blink">
+          <span class="drawer-item-left">
+            <span class="drawer-item-icon">💡</span>
+            <span>Tra theo đèn nháy</span>
+          </span>
+          <span class="drawer-count" id="drawerCountBlink">0</span>
+        </button>
+
+        <button class="drawer-item" data-drawer-action="tools">
+          <span class="drawer-item-left">
+            <span class="drawer-item-icon">🧰</span>
+            <span>Công cụ điện lạnh (Gas/BTU)</span>
+          </span>
+        </button>
+
+        <button class="drawer-item" data-drawer-action="notebook">
+          <span class="drawer-item-left">
+            <span class="drawer-item-icon">📒</span>
+            <span>Sổ tay &amp; Mã tự thêm</span>
+          </span>
+        </button>
+
+        <button class="drawer-item" data-drawer-action="backup">
+          <span class="drawer-item-left">
+            <span class="drawer-item-icon">📲</span>
+            <span>Sao lưu / Phục hồi</span>
+          </span>
+        </button>
+      </nav>
+
+      <div class="drawer-footer">
+        <button type="button" class="drawer-footer-btn" id="btnOpenFeedback">
+          <span>✉️</span>
+          <span>Liên hệ &amp; Góp ý</span>
+        </button>
+        <button type="button" class="drawer-footer-guide" id="btnOpenGuide" title="Hướng dẫn sử dụng" aria-label="Hướng dẫn sử dụng">❓</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="app-main">
+
+    <!-- ===== TAB 0: TRANG CHỦ ===== -->
+    <section class="tab-panel active" id="tab-home">
+      <div class="home-hero">
+        <h2>Xin chào Kỹ thuật viên 👋</h2>
+        <p>Tra nhanh mã lỗi hiển thị LED &amp; mã nháy đèn board cho Điều hoà, Máy giặt, Tủ lạnh offline.</p>
+        <div class="search-input-box">
+          <span class="search-icon">🔍</span>
+          <input
+            type="search"
+            id="homeSearchInput"
+            class="search-input"
+            placeholder="Tìm nhanh mã lỗi (U4, E10, F0-04, nháy 5 lần...)"
+            autocomplete="off"
+          />
+        </div>
+      </div>
+
+      <div class="section-heading">
+        <span>Chọn thiết bị cần tra cứu</span>
+      </div>
+
+      <div class="home-cat-grid">
+        <div class="home-cat-card" data-go-device="ac">
+          <div class="home-cat-left">
+            <div class="home-cat-icon" style="background:rgba(14,165,233,0.16);color:#38BDF8;">❄️</div>
+            <div>
+              <div class="home-cat-title">Mã Lỗi Điều Hoà</div>
+              <div class="home-cat-sub">Dân dụng, Âm trần, VRV/VRF, Chiller &amp; Đèn nháy</div>
+            </div>
+          </div>
+          <div class="home-cat-right">
+            <span class="home-cat-badge" id="homeCountAc">0 mã</span>
+          </div>
+        </div>
+
+        <div class="home-cat-card" data-go-device="washer">
+          <div class="home-cat-left">
+            <div class="home-cat-icon" style="background:rgba(139,92,246,0.16);color:#A78BFA;">🫧</div>
+            <div>
+              <div class="home-cat-title">Mã Lỗi Máy Giặt</div>
+              <div class="home-cat-sub">Electrolux, LG, Samsung, Toshiba, Pana, Aqua...</div>
+            </div>
+          </div>
+          <div class="home-cat-right">
+            <span class="home-cat-badge" id="homeCountWasher">0 mã</span>
+          </div>
+        </div>
+
+        <div class="home-cat-card" data-go-device="fridge">
+          <div class="home-cat-left">
+            <div class="home-cat-icon" style="background:rgba(16,185,129,0.16);color:#34D399;">🧊</div>
+            <div>
+              <div class="home-cat-title">Mã Lỗi Tủ Lạnh</div>
+              <div class="home-cat-sub">Hitachi, LG, Samsung, Pana, Toshiba &amp; Nháy LED board</div>
+            </div>
+          </div>
+          <div class="home-cat-right">
+            <span class="home-cat-badge" id="homeCountFridge">0 mã</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-quick-row">
+        <button class="home-quick-btn" id="btnHomeBlink">
+          <span>💡</span>
+          Mã đèn nháy
+        </button>
+        <button class="home-quick-btn" id="btnHomeTools">
+          <span>🧰</span>
+          Áp suất Gas
+        </button>
+        <button class="home-quick-btn" id="btnHomeAdd">
+          <span>＋</span>
+          Thêm mã mới
+        </button>
+      </div>
+
+      <div id="homeRecentWrap" style="display:none;">
+        <div class="section-heading">
+          <span>Tra cứu gần đây</span>
+          <button class="quick-reset" id="btnHomeSeeAllHistory" style="color:var(--primary-strong);background:none;border:none;font-size:12.5px;font-weight:700;">Xem tất cả</button>
+        </div>
+        <div class="code-list" id="homeRecentList"></div>
+      </div>
+    </section>
+
+    <!-- ===== TAB 1: TRA CỨU MÃ LỖI ===== -->
+    <section class="tab-panel" id="tab-search">
+      <div class="search-box-wrap">
+        <div class="search-input-box">
+          <span class="search-icon">🔍</span>
+          <input
+            type="search"
+            id="searchInput"
+            class="search-input"
+            placeholder="Nhập mã lỗi, số lần nháy đèn, hãng hoặc triệu chứng..."
+            autocomplete="off"
+          />
+          <button class="clear-search-btn" id="btnClearSearch" aria-label="Xóa tìm kiếm">✕</button>
+        </div>
+
+        <!-- Lọc nhanh theo loại thiết bị -->
+        <div class="system-filters" id="deviceFilters" style="margin-top:8px;">
+          <button class="sys-pill active" data-device="all">Tất cả thiết bị</button>
+          <button class="sys-pill" data-device="ac">❄️ Điều Hoà</button>
+          <button class="sys-pill" data-device="washer">🫧 Máy giặt</button>
+          <button class="sys-pill" data-device="fridge">🧊 Tủ lạnh</button>
+        </div>
+
+        <!-- Lọc nhanh theo hãng -->
+        <div class="chips-scroll" id="brandChips"></div>
+
+        <!-- Lọc theo hệ thống / loại máy & đèn nháy -->
+        <div class="system-filters" id="systemFilters"></div>
+
+        <!-- Lọc theo Model máy (hiện khi có mã riêng theo dòng máy) -->
+        <div class="system-filters model-filters" id="modelFilters" style="display:none;"></div>
+      </div>
+
+      <div class="results-meta">
+        <span id="resultsCount">Đang tải dữ liệu...</span>
+        <button class="quick-reset" id="btnResetFilters" style="display:none;">Đặt lại bộ lọc</button>
+      </div>
+
+      <div class="code-list" id="codeList"></div>
+    </section>
+
+    <!-- ===== TAB 2: DANH MỤC HÃNG & CÁCH CHECK MÃ ===== -->
+    <section class="tab-panel" id="tab-brands">
+      <div class="section-heading">
+        <span id="brandsHeading">Danh sách hãng (17)</span>
+        <button class="inline-add-link" id="btnOpenAddBrandFromTab" style="font-size:12.5px;padding:6px 12px;">＋ Thêm hãng mới</button>
+      </div>
+      <div class="tip-callout">
+        💡 <strong>Mẹo thợ hiện trường:</strong> Bấm vào thẻ hãng để lọc mã lỗi, hoặc bấm <em>"Cách gọi mã / đọc đèn nháy"</em> để xem hướng dẫn check remote và đếm nháy LED từng hãng.
+      </div>
+      <div class="brands-grid" id="brandsGrid"></div>
+    </section>
+
+    <!-- ===== TAB 3: CÔNG CỤ THỢ ĐIỆN LẠNH ===== -->
+    <section class="tab-panel" id="tab-tools">
+      <div class="tool-tabs">
+        <button class="tool-tab-btn active" data-tool="pt">Áp suất Gas</button>
+        <button class="tool-tab-btn" data-tool="btu">Đổi BTU / Phòng</button>
+        <button class="tool-tab-btn" data-tool="ntc">Cảm biến NTC</button>
+      </div>
+
+      <!-- Tool 1: Bảng áp suất gas PT Chart -->
+      <div class="tool-section active" id="tool-pt">
+        <div class="tool-card">
+          <h3>🧪 Chọn môi chất lạnh (PT Chart)</h3>
+          <div class="gas-pills" id="gasPills"></div>
+          <div class="spec-grid" id="gasSpecs"></div>
+
+          <div class="slider-box">
+            <div class="slider-header">
+              <span class="form-label" style="margin:0;">Nhiệt độ bão hòa (°C)</span>
+              <span class="slider-big-val" id="ptTempDisplay">7 °C</span>
+            </div>
+            <input type="range" id="ptTempSlider" min="-20" max="55" step="1" value="7" />
+            <div class="pt-result-row">
+              <div class="pt-metric">
+                <strong id="ptPsiVal">132.0</strong>
+                <span>PSIG</span>
+              </div>
+              <div class="pt-metric">
+                <strong id="ptBarVal">9.10</strong>
+                <span>Bar</span>
+              </div>
+              <div class="pt-metric">
+                <strong id="ptMpaVal">0.91</strong>
+                <span>MPa</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tính nhanh Superheat -->
+          <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px;">
+            <div class="form-label">Tính nhanh Quá nhiệt (Superheat)</div>
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label">Nhiệt độ ống hút đo thực tế (°C)</label>
+                <input type="number" step="0.5" id="shMeasuredTemp" class="form-control" placeholder="VD: 14" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">Kết quả Superheat</label>
+                <div class="form-control" id="shResult" style="display:flex;align-items:center;font-weight:700;color:var(--accent);">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tool-card">
+          <h3>📊 Bảng tra nhanh Nhiệt độ ↔ Áp suất</h3>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Nhiệt độ (°C)</th>
+                <th>PSIG</th>
+                <th>Bar</th>
+                <th>MPa</th>
+              </tr>
+            </thead>
+            <tbody id="ptTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tool 2: Quy đổi BTU/HP/kW/RT & Tính công suất phòng -->
+      <div class="tool-section" id="tool-btu">
+        <div class="tool-card">
+          <h3>⚡ Quy đổi nhanh Công suất Lạnh</h3>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">BTU / giờ</label>
+              <input type="number" id="convBtu" class="form-control" value="9000" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">HP (Ngựa)</label>
+              <input type="number" step="0.1" id="convHp" class="form-control" value="1.0" />
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">kW lạnh</label>
+              <input type="number" step="0.01" id="convKw" class="form-control" value="2.64" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">RT (Tấn lạnh)</label>
+              <input type="number" step="0.01" id="convRt" class="form-control" value="0.75" />
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--text-muted);">
+            Quy chuẩn: 1 HP ≈ 9.000 BTU/h • 1 kW ≈ 3.412 BTU/h • 1 RT = 12.000 BTU/h ≈ 3.517 kW
+          </div>
+        </div>
+
+        <div class="tool-card">
+          <h3 style="margin-bottom:2px;">📐 Tính công suất điều hoà</h3>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">(bảng tính mang tính chất tham khảo)</div>
+          <div class="form-row-3">
+            <div class="form-group">
+              <label class="form-label">Dài (m)</label>
+              <input type="number" step="0.1" id="roomL" class="form-control" value="5" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Rộng (m)</label>
+              <input type="number" step="0.1" id="roomW" class="form-control" value="4" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Cao (m)</label>
+              <input type="number" step="0.1" id="roomH" class="form-control" value="3" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Loại không gian sử dụng</label>
+            <input type="hidden" id="roomType" value="200" />
+            <button type="button" class="picker-trigger" id="roomTypeTrigger">
+              <div class="picker-trigger-left">
+                <span class="picker-badge">🏠</span>
+                <div class="picker-text">
+                  <span class="picker-val">Phòng ngủ gia đình (kín, ít nắng)</span>
+                  <span class="picker-sub">200 BTU/m³</span>
+                </div>
+              </div>
+              <span class="picker-chevron">▾</span>
+            </button>
+          </div>
+          <div class="calc-result-banner" id="roomResult"></div>
+        </div>
+      </div>
+
+      <!-- Tool 3: Bảng trị số đầu dò Điều hòa, Tủ lạnh, Máy giặt & Bảng NTC -->
+      <div class="tool-section" id="tool-ntc">
+        <div class="sensor-toolbar">
+          <div class="sensor-toolbar-text">
+            <strong>🎛️ Trị số đầu dò theo Loại &amp; Hãng</strong>
+            Hỗ trợ Điều hoà, Tủ lạnh, Máy giặt &amp; hãng tự thêm
+          </div>
+          <button type="button" class="btn btn-primary" id="btnOpenAddSensor" style="padding:8px 12px;font-size:12.5px;white-space:nowrap;">＋ Thêm trị số</button>
+        </div>
+
+        <div class="sub-tabs sub-tabs-4" id="ntcSubTabs" style="margin-bottom:12px;">
+          <button class="sub-tab-btn active" data-ntc="ac">❄️ Điều hoà</button>
+          <button class="sub-tab-btn" data-ntc="fridge">🧊 Tủ lạnh</button>
+          <button class="sub-tab-btn" data-ntc="other">🫧 Giặt/Khác</button>
+          <button class="sub-tab-btn" data-ntc="table">📊 Bảng NTC</button>
+        </div>
+
+        <div class="ntc-panel active" id="ntc-panel-ac">
+          <div class="tool-card">
+            <h3>❄️ Trị số đầu dò Điều hòa theo hãng (@ 25°C)</h3>
+            <div class="tip-callout" style="margin-bottom:10px;">
+              Rút giắc cảm biến khỏi board mạch trước khi đo bằng đồng hồ VOM ở thang Ohm (Ω). Trị số chuẩn đo tại nhiệt độ phòng ~<strong>25°C</strong>.
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="data-table" style="text-align:left;">
+                <thead>
+                  <tr>
+                    <th style="text-align:left;">Hãng</th>
+                    <th>Phòng</th>
+                    <th>Dàn lạnh</th>
+                    <th>Ngoài trời</th>
+                    <th>Ống đẩy</th>
+                  </tr>
+                </thead>
+                <tbody id="acSensorTableBody"></tbody>
+              </table>
+            </div>
+            <div id="acSensorNotes" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+        </div>
+
+        <div class="ntc-panel" id="ntc-panel-fridge" style="display:none;">
+          <div class="tool-card">
+            <h3>🧊 Trị số đầu dò Tủ lạnh theo hãng</h3>
+            <div class="tip-callout" style="margin-bottom:10px;">
+              Lưu ý: Khi ngăn đá đang lạnh sâu (<strong>0°C đến -15°C</strong>), điện trở đầu dò tăng lên gấp <strong>3 đến 6 lần</strong> so với mức chuẩn ở 25°C.
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="data-table" style="text-align:left;">
+                <thead>
+                  <tr>
+                    <th style="text-align:left;">Hãng</th>
+                    <th>Ngăn đá</th>
+                    <th>Ngăn mát</th>
+                    <th>Xả đá</th>
+                    <th>Tại 0°C</th>
+                  </tr>
+                </thead>
+                <tbody id="fridgeSensorTableBody"></tbody>
+              </table>
+            </div>
+            <div id="fridgeSensorNotes" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+        </div>
+
+        <div class="ntc-panel" id="ntc-panel-other" style="display:none;">
+          <div class="tool-card">
+            <h3>🫧 Đầu dò Máy giặt &amp; Thiết bị khác</h3>
+            <div class="tip-callout" style="margin-bottom:10px;">
+              Tham khảo nhanh (@25°C): Samsung/Electrolux máy giặt thường <strong>4.8kΩ–12kΩ</strong> • LG <strong>~40–50kΩ</strong> • Toshiba/Aqua <strong>~5kΩ–20kΩ</strong>. Bấm <strong>"＋ Thêm trị số"</strong> để lưu bảng riêng cho từng hãng &amp; loại thiết bị.
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="data-table" style="text-align:left;">
+                <thead>
+                  <tr>
+                    <th style="text-align:left;">Hãng / Thiết bị</th>
+                    <th>Nước / Chính</th>
+                    <th>Sấy / Phụ</th>
+                    <th>Phao / Khác</th>
+                    <th>Tham chiếu</th>
+                  </tr>
+                </thead>
+                <tbody id="otherSensorTableBody"></tbody>
+              </table>
+            </div>
+            <div id="otherSensorNotes" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+        </div>
+
+        <div class="ntc-panel" id="ntc-panel-table" style="display:none;">
+          <div class="tool-card">
+            <h3>🌡️ Bảng điện trở Cảm biến nhiệt NTC (kΩ)</h3>
+            <div class="tip-callout" style="margin-bottom:10px;">
+              Tra nhanh điện trở từ <strong>-15°C</strong> (ngăn đá tủ lạnh) đến <strong>50°C</strong> (dàn nóng điều hòa) cho các đầu dò phổ biến <strong>2kΩ → 50kΩ</strong>.
+            </div>
+            <div style="overflow-x:auto;">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>°C</th>
+                    <th>2k</th>
+                    <th>5k</th>
+                    <th>10k</th>
+                    <th>15k</th>
+                    <th>20k</th>
+                    <th>50k</th>
+                  </tr>
+                </thead>
+                <tbody id="ntcTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== TAB 4: SỔ TAY KỸ THUẬT VIÊN ===== -->
+    <section class="tab-panel" id="tab-notebook">
+      <div class="sub-tabs">
+        <button class="sub-tab-btn active" data-sub="favorites">★ Yêu thích</button>
+        <button class="sub-tab-btn" data-sub="history">🕒 Lịch sử</button>
+        <button class="sub-tab-btn" data-sub="custom">🛠️ Mã tự thêm</button>
+      </div>
+
+      <div class="notebook-actions" id="notebookActions"></div>
+      <div class="code-list" id="notebookList"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== BOTTOM NAVIGATION ==================== -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-tab="home">
+      <span class="nav-icon">🏠</span>
+      <span>Trang chủ</span>
+    </button>
+    <button class="nav-item" data-tab="search">
+      <span class="nav-icon">🔎</span>
+      <span>Tra cứu</span>
+    </button>
+    <button class="nav-item" data-tab="brands">
+      <span class="nav-icon">🏭</span>
+      <span>Hãng</span>
+    </button>
+    <button class="nav-item" data-tab="tools">
+      <span class="nav-icon">🧰</span>
+      <span>Công cụ</span>
+    </button>
+    <button class="nav-item" data-tab="notebook">
+      <span class="nav-icon">📒</span>
+      <span>Sổ tay</span>
+    </button>
+  </nav>
+
+  <!-- ==================== MODAL CHI TIẾT MÃ LỖI ==================== -->
+  <div class="modal-overlay" id="detailModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div id="modalHeaderBadges" class="code-badge-group"></div>
+        <button class="icon-btn" id="btnCloseDetail" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body" id="detailModalBody"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL CÁCH CHECK MÃ THEO HÃNG ==================== -->
+  <div class="modal-overlay" id="brandTipModal">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <strong id="brandTipTitle" style="font-size:16px;">Hướng dẫn kiểm tra mã lỗi</strong>
+        <button class="icon-btn" id="btnCloseBrandTip" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body" id="brandTipBody"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL THÊM / SỬA MÃ LỖI RIÊNG ==================== -->
+  <div class="modal-overlay" id="customModal">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <strong id="customModalTitle" style="font-size:16px;">Thêm mã lỗi cá nhân</strong>
+        <button class="icon-btn" id="btnCloseCustom" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="customCodeForm">
+          <input type="hidden" id="cfId" />
+          <div class="form-row-2">
+            <div class="form-group">
+              <div class="label-row">
+                <label class="form-label">Loại thiết bị *</label>
+                <button type="button" class="inline-add-link" id="btnQuickAddDeviceFromCode">＋ Loại</button>
+              </div>
+              <input type="hidden" id="cfDevice" value="ac" />
+              <button type="button" class="picker-trigger" id="cfDeviceTrigger">
+                <div class="picker-trigger-left">
+                  <span class="picker-badge">❄️</span>
+                  <div class="picker-text">
+                    <span class="picker-val">Điều Hoà</span>
+                  </div>
+                </div>
+                <span class="picker-chevron">▾</span>
+              </button>
+            </div>
+            <div class="form-group">
+              <div class="label-row">
+                <label class="form-label">Hãng *</label>
+                <button type="button" class="inline-add-link" id="btnQuickAddBrandFromCode">＋ Hãng</button>
+              </div>
+              <input type="hidden" id="cfBrand" value="daikin" />
+              <button type="button" class="picker-trigger" id="cfBrandTrigger">
+                <div class="picker-trigger-left">
+                  <span class="picker-badge"><span class="picker-dot" style="background:#0097E0"></span></span>
+                  <div class="picker-text">
+                    <span class="picker-val">Daikin</span>
+                  </div>
+                </div>
+                <span class="picker-chevron">▾</span>
+              </button>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">Mã lỗi *</label>
+              <input type="text" id="cfCode" class="form-control" placeholder="VD: E7, U4, NHÁY 5" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Mức độ</label>
+              <input type="hidden" id="cfSeverity" value="warning" />
+              <button type="button" class="picker-trigger" id="cfSeverityTrigger">
+                <div class="picker-trigger-left">
+                  <span class="picker-badge"><span class="picker-dot" style="background:#F59E0B"></span></span>
+                  <div class="picker-text">
+                    <span class="picker-val">Cảnh báo</span>
+                  </div>
+                </div>
+                <span class="picker-chevron">▾</span>
+              </button>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">Phân loại dòng máy</label>
+              <input type="hidden" id="cfSystem" value="residential" />
+              <button type="button" class="picker-trigger" id="cfSystemTrigger">
+                <div class="picker-trigger-left">
+                  <span class="picker-badge">⚙️</span>
+                  <div class="picker-text">
+                    <span class="picker-val">Dân dụng</span>
+                  </div>
+                </div>
+                <span class="picker-chevron">▾</span>
+              </button>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Nhịp đèn nháy (nếu có)</label>
+              <input type="text" id="cfBlinkPattern" class="form-control" placeholder="VD: Đèn Timer nháy 5 lần" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Model / Dòng máy (nếu có mã lỗi riêng)</label>
+            <input type="text" id="cfModel" class="form-control" placeholder="VD: Panasonic Cassette F-Series, Daikin VRV, để trống nếu là mã chung" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Tên lỗi / Mô tả ngắn *</label>
+            <input type="text" id="cfTitle" class="form-control" placeholder="VD: Lỗi cảm biến dàn nóng" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Bộ phận / Linh kiện liên quan</label>
+            <input type="text" id="cfComponent" class="form-control" placeholder="VD: Board dàn nóng, Bơm xả, Cảm biến..." />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Triệu chứng (ngăn cách bằng dấu phẩy)</label>
+            <input type="text" id="cfSymptoms" class="form-control" placeholder="VD: Không lạnh, nháy đèn, không xả nước" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Nguyên nhân (mỗi dòng 1 ý)</label>
+            <textarea id="cfCauses" class="form-control" placeholder="Nhập các nguyên nhân thường gặp..."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Các bước kiểm tra đo đạc (mỗi dòng 1 bước)</label>
+            <textarea id="cfCheckSteps" class="form-control" placeholder="VD: Đo nguồn 220V&#10;Đo điện trở cảm biến 10kΩ"></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cách khắc phục (mỗi dòng 1 ý)</label>
+            <textarea id="cfSolutions" class="form-control" placeholder="Nhập hướng dẫn sửa chữa..."></textarea>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px;">
+            <button type="submit" class="btn btn-primary btn-block">💾 Lưu mã lỗi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL THÊM / SỬA TRỊ SỐ CẢM BIẾN THEO HÃNG ==================== -->
+  <div class="modal-overlay" id="sensorModal">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <strong id="sensorModalTitle" style="font-size:16px;">Thêm trị số đầu dò / cảm biến</strong>
+        <button class="icon-btn" id="btnCloseSensorModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="sensorForm">
+          <input type="hidden" id="sfId" />
+          <div class="form-row-2">
+            <div class="form-group">
+              <div class="label-row">
+                <label class="form-label">Loại thiết bị *</label>
+                <button type="button" class="inline-add-link" id="btnQuickAddDeviceFromSensor">＋ Loại</button>
+              </div>
+              <input type="hidden" id="sfDevice" value="ac" />
+              <button type="button" class="picker-trigger" id="sfDeviceTrigger">
+                <div class="picker-trigger-left">
+                  <span class="picker-badge">❄️</span>
+                  <div class="picker-text">
+                    <span class="picker-val">Điều Hoà</span>
+                  </div>
+                </div>
+                <span class="picker-chevron">▾</span>
+              </button>
+            </div>
+            <div class="form-group">
+              <div class="label-row">
+                <label class="form-label">Hãng *</label>
+                <button type="button" class="inline-add-link" id="btnQuickAddBrandFromSensor">＋ Hãng</button>
+              </div>
+              <input type="hidden" id="sfBrand" value="daikin" />
+              <button type="button" class="picker-trigger" id="sfBrandTrigger">
+                <div class="picker-trigger-left">
+                  <span class="picker-badge"><span class="picker-dot" style="background:#0097E0"></span></span>
+                  <div class="picker-text">
+                    <span class="picker-val">Daikin</span>
+                  </div>
+                </div>
+                <span class="picker-chevron">▾</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" id="sfLabel1">Cảm biến phòng (@25°C) *</label>
+              <input type="text" id="sfCol1" class="form-control" placeholder="VD: 10 kΩ" required />
+            </div>
+            <div class="form-group">
+              <label class="form-label" id="sfLabel2">Cảm biến dàn lạnh</label>
+              <input type="text" id="sfCol2" class="form-control" placeholder="VD: 10 kΩ" />
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label" id="sfLabel3">Ngoài trời / Xả đá</label>
+              <input type="text" id="sfCol3" class="form-control" placeholder="VD: 10 kΩ" />
+            </div>
+            <div class="form-group">
+              <label class="form-label" id="sfLabel4">Ống đẩy / Tại 0°C</label>
+              <input type="text" id="sfCol4" class="form-control" placeholder="VD: 50 kΩ" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Ghi chú đo đạc / Đời máy</label>
+            <textarea id="sfNote" class="form-control" placeholder="VD: Đời Inverter mới dùng 10kΩ @ 25°C, chân giắc màu trắng..."></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">💾 Lưu trị số cảm biến</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL THÊM / SỬA HÃNG MỚI ==================== -->
+  <div class="modal-overlay" id="brandModal">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <strong id="brandModalTitle" style="font-size:16px;">Thêm hãng mới</strong>
+        <button class="icon-btn" id="btnCloseBrandModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="brandForm">
+          <input type="hidden" id="bfId" />
+          <div class="form-group">
+            <label class="form-label">Tên hãng *</label>
+            <input type="text" id="bfName" class="form-control" placeholder="VD: Funiki, Sumikura, Comfee, Media..." required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Loại thiết bị áp dụng</label>
+            <div class="multi-chip-group" id="bfDevicesGroup"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Màu nhận diện thẻ hãng</label>
+            <input type="hidden" id="bfColor" value="#0EA5E9" />
+            <div class="swatch-grid" id="bfColorSwatches"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cách gọi mã lỗi / Đọc đèn nháy (tùy chọn)</label>
+            <textarea id="bfCheckMethod" class="form-control" placeholder="VD: Nhấn giữ nút Check 5 giây, đếm số lần nháy đèn Timer..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">💾 Lưu hãng mới</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL THÊM LOẠI THIẾT BỊ MỚI ==================== -->
+  <div class="modal-overlay" id="deviceModal">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <strong id="deviceModalTitle" style="font-size:16px;">Thêm loại thiết bị mới</strong>
+        <button class="icon-btn" id="btnCloseDeviceModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="deviceForm">
+          <input type="hidden" id="dfId" />
+          <div class="form-group">
+            <label class="form-label">Tên loại thiết bị *</label>
+            <input type="text" id="dfName" class="form-control" placeholder="VD: Máy sấy, Tủ đông, Kho lạnh, Máy rửa bát..." required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Chọn biểu tượng</label>
+            <input type="hidden" id="dfIcon" value="🔧" />
+            <div class="swatch-grid" id="dfIconSwatches"></div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Màu sắc nhãn</label>
+            <input type="hidden" id="dfColor" value="#06B6D4" />
+            <div class="swatch-grid" id="dfColorSwatches"></div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">💾 Lưu loại thiết bị</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CUSTOM BOTTOM-SHEET PICKER ==================== -->
+  <div class="modal-overlay" id="pickerModal">
+    <div class="modal-sheet picker-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <div>
+          <strong id="pickerTitle" style="font-size:16px;">Chọn mục</strong>
+          <div id="pickerSubtitle" style="font-size:11.5px;color:var(--text-secondary);"></div>
+        </div>
+        <button class="icon-btn" id="btnClosePicker" aria-label="Đóng">✕</button>
+      </div>
+      <div class="picker-search-wrap" id="pickerSearchWrap" style="display:none;">
+        <div class="search-input-box">
+          <span class="search-icon">🔍</span>
+          <input type="search" id="pickerSearchInput" class="search-input" placeholder="Tìm nhanh..." autocomplete="off" />
+        </div>
+      </div>
+      <div class="modal-body" style="padding-top:12px;">
+        <div class="picker-options-list" id="pickerOptionsList"></div>
+      </div>
+      <div class="picker-footer" id="pickerFooter" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL SAO LƯU & PHỤC HỒI (QR / JSON) ==================== -->
+  <div class="modal-overlay" id="backupModal">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <strong style="font-size:16px;">📲 Sao lưu &amp; Phục hồi dữ liệu</strong>
+        <button class="icon-btn" id="btnCloseBackupModal" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="backup-stat-pills" id="backupStats"></div>
+
+        <div class="sub-tabs" style="grid-template-columns:1fr 1fr;margin-bottom:12px;" id="backupSubTabs">
+          <button type="button" class="sub-tab-btn active" data-backup-tab="export">📤 Tạo QR Sao lưu</button>
+          <button type="button" class="sub-tab-btn" data-backup-tab="import">📥 Phục hồi dữ liệu</button>
+        </div>
+
+        <!-- Panel 1: Export QR / JSON -->
+        <div id="backup-panel-export">
+          <div class="qr-card">
+            <div class="qr-canvas-frame">
+              <canvas id="backupQrCanvas"></canvas>
+            </div>
+            <div id="backupQrStatus" style="font-size:12px;color:var(--text-secondary);text-align:center;"></div>
+            <div class="qr-pager" id="backupQrPager" style="display:none;">
+              <button type="button" class="btn btn-secondary" id="btnQrPrev" style="padding:6px 12px;font-size:12.5px;">◀ Trước</button>
+              <span id="qrPageLabel" style="font-size:12.5px;font-weight:700;">1 / 1</span>
+              <button type="button" class="btn btn-secondary" id="btnQrNext" style="padding:6px 12px;font-size:12.5px;">Sau ▶</button>
+            </div>
+          </div>
+
+          <div class="form-row-2" style="margin-bottom:8px;">
+            <button type="button" class="btn btn-primary" id="btnSaveQrPng">🖼️ Lưu / Gửi ảnh QR</button>
+            <button type="button" class="btn btn-secondary" id="btnCopyBackupCode">📋 Copy mã sao lưu</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-block" id="btnDownloadBackupJson">📄 Tải file sao lưu (.json)</button>
+
+          <div class="tip-callout" style="margin-top:10px;margin-bottom:0;font-size:12px;">
+            💡 <strong>Mẹo đổi máy:</strong> Lưu ảnh QR vào thư viện ảnh / Zalo Cloud, hoặc quét bằng Camera máy mới để mở thẳng link PWA phục hồi dữ liệu (mã lỗi tự thêm, hãng, đầu dò, ghi chú &amp; yêu thích).
+          </div>
+        </div>
+
+        <!-- Panel 2: Import / Restore -->
+        <div id="backup-panel-import" style="display:none;">
+          <div class="qr-scan-box" id="qrScanWrap" style="display:none;">
+            <video id="qrScanVideo" playsinline muted></video>
+            <div style="padding:8px;display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,0.65);">
+              <span style="font-size:12px;color:#E2E8F0;" id="qrScanHint">Đưa mã QR vào khung hình...</span>
+              <button type="button" class="btn-mini danger" id="btnStopQrScan">Dừng camera</button>
+            </div>
+          </div>
+
+          <div class="form-row-2" style="margin-bottom:10px;">
+            <button type="button" class="btn btn-primary" id="btnStartQrScan">📷 Quét QR Camera</button>
+            <label class="btn btn-secondary" for="backupFileInput" style="margin:0;">📂 Chọn file .json</label>
+            <input type="file" id="backupFileInput" accept=".json,application/json,text/plain" style="display:none;" />
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Hoặc dán mã sao lưu / Link QR / JSON</label>
+            <textarea id="restoreInput" class="form-control" style="min-height:90px;font-family:monospace;font-size:12px;" placeholder="Dán chuỗi HVACZ1:..., HVACB1:..., link #restore=... hoặc JSON vào đây..."></textarea>
+          </div>
+
+          <div id="restorePreviewBox" style="display:none;margin-bottom:10px;" class="tip-callout"></div>
+
+          <div class="form-group">
+            <label class="form-label">Chế độ phục hồi</label>
+            <div class="multi-chip-group" id="restoreModeGroup">
+              <button type="button" class="multi-chip active" data-rmode="merge">🔀 Gộp thêm (An toàn)</button>
+              <button type="button" class="multi-chip" data-rmode="replace">♻️ Ghi đè toàn bộ</button>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-block" id="btnApplyRestore">✅ Phục hồi dữ liệu ngay</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL LIÊN HỆ & GÓP Ý ==================== -->
+  <div class="modal-overlay" id="feedbackModal">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <strong style="font-size:16px;">✉️ Liên hệ &amp; Góp ý</strong>
+        <button class="icon-btn" id="btnCloseFeedback" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="tip-callout" style="font-size:12.5px;">
+          📬 Mọi góp ý về mã lỗi còn thiếu, thông số cảm biến hoặc nâng cấp tính năng sẽ được gửi trực tiếp tới: <strong>duyhien94k@gmail.com</strong>
+        </div>
+        <form id="feedbackForm">
+          <div class="form-group">
+            <label class="form-label">Chủ đề góp ý</label>
+            <input type="hidden" id="fbTopic" value="Bổ sung mã lỗi mới" />
+            <button type="button" class="picker-trigger" id="fbTopicTrigger">
+              <div class="picker-trigger-left">
+                <span class="picker-badge">📌</span>
+                <div class="picker-text">
+                  <span class="picker-val">Bổ sung mã lỗi mới</span>
+                </div>
+              </div>
+              <span class="picker-chevron">▾</span>
+            </button>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">Tên / SĐT kỹ thuật viên</label>
+              <input type="text" id="fbSender" class="form-control" placeholder="VD: Anh Minh - 09xx" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Hãng / Dòng máy</label>
+              <input type="text" id="fbDeviceInfo" class="form-control" placeholder="VD: Daikin Inverter R32" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">Nội dung góp ý *</label>
+            <textarea id="fbMessage" class="form-control" style="min-height:110px;" placeholder="Nhập mã lỗi cần bổ sung, sai lệch thông số hoặc ý kiến đóng góp của bạn..." required></textarea>
+          </div>
+
+          <div class="form-row-2">
+            <button type="submit" class="btn btn-primary">📧 Gửi qua Email</button>
+            <button type="button" class="btn btn-secondary" id="btnCopyFeedback">📋 Copy nội dung</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL HƯỚNG DẪN SỬ DỤNG ==================== -->
+  <div class="modal-overlay" id="guideModal">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <strong style="font-size:16px;">📖 Hướng dẫn sử dụng Sổ Tay HVAC</strong>
+        <button class="icon-btn" id="btnCloseGuide" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="guide-step-card">
+          <div class="guide-step-title">🔍 1. Tra cứu mã lỗi &amp; Đèn nháy</div>
+          <div class="guide-step-desc">
+            • Nhập mã lỗi (VD: <strong>U4, E10, F0-04</strong>), triệu chứng hoặc số nhịp đèn nháy (VD: <strong>nháy 5</strong>) vào ô tìm kiếm.<br/>
+            • Chọn nhanh thiết bị (<strong>Điều hoà, Máy giặt, Tủ lạnh</strong>), hãng và phân hệ (Dân dụng, VRV/VRF, Chiller, Cửa ngang, Đèn nháy...).<br/>
+            • Chạm vào thẻ lỗi để xem nguyên nhân, tích chọn từng bước đo đạc, lưu ghi chú cá nhân và đánh dấu Yêu thích (★).
+          </div>
+        </div>
+
+        <div class="guide-step-card">
+          <div class="guide-step-title">🏭 2. Hãng &amp; Cách gọi mã lỗi</div>
+          <div class="guide-step-desc">
+            • Mở tab <strong>Hãng</strong> để xem hướng dẫn bấm remote kiểm tra lỗi và cách đếm đèn LED nháy từng hãng.<br/>
+            • Bấm <strong>＋ Thêm hãng mới</strong> để bổ sung hãng chưa có trong danh sách; hãng tự thêm dùng chung cho cả tra cứu, mã lỗi riêng và cảm biến.
+          </div>
+        </div>
+
+        <div class="guide-step-card">
+          <div class="guide-step-title">🧰 3. Công cụ thợ điện lạnh</div>
+          <div class="guide-step-desc">
+            • <strong>Áp suất Gas (PT Chart):</strong> Kéo thanh nhiệt độ bão hoà để quy đổi PSIG / Bar / MPa và tính nhanh độ quá nhiệt <strong>Superheat</strong> cho R22, R410A, R32, R134a, R600a, R290.<br/>
+            • <strong>Đổi BTU / Phòng:</strong> Quy đổi BTU ↔ HP ↔ kW ↔ RT và ước lượng công suất máy theo thể tích phòng.<br/>
+            • <strong>Cảm biến NTC:</strong> Tra trị số đầu dò Điều hoà, Tủ lạnh, bảng NTC (-15°C → 50°C) và bấm <strong>＋ Thêm trị số</strong> để lưu thêm đầu dò của từng hãng &amp; loại thiết bị.
+          </div>
+        </div>
+
+        <div class="guide-step-card">
+          <div class="guide-step-title">🛠️ 4. Sổ tay &amp; Mã tự thêm</div>
+          <div class="guide-step-desc">
+            • Bấm nút <strong>＋</strong> ở góc trên bên phải hoặc trong tab <strong>Sổ tay → Mã tự thêm</strong> để lưu các mã lỗi hiếm gặp ngoài công trường, hỗ trợ tự thêm cả <strong>Loại thiết bị mới</strong>.
+          </div>
+        </div>
+
+        <div class="guide-step-card">
+          <div class="guide-step-title">📲 5. Sao lưu &amp; Phục hồi bằng QR khi đổi máy</div>
+          <div class="guide-step-desc">
+            • Mở menu trái → <strong>Sao lưu / Phục hồi</strong> (hoặc trong tab Sổ tay) để tạo <strong>mã QR</strong> hoặc file <code>.json</code> chứa toàn bộ mã tự thêm, hãng mới, đầu dò, ghi chú &amp; yêu thích.<br/>
+            • Lưu ảnh QR vào máy hoặc Zalo Cloud; khi đổi máy chỉ cần quét QR hoặc chọn file <code>.json</code> là phục hồi nguyên vẹn 100% dữ liệu.
+          </div>
+        </div>
+
+        <div class="guide-step-card" style="margin-bottom:4px;">
+          <div class="guide-step-title">☀️ 6. Giao diện ngoài nắng &amp; Cài offline</div>
+          <div class="guide-step-desc">
+            • Bấm nút <strong>☀️ / 🌙</strong> ở góc trên bên phải để chuyển giữa giao diện Tối và Sáng khi làm việc ngoài trời.<br/>
+            • Hoạt động 100% Offline trên cả <strong>Android APK</strong> và <strong>iPhone PWA</strong> (mở link web bằng Safari → Chia sẻ → Thêm vào Màn hình chính).
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Cập Nhật Phiên Bản -->
+  <div class="modal-overlay" id="updateModal" aria-hidden="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="detail-code-badge" id="updBadge">UPDATE</div>
+          <h3 id="updModalTitle">Kiểm tra cập nhật</h3>
+        </div>
+        <button class="icon-btn" id="btnCloseUpdate" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="upd-ver-banner">
+          <div class="upd-ver-box">
+            <small>Phiên bản hiện tại</small>
+            <strong id="updCurrentVer">v1.8.0</strong>
+          </div>
+          <div class="upd-ver-arrow">→</div>
+          <div class="upd-ver-box latest">
+            <small>Bản mới nhất</small>
+            <strong id="updLatestVer">...</strong>
+          </div>
+        </div>
+        <div class="upd-status-pill" id="updStatusText">Đang kiểm tra phiên bản...</div>
+        <div class="upd-changelog-box">
+          <div class="upd-changelog-title">
+            <span>📋 Bảng log thay đổi phiên bản</span>
+            <span class="upd-log-badge" id="updLogVerTag">v1.8.0</span>
+          </div>
+          <div class="upd-changelog-scroll">
+            <ul class="upd-changelog-list" id="updChangelogList"></ul>
+          </div>
+        </div>
+        <div class="upd-progress-wrap" id="updProgressWrap" style="display:none;">
+          <div class="upd-progress-head">
+            <span id="updProgressStage">🚗 Đang tải bản cập nhật trong app...</span>
+            <strong id="updProgressPct">0%</strong>
+          </div>
+          <div class="upd-road">
+            <div class="upd-road-track">
+              <div class="upd-road-fill" id="updProgressFill" style="width:0%;"></div>
+            </div>
+            <div class="upd-car" id="updProgressCar" style="left:0%;">
+              <span class="upd-car-smoke">💨</span><span class="upd-car-icon">🚗</span>
+            </div>
+          </div>
+          <div class="upd-progress-bytes" id="updProgressBytes">Đang kết nối máy chủ...</div>
+        </div>
+        <div class="guide-tip-box" id="updHintBox">
+          💡 Sau khi chọn cập nhật, dữ liệu cá nhân (ghi chú, mục yêu thích, hãng &amp; mã lỗi tự thêm) vẫn được giữ nguyên.
+        </div>
+        <div class="upd-actions">
+          <button type="button" class="btn-secondary" id="btnSkipUpdate">Để sau</button>
+          <button type="button" class="btn-primary" id="btnConfirmUpdate">⬇️ Cập nhật ngay</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Scripts (Offline hoàn toàn) -->
+  <script src="data/brands.js"></script>
+  <script src="data/taxonomy.js"></script>
+  <script src="data/codes_residential.js"></script>
+  <script src="data/codes_industrial.js"></script>
+  <script src="data/codes_ac_blink.js"></script>
+  <script src="data/codes_ac_extended.js"></script>
+  <script src="data/codes_washer.js"></script>
+  <script src="data/codes_fridge.js"></script>
+  <script src="data/toolsData.js"></script>
+  <script src="version.js"></script>
+  <script src="qr.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+const CACHE_NAME = 'so-tay-hvac-v1.8.0';
+const CORE_ASSETS = [
+  './',
+  './index.html',
+  './styles.css',
+  './app.js',
+  './version.js',
+  './qr.js',
+  './manifest.webmanifest',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png',
+  './data/brands.js',
+  './data/taxonomy.js',
+  './data/codes_residential.js',
+  './data/codes_industrial.js',
+  './data/codes_ac_blink.js',
+  './data/codes_ac_extended.js',
+  './data/codes_washer.js',
+  './data/codes_fridge.js',
+  './data/toolsData.js',
+  './logos/daikin.svg',
+  './logos/panasonic.svg',
+  './logos/mitsubishi.svg',
+  './logos/lg.svg',
+  './logos/samsung.svg',
+  './logos/toshiba.svg',
+  './logos/electrolux.svg',
+  './logos/hitachi.svg',
+  './logos/aqua.png',
+  './logos/sharp.svg',
+  './logos/reetech.png',
+  './logos/nagakawa.png',
+  './logos/aux.svg',
+  './logos/hisense.svg',
+  './logos/gree.svg',
+  './logos/midea.svg',
+  './logos/casper.png',
+  './logos/beko.svg',
+  './logos/carrier.svg',
+  './logos/trane.svg',
+  './logos/york.svg'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(CORE_ASSETS))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  const reqUrl = new URL(event.request.url);
+  if (reqUrl.origin !== self.location.origin || reqUrl.pathname.endsWith('/version.json')) {
+    return;
+  }
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(event.request).then((res) => {
+        if (!res || res.status !== 200 || res.type !== 'basic') return res;
+        const clone = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        return res;
+      }).catch(() => caches.match('./index.html'));
+    })
+  );
+});
