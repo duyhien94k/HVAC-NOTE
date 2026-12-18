@@ -47,14 +47,17 @@ data_excel/
 ├── tu_lanh/
 │   └── <hang>/ (panasonic/, hitachi/, samsung/, toshiba/, lg/, ...)
 │       └── inverter_sbs/ (ma_loi_chung.xlsx + hitachi_multidoor.xlsx...)
-└── cam_bien/
-    ├── may_lanh/     (ma_loi_chung.xlsx - trị số đầu dò Điều hoà)
-    ├── tu_lanh/      (ma_loi_chung.xlsx - trị số đầu dò Tủ lạnh)
-    └── bang_ntc/     (ma_loi_chung.xlsx - bảng điện trở NTC -15°C → 50°C)
+├── cam_bien/
+│   ├── may_lanh/     (ma_loi_chung.xlsx - trị số đầu dò Điều hoà)
+│   ├── tu_lanh/      (ma_loi_chung.xlsx - trị số đầu dò Tủ lạnh)
+│   └── bang_ntc/     (ma_loi_chung.xlsx - bảng điện trở NTC -15°C → 50°C)
+└── remote/
+    ├── dong_remote/  (danh_sach_remote.xlsx - Chunghop, Qunda, Huayu & hướng dẫn cài đặt)
+    └── theo_hang/    (<hang>/ma_remote.xlsx - bảng mã remote đa năng theo từng hãng)
 ```
 
 - `scripts/excel_sync.py` — Công cụ đồng bộ 2 chiều cây thư mục Excel ↔ JS (không cần cài thêm thư viện ngoài):
-  - `python3 scripts/excel_sync.py --build`: Tự động quét toàn bộ cây thư mục `data_excel/` (kể cả loại máy hoặc file model mới thêm) để sinh `app/src/main/assets/www/data/*.js` và `taxonomy.js`.
+  - `python3 scripts/excel_sync.py --build`: Tự động quét toàn bộ cây thư mục `data_excel/` (kể cả loại máy, file model hoặc hãng remote mới thêm) để sinh `app/src/main/assets/www/data/*.js` và `taxonomy.js`.
   - `python3 scripts/excel_sync.py --export`: Xuất ngược từ các file JS ra cây thư mục Excel trong `data_excel/`.
 - `app/src/main/assets/www/` — Giao diện Liquid Glass & Offline PWA (`manifest.webmanifest`, `sw.js`, `icons/`).
 - `.github/workflows/build-apk.yml` — Workflow GitHub Actions tự động đọc dữ liệu từ cây thư mục `data_excel/`, đóng gói & ký APK khi bấm **Run workflow** hoặc push thay đổi.

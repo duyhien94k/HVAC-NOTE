@@ -46,6 +46,12 @@ FRIDGE_SENSOR_WIDTHS = [22, 22, 20, 20, 18, 22, 50]
 NTC_COLUMNS = ["temp", "r2k", "r5k", "r10k", "r15k", "r20k", "r50k"]
 NTC_WIDTHS = [10, 10, 10, 10, 10, 10, 10]
 
+REMOTE_MODEL_COLUMNS = ["id", "name", "shortName", "digits", "modelsIncluded", "manualGuide", "autoSearchGuide"]
+REMOTE_MODEL_WIDTHS = [20, 36, 30, 26, 44, 52, 52]
+
+REMOTE_BRAND_COLUMNS = ["brand", "aliases", "popular", "modelId", "label", "code", "tip"]
+REMOTE_BRAND_WIDTHS = [24, 30, 10, 20, 36, 40, 52]
+
 # Ánh xạ thư mục cấp 1 <-> deviceType
 FOLDER_TO_DEVICE = {
     "may_lanh": "ac",
@@ -681,10 +687,61 @@ def export_all():
         "widths": NTC_WIDTHS,
     }])
 
+    # 5. Remote đa năng (remote/dong_remote/, remote/theo_hang/<hang>/)
+    remote_path = os.path.join(WWW_DATA_DIR, "remoteCodes.js")
+    remote_models_cnt = 0
+    remote_brands_cnt = 0
+    if os.path.exists(remote_path):
+        remote_txt = open(remote_path, encoding="utf-8").read()
+        remote_models = parse_js_var(remote_txt, "HVAC_REMOTE_MODELS")
+        remote_brands = parse_js_var(remote_txt, "HVAC_REMOTE_BRANDS")
+
+        model_rows = []
+        for rm in remote_models:
+            model_rows.append([
+                rm.get("id", ""),
+                rm.get("name", ""),
+                rm.get("shortName", ""),
+                rm.get("digits", ""),
+                rm.get("modelsIncluded", ""),
+                "\n".join(rm.get("manualGuide") or []),
+                "\n".join(rm.get("autoSearchGuide") or []),
+            ])
+        write_xlsx(os.path.join(EXCEL_DIR, "remote", "dong_remote", "danh_sach_remote.xlsx"), [{
+            "name": "Dong_Remote",
+            "headers": REMOTE_MODEL_COLUMNS,
+            "rows": model_rows,
+            "widths": REMOTE_MODEL_WIDTHS,
+        }])
+        remote_models_cnt = len(remote_models)
+
+        for rb in remote_brands:
+            brand_name = rb.get("brand", "")
+            brand_slug = _file_slug(brand_name)
+            rows = []
+            for idx, c in enumerate(rb.get("codes") or []):
+                rows.append([
+                    brand_name,
+                    rb.get("aliases", "") if idx == 0 else "",
+                    ("TRUE" if rb.get("popular") else "FALSE") if idx == 0 else "",
+                    c.get("modelId", ""),
+                    c.get("label", ""),
+                    c.get("code", ""),
+                    rb.get("tip", "") if idx == 0 else "",
+                ])
+            write_xlsx(os.path.join(EXCEL_DIR, "remote", "theo_hang", brand_slug, "ma_remote.xlsx"), [{
+                "name": "Ma_Remote",
+                "headers": REMOTE_BRAND_COLUMNS,
+                "rows": rows,
+                "widths": REMOTE_BRAND_WIDTHS,
+            }])
+        remote_brands_cnt = len(remote_brands)
+
     print(
         f"EXPORT_TREE_OK: may_lanh={ac_cnt} ({ac_files} files), "
         f"may_giat={w_cnt} ({w_files} files), tu_lanh={f_cnt} ({f_files} files), "
-        f"cam_bien=(AC:{len(ac_sensors)}, Fridge:{len(fr_sensors)}, NTC:{len(ntc_table)})"
+        f"cam_bien=(AC:{len(ac_sensors)}, Fridge:{len(fr_sensors)}, NTC:{len(ntc_table)}), "
+        f"remote=(models:{remote_models_cnt}, brands:{remote_brands_cnt})"
     )
 
 
@@ -942,6 +999,101 @@ def build_all():
             f"window.HVAC_TAXONOMY = {json.dumps(taxonomy_payload, ensure_ascii=False, indent=2)};\n"
         )
 
+    # 6. Sinh remoteCodes.js từ data_excel/remote/ (nếu có)
+    remote_dir = os.path.join(EXCEL_DIR, "remote")
+    remote_models = []
+    remote_brands = []
+    if os.path.isdir(remote_dir):
+        model_label_map = {}
+        for xlsx_path in _sorted_xlsx_files(os.path.join(remote_dir, "dong_remote")):
+            for rows in read_xlsx(xlsx_path).values():
+                for r in rows:
+                    mid = str(r.get("id", "")).strip()
+                    name = str(r.get("name", "")).strip()
+                    if not mid or not name:
+                        continue
+                    model_label_map[mid] = name
+                    remote_models.append({
+                        "id": mid,
+                        "name": name,
+                        "shortName": str(r.get("shortName", "")).strip() or name,
+                        "digits": str(r.get("digits", "")).strip(),
+                        "modelsIncluded": str(r.get("modelsIncluded", "")).strip(),
+                        "manualGuide": _split_lines(r.get("manualGuide")),
+                        "autoSearchGuide": _split_lines(r.get("autoSearchGuide")),
+                    })
+
+        theo_hang_dir = os.path.join(remote_dir, "theo_hang")
+        brand_files = []
+        if os.path.isdir(theo_hang_dir):
+            for fp in _sorted_xlsx_files(theo_hang_dir):
+                brand_files.append(("", fp))
+            for d in sorted(os.listdir(theo_hang_dir)):
+                dp = os.path.join(theo_hang_dir, d)
+                if os.path.isdir(dp) and not d.startswith("."):
+                    for fp in _sorted_xlsx_files(dp):
+                        brand_files.append((_pretty_label(d), fp))
+
+        brand_map = {}
+        for folder_brand, fp in brand_files:
+            for rows in read_xlsx(fp).values():
+                last_brand = folder_brand
+                for r in rows:
+                    code_val = str(r.get("code", "")).strip()
+                    if not code_val:
+                        continue
+                    bname = str(r.get("brand", "")).strip() or last_brand or "Khác"
+                    last_brand = bname
+                    if bname not in brand_map:
+                        brand_map[bname] = {
+                            "brand": bname,
+                            "aliases": str(r.get("aliases", "")).strip(),
+                            "popular": _to_bool(r.get("popular")),
+                            "codes": [],
+                            "tip": str(r.get("tip", "")).strip(),
+                        }
+                    entry = brand_map[bname]
+                    if not entry["aliases"] and str(r.get("aliases", "")).strip():
+                        entry["aliases"] = str(r.get("aliases", "")).strip()
+                    if not entry["popular"] and _to_bool(r.get("popular")):
+                        entry["popular"] = True
+                    if not entry["tip"] and str(r.get("tip", "")).strip():
+                        entry["tip"] = str(r.get("tip", "")).strip()
+
+                    mid = str(r.get("modelId", "")).strip() or "chunghop_k1028e"
+                    label = str(r.get("label", "")).strip() or model_label_map.get(mid, mid)
+                    entry["codes"].append({
+                        "modelId": mid,
+                        "label": label,
+                        "code": code_val,
+                    })
+
+        popular_order = {
+            "daikin": 1, "panasonic": 2, "mitsubishi electric": 3, "mitsubishi heavy": 4,
+            "lg": 5, "samsung": 6, "toshiba": 7, "gree": 8, "midea": 9,
+            "casper": 10, "aqua / sanyo": 11,
+        }
+        remote_brands = sorted(
+            brand_map.values(),
+            key=lambda b: (
+                0 if b["popular"] else 1,
+                popular_order.get(b["brand"].lower(), 99),
+                b["brand"].lower(),
+            ),
+        )
+
+        if remote_models or remote_brands:
+            remote_js_path = os.path.join(WWW_DATA_DIR, "remoteCodes.js")
+            with open(remote_js_path, "w", encoding="utf-8") as f:
+                f.write(
+                    "/**\n"
+                    " * Dữ liệu mã remote điều hòa đa năng (Universal AC Remote Codes)\n"
+                    " * Tự động sinh từ cây thư mục data_excel/remote/ bởi scripts/excel_sync.py\n"
+                    " */\n"
+                    f"window.HVAC_REMOTE_MODELS = {json.dumps(remote_models, ensure_ascii=False, indent=2)};\n\n"
+                    f"window.HVAC_REMOTE_BRANDS = {json.dumps(remote_brands, ensure_ascii=False, indent=2)};\n"
+                )
+
     total = sum(len(v) for v in buckets.values()) + len(washer_items) + len(fridge_items)
     print(
         f"BUILD_FROM_EXCEL_TREE_OK: total_codes={total} "
@@ -949,7 +1101,8 @@ def build_all():
         f"ac_blink={len(buckets['ac_blink'])}, ac_ext={len(buckets['ac_extended'])}, "
         f"washer={len(washer_items)}, fridge={len(fridge_items)}), "
         f"machine_types={len(machines_list)}, models={len(models_list)}, "
-        f"sensors=(AC:{len(ac_sensors)}, Fridge:{len(fr_sensors)}, NTC:{len(ntc_rows)})"
+        f"sensors=(AC:{len(ac_sensors)}, Fridge:{len(fr_sensors)}, NTC:{len(ntc_rows)}), "
+        f"remote=(models:{len(remote_models)}, brands:{len(remote_brands)})"
     )
 
 
