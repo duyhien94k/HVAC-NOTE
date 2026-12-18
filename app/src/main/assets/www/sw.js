@@ -19,6 +19,7 @@ const CORE_ASSETS = [
   './data/codes_washer.js',
   './data/codes_fridge.js',
   './data/toolsData.js',
+  './data/remoteCodes.js',
   './logos/daikin.svg',
   './logos/panasonic.svg',
   './logos/mitsubishi.svg',

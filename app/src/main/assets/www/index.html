@@ -93,6 +93,14 @@
           <span class="drawer-count" id="drawerCountBlink">0</span>
         </button>
 
+        <button class="drawer-item" data-drawer-action="remote">
+          <span class="drawer-item-left">
+            <span class="drawer-item-icon">📡</span>
+            <span>Tra cứu mã remote</span>
+          </span>
+          <span class="drawer-count" id="drawerCountRemote">0</span>
+        </button>
+
         <button class="drawer-item" data-drawer-action="tools">
           <span class="drawer-item-left">
             <span class="drawer-item-icon">🧰</span>
@@ -526,6 +534,31 @@
 
       <div class="notebook-actions" id="notebookActions"></div>
       <div class="code-list" id="notebookList"></div>
+    </section>
+
+    <!-- ===== TAB 5: TRA CỨU MÃ REMOTE ĐA NĂNG ===== -->
+    <section class="tab-panel" id="tab-remote">
+      <div class="section-heading">
+        <span>📡 Mã Remote Đa Năng</span>
+        <button type="button" class="inline-add-link" id="btnToggleRemoteGuide" style="font-size:12.5px;padding:6px 12px;">📖 Cách cài đặt</button>
+      </div>
+
+      <div class="search-box-wrap" style="position:static;background:transparent;border-bottom:none;padding:0 0 10px;margin:0;backdrop-filter:none;-webkit-backdrop-filter:none;">
+        <div class="search-input-box">
+          <span class="search-icon">🔍</span>
+          <input type="search" class="search-input" id="remoteSearchInput" placeholder="Tìm hãng, mã số (740, 0171...) hoặc tên remote..." autocomplete="off" />
+          <button class="search-clear" id="btnClearRemoteSearch" aria-label="Xóa tìm kiếm">✕</button>
+        </div>
+        <div class="filter-strip" id="remoteModelChips" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="remote-guide-panel" id="remoteGuidePanel" style="display:none;"></div>
+
+      <div class="results-meta" style="margin-top:4px;">
+        <span id="remoteResultsCount">Đang tải bảng mã remote...</span>
+      </div>
+
+      <div class="remote-brand-list" id="remoteBrandList"></div>
     </section>
 
   </main>
@@ -1125,6 +1158,7 @@
   <script src="data/codes_washer.js"></script>
   <script src="data/codes_fridge.js"></script>
   <script src="data/toolsData.js"></script>
+  <script src="data/remoteCodes.js"></script>
   <script src="version.js"></script>
   <script src="qr.js"></script>
   <script src="app.js"></script>

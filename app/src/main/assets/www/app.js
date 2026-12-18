@@ -30,6 +30,9 @@
     selectedModel: 'all',
     blinkOnly: false,
     searchQuery: '',
+    remoteQuery: '',
+    remoteModel: 'all',
+    remoteGuideOpen: false,
     selectedGas: 'R32',
     ptTemp: 7,
     currentDetailId: null,
@@ -260,6 +263,7 @@
     setEl('drawerCountWasher', washerCount);
     setEl('drawerCountFridge', fridgeCount);
     setEl('drawerCountBlink', blinkCount);
+    setEl('drawerCountRemote', (window.HVAC_REMOTE_BRANDS || []).length);
 
     setEl('homeCountAc', `${acCount} mã`);
     setEl('homeCountWasher', `${washerCount} mã`);
@@ -312,6 +316,7 @@
     if (tabName === 'home') renderHomeRecent();
     if (tabName === 'notebook') renderNotebook();
     if (tabName === 'brands') renderBrandsGrid();
+    if (tabName === 'remote') renderRemoteTab();
     updateDrawerActiveUI();
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
@@ -860,6 +865,7 @@
     daikin: 'logos/daikin.svg',
     panasonic: 'logos/panasonic.svg',
     mitsubishi: 'logos/mitsubishi.svg',
+    mhi: 'logos/mitsubishi.svg',
     lg: 'logos/lg.svg',
     samsung: 'logos/samsung.svg',
     toshiba: 'logos/toshiba.svg',
@@ -909,7 +915,6 @@
               <span class="brand-count">${count} mã</span>
             </div>
           </div>
-          <div class="brand-cat">${escapeHtml(b.category || 'Hãng thiết bị')}</div>
           <div class="brand-tip-btn" data-tip-brand="${escapeHtml(b.id)}">📋 Cách gọi mã</div>
         </div>
       `;
@@ -936,6 +941,116 @@
         switchTab('search');
       });
     });
+  }
+
+  // ==================== TAB 5: UNIVERSAL REMOTE CODES ====================
+  function renderRemoteModelChips() {
+    const strip = document.getElementById('remoteModelChips');
+    if (!strip) return;
+    const models = window.HVAC_REMOTE_MODELS || [];
+    const chips = [{ id: 'all', shortName: 'Tất cả dòng remote' }].concat(models);
+    strip.innerHTML = chips.map(m => `
+      <button type="button" class="chip ${state.remoteModel === m.id ? 'active' : ''}" data-remote-model="${escapeHtml(m.id)}">
+        ${escapeHtml(m.shortName)}
+      </button>
+    `).join('');
+
+    strip.querySelectorAll('[data-remote-model]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.remoteModel = btn.dataset.remoteModel;
+        renderRemoteModelChips();
+        renderRemoteGuide();
+        renderRemoteBrandList();
+      });
+    });
+  }
+
+  function renderRemoteGuide() {
+    const panel = document.getElementById('remoteGuidePanel');
+    if (!panel) return;
+    panel.style.display = state.remoteGuideOpen ? 'flex' : 'none';
+    if (!state.remoteGuideOpen) return;
+
+    const allModels = window.HVAC_REMOTE_MODELS || [];
+    const models = state.remoteModel === 'all'
+      ? allModels
+      : allModels.filter(m => m.id === state.remoteModel);
+
+    panel.innerHTML = models.map(m => `
+      <div class="remote-guide-card">
+        <div class="remote-guide-title">${escapeHtml(m.name)}</div>
+        <div class="remote-guide-sub">${escapeHtml(m.digits)} • Hỗ trợ: ${escapeHtml(m.modelsIncluded)}</div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:4px;">Cách 1 — Nhập mã thủ công:</div>
+        <ol class="remote-guide-steps">
+          ${(m.manualGuide || []).map(s => `<li>${escapeHtml(s)}</li>`).join('')}
+        </ol>
+        <div style="font-size:12px;font-weight:700;margin:8px 0 4px;">Cách 2 — Dò tự động:</div>
+        <ol class="remote-guide-steps">
+          ${(m.autoSearchGuide || []).map(s => `<li>${escapeHtml(s)}</li>`).join('')}
+        </ol>
+      </div>
+    `).join('');
+  }
+
+  function renderRemoteBrandList() {
+    const list = document.getElementById('remoteBrandList');
+    const countEl = document.getElementById('remoteResultsCount');
+    if (!list) return;
+
+    const q = normalizeText(state.remoteQuery || '').trim();
+    const brands = window.HVAC_REMOTE_BRANDS || [];
+    const filtered = brands.filter(item => {
+      const codes = state.remoteModel === 'all'
+        ? item.codes
+        : item.codes.filter(c => c.modelId === state.remoteModel);
+      if (codes.length === 0) return false;
+      if (!q) return true;
+      const haystack = normalizeText([
+        item.brand,
+        item.aliases || '',
+        item.tip || '',
+        ...codes.map(c => `${c.label} ${c.code}`)
+      ].join(' '));
+      return haystack.includes(q);
+    });
+
+    if (countEl) {
+      countEl.textContent = `Hiển thị ${filtered.length} / ${brands.length} hãng điều hòa`;
+    }
+
+    if (filtered.length === 0) {
+      list.innerHTML = '<div class="empty-state">Không tìm thấy hãng hoặc mã remote phù hợp. Hãy thử từ khóa khác hoặc dùng chế độ Dò tự động.</div>';
+      return;
+    }
+
+    list.innerHTML = filtered.map(item => {
+      const codes = state.remoteModel === 'all'
+        ? item.codes
+        : item.codes.filter(c => c.modelId === state.remoteModel);
+      return `
+        <div class="remote-brand-card">
+          <div class="remote-brand-head">
+            <div class="remote-brand-name">${escapeHtml(item.brand)}</div>
+            ${item.popular ? '<span class="brand-count">Phổ biến</span>' : ''}
+          </div>
+          <div class="remote-code-rows">
+            ${codes.map(c => `
+              <div class="remote-code-row">
+                <span class="remote-model-label">${escapeHtml(c.label)}</span>
+                <span class="remote-code-value">${escapeHtml(c.code)}</span>
+              </div>
+            `).join('')}
+          </div>
+          ${item.tip ? `<div class="remote-tip-note">💡 ${escapeHtml(item.tip)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderRemoteTab() {
+    renderRemoteModelChips();
+    renderRemoteGuide();
+    renderRemoteBrandList();
   }
 
   function showBrandCheckTip(brandId) {
@@ -2323,13 +2438,37 @@
         closeDrawer();
         if (act === 'blink') {
           goToDeviceCategory('all', true);
-        } else if (act === 'tools' || act === 'notebook') {
+        } else if (act === 'remote' || act === 'tools' || act === 'notebook') {
           switchTab(act);
         } else if (act === 'backup') {
           openBackupModal('export');
         }
       });
     });
+
+    const remoteSearchInput = document.getElementById('remoteSearchInput');
+    const clearRemoteBtn = document.getElementById('btnClearRemoteSearch');
+    const toggleRemoteGuideBtn = document.getElementById('btnToggleRemoteGuide');
+    if (remoteSearchInput && clearRemoteBtn) {
+      remoteSearchInput.addEventListener('input', () => {
+        state.remoteQuery = remoteSearchInput.value;
+        clearRemoteBtn.classList.toggle('visible', remoteSearchInput.value.length > 0);
+        renderRemoteBrandList();
+      });
+      clearRemoteBtn.addEventListener('click', () => {
+        remoteSearchInput.value = '';
+        state.remoteQuery = '';
+        clearRemoteBtn.classList.remove('visible');
+        renderRemoteBrandList();
+      });
+    }
+    if (toggleRemoteGuideBtn) {
+      toggleRemoteGuideBtn.addEventListener('click', () => {
+        state.remoteGuideOpen = !state.remoteGuideOpen;
+        toggleRemoteGuideBtn.textContent = state.remoteGuideOpen ? '✕ Ẩn hướng dẫn' : '📖 Cách cài đặt';
+        renderRemoteGuide();
+      });
+    }
 
     // Home dashboard cards & quick actions
     document.querySelectorAll('.home-cat-card[data-go-device]').forEach(card => {

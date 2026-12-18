@@ -2754,7 +2754,7 @@ body.light-mode .brand-logo-banner {
 
 .brand-name-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 6px;
   min-width: 0;
@@ -2762,9 +2762,9 @@ body.light-mode .brand-logo-banner {
 
 .brand-name-row .brand-name {
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 14.5px;
+  line-height: 1.25;
+  overflow-wrap: break-word;
 }
 
 .brand-name-row .brand-count {
@@ -2807,4 +2807,123 @@ body.light-mode .logo-badge.logo-badge-img {
 .drawer-home-title-btn:active {
   opacity: 0.78;
   transform: scale(0.97);
+}
+
+/* ==================== UNIVERSAL REMOTE CODES TAB ==================== */
+.remote-guide-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.remote-guide-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 13px;
+}
+
+body.light-mode .remote-guide-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.55));
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+.remote-guide-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--primary-strong);
+  margin-bottom: 3px;
+}
+
+.remote-guide-sub {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.remote-guide-steps {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.remote-guide-steps li + li {
+  margin-top: 3px;
+}
+
+.remote-brand-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.remote-brand-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.035));
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 13px 14px;
+  box-shadow: var(--glass-card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+body.light-mode .remote-brand-card {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.55));
+  border-color: rgba(255, 255, 255, 0.92);
+}
+
+.remote-brand-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.remote-brand-name {
+  font-size: 15.5px;
+  font-weight: 800;
+}
+
+.remote-code-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.remote-code-row {
+  background: rgba(15, 23, 42, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 11px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+body.light-mode .remote-code-row {
+  background: rgba(241, 245, 249, 0.85);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+.remote-model-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.remote-code-value {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--primary-strong);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.remote-tip-note {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.4;
 }

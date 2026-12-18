@@ -23,12 +23,12 @@ window.HVAC_BRANDS = [
   },
   {
     id: 'mitsubishi',
-    name: 'Mitsubishi',
+    name: 'Mitsubishi Electric',
     color: '#D91E2A',
-    category: 'Máy lạnh Heavy/City Multi • Tủ lạnh',
+    category: 'Máy lạnh Dân dụng • Mr.Slim • City Multi',
     devices: ['ac', 'fridge'],
     systems: ['residential', 'commercial', 'vrv', 'inverter_fridge'],
-    checkMethod: 'Máy lạnh Heavy: đếm tổ hợp số lần nháy đèn RUN và TIMER (mỗi chu kỳ lặp lại sau 2–3 giây). City Multi: xem mã 4 số trên remote dây PAR. Tủ lạnh Mitsubishi: kiểm tra đèn nháy trên bảng điều khiển cánh cửa hoặc bo Inverter.'
+    checkMethod: 'Máy lạnh Mitsubishi Electric: đếm tổ hợp số lần nháy đèn RUN và TIMER (mỗi chu kỳ lặp lại sau 2–3 giây). Dòng Mr.Slim / City Multi: xem mã 4 số trên remote dây PAR. Tủ lạnh Mitsubishi: kiểm tra đèn nháy trên bảng điều khiển cánh cửa hoặc bo Inverter.'
   },
   {
     id: 'lg',
@@ -203,7 +203,7 @@ window.HVAC_BRANDS = [
   },
   {
     id: 'mhi',
-    name: 'MHI (Mitsubishi Heavy)',
+    name: 'Mitsubishi Heavy',
     color: '#D91E2A',
     category: 'Máy lạnh SRK/SCM • HyperInverter',
     devices: ['ac'],
