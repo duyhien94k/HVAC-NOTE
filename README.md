@@ -71,3 +71,8 @@ bash build_apk.sh
 
 Script tự động đồng bộ từ cây thư mục `data_excel/`, tạo icon Android + PWA, biên dịch APK và ký v2 ra thư mục `dist/`.
 
+## 📄 Giấy phép (License)
+
+Dự án này được phát hành theo giấy phép **GNU General Public License v3.0 (GPLv3)** — xem chi tiết tại tệp [LICENSE](LICENSE).
+
+
