@@ -242,6 +242,16 @@ window.HVAC_BRANDS = [
           'Đếm số lần đèn Start/Pause nháy ĐỎ = hàng chục.',
           'Đếm số lần nháy XANH / VÀNG = hàng đơn vị.'
         ]
+      },
+      {
+        icon: '🔧',
+        title: 'Dòng bo EWX11 / EWX13 / EWX14 (Diagnostic)',
+        color: '#06B6D4',
+        steps: [
+          'Trong chế độ Diagnostic, xoay bộ chọn chương trình đến vị trí 11 để đọc 3 mã lỗi gần nhất.',
+          'Nhấn giữ đồng thời Start/Pause và phím gần nhất để xóa lỗi cuối trong bộ nhớ.',
+          'Lưu ý hiển thị LED 7 đoạn: ký tự "b" hiển thị thành "H" (VD: EB1 → EH1, E6B → E6H, EDB → EDH).'
+        ]
       }
     ]
   },

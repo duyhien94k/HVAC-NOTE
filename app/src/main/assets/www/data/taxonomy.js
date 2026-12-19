@@ -55,7 +55,7 @@ window.HVAC_TAXONOMY = {
       "label": "Cửa ngang",
       "color": "#8B5CF6",
       "order": 60,
-      "count": 90
+      "count": 203
     },
     {
       "id": "cua_tren",
@@ -318,6 +318,17 @@ window.HVAC_TAXONOMY = {
         "hitachi"
       ],
       "count": 2
+    },
+    {
+      "model": "Electrolux EWX11 / EWX13 / EWX14",
+      "file": "electrolux_ewx11_13_14",
+      "device": "washer",
+      "systemType": "front_load",
+      "machineType": "cua_ngang",
+      "brands": [
+        "electrolux"
+      ],
+      "count": 113
     },
     {
       "model": "Samsung AddWash",
