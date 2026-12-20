@@ -1,4 +1,4 @@
-const CACHE_NAME = 'so-tay-hvac-v1.9.2';
+const CACHE_NAME = 'so-tay-hvac-v2.0.2';
 const CORE_ASSETS = [
   './',
   './index.html',

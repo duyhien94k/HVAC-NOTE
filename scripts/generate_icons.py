@@ -214,6 +214,53 @@ def downsample_rgba(src_w, src_h, src_rgba, dst_sz, opaque_square=False, content
     return bytes(buf)
 
 
+GRAD_TL = (14.0, 147.0, 197.0)   # #0E93C5
+GRAD_MID = (15.0, 86.0, 140.0)   # #0F568C
+GRAD_BR = (20.0, 38.0, 84.0)     # #142654
+
+
+def make_gradient_bg(dst_sz):
+    buf = bytearray(dst_sz * dst_sz * 4)
+    denom = float(max(1, dst_sz - 1))
+    for y in range(dst_sz):
+        ny = y / denom
+        row_off = y * dst_sz * 4
+        for x in range(dst_sz):
+            nx = x / denom
+            t = 0.5 * (nx + ny)
+            if t <= 0.5:
+                u = t * 2.0
+                r = GRAD_TL[0] * (1.0 - u) + GRAD_MID[0] * u
+                g = GRAD_TL[1] * (1.0 - u) + GRAD_MID[1] * u
+                b = GRAD_TL[2] * (1.0 - u) + GRAD_MID[2] * u
+            else:
+                u = (t - 0.5) * 2.0
+                r = GRAD_MID[0] * (1.0 - u) + GRAD_BR[0] * u
+                g = GRAD_MID[1] * (1.0 - u) + GRAD_BR[1] * u
+                b = GRAD_MID[2] * (1.0 - u) + GRAD_BR[2] * u
+            i = row_off + x * 4
+            buf[i] = int(round(r))
+            buf[i + 1] = int(round(g))
+            buf[i + 2] = int(round(b))
+            buf[i + 3] = 255
+    return buf
+
+
+def composite_logo(logo_w, logo_h, logo_rgba, dst_sz, content_scale=1.0, on_gradient=False):
+    fg = downsample_rgba(logo_w, logo_h, logo_rgba, dst_sz, opaque_square=False, content_scale=content_scale)
+    if not on_gradient:
+        return fg
+    bg = make_gradient_bg(dst_sz)
+    for i in range(0, len(bg), 4):
+        a = fg[i + 3] / 255.0
+        if a > 0:
+            bg[i] = max(0, min(255, int(round(fg[i] * a + bg[i] * (1.0 - a)))))
+            bg[i + 1] = max(0, min(255, int(round(fg[i + 1] * a + bg[i + 1] * (1.0 - a)))))
+            bg[i + 2] = max(0, min(255, int(round(fg[i + 2] * a + bg[i + 2] * (1.0 - a)))))
+        bg[i + 3] = 255
+    return bytes(bg)
+
+
 if __name__ == "__main__":
     src_w, src_h, src_rgba = read_png_rgba(MASTER_ICON)
     if os.path.exists(MASTER_LOGO):
@@ -223,26 +270,26 @@ if __name__ == "__main__":
 
     for folder, sz in SIZES.items():
         out = os.path.join(BASE_RES, folder, "ic_launcher.png")
-        write_png(out, sz, sz, downsample_rgba(src_w, src_h, src_rgba, sz, opaque_square=True))
+        write_png(out, sz, sz, composite_logo(logo_w, logo_h, logo_rgba, sz, content_scale=0.84, on_gradient=True))
         print(f"Generated {out} ({sz}x{sz})")
 
     for folder, sz in ADAPTIVE_SIZES.items():
         out = os.path.join(BASE_RES, folder, "ic_launcher_foreground.png")
-        write_png(out, sz, sz, downsample_rgba(logo_w, logo_h, logo_rgba, sz, opaque_square=False, content_scale=0.66))
+        write_png(out, sz, sz, composite_logo(logo_w, logo_h, logo_rgba, sz, content_scale=0.66, on_gradient=False))
         print(f"Generated {out} ({sz}x{sz})")
 
     pwa_targets = [
-        ("icon-192.png", 192, True, 1.0),
-        ("icon-512.png", 512, True, 1.0),
+        ("icon-192.png", 192, False, 0.96),
+        ("icon-512.png", 512, False, 0.96),
         ("icon-512-maskable.png", 512, True, 0.78),
-        ("apple-touch-icon.png", 180, True, 1.0),
+        ("apple-touch-icon.png", 180, True, 0.84),
     ]
-    for fname, sz, sq, sc in pwa_targets:
+    for fname, sz, on_grad, sc in pwa_targets:
         out = os.path.join(PWA_ICONS_DIR, fname)
-        write_png(out, sz, sz, downsample_rgba(src_w, src_h, src_rgba, sz, opaque_square=sq, content_scale=sc))
+        write_png(out, sz, sz, composite_logo(logo_w, logo_h, logo_rgba, sz, content_scale=sc, on_gradient=on_grad))
         print(f"Generated {out} ({sz}x{sz})")
 
     if os.path.exists(MASTER_LOGO):
         out_logo = os.path.join(PWA_ICONS_DIR, "app-logo.png")
-        write_png(out_logo, 256, 256, downsample_rgba(logo_w, logo_h, logo_rgba, 256, opaque_square=False, content_scale=1.0))
+        write_png(out_logo, 256, 256, composite_logo(logo_w, logo_h, logo_rgba, 256, content_scale=1.0, on_gradient=False))
         print(f"Generated {out_logo} (256x256)")

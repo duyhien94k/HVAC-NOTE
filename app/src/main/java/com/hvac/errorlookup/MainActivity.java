@@ -1,10 +1,12 @@
 package com.hvac.errorlookup;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -15,12 +17,16 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.provider.MediaStore;
 import android.provider.Settings;
+import android.util.Base64;
 import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -34,6 +40,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.zip.ZipEntry;
@@ -44,12 +51,16 @@ public class MainActivity extends Activity {
     private static final String OTA_PREFS = "hvac_ota_prefs";
     private static final String KEY_OTA_VER = "ota_version";
     private static final String KEY_OTA_CODE = "ota_code";
+    private static final int REQUEST_FILE_CHOOSER = 1001;
+    private static final int REQUEST_CAMERA_PERMISSION = 1002;
 
     private WebView webView;
     private long lastBackPressTime = 0L;
     private volatile boolean isDownloadingApk = false;
     private volatile boolean pendingInstallAfterPermission = false;
     private volatile String currentApkFileName = null;
+    private ValueCallback<Uri[]> filePathCallback = null;
+    private PermissionRequest pendingPermissionRequest = null;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -97,7 +108,58 @@ public class MainActivity extends Activity {
                 return false;
             }
         });
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams fileChooserParams) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                    filePathCallback = null;
+                }
+                filePathCallback = callback;
+                try {
+                    Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("*/*");
+                    intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain", "application/octet-stream"});
+                    startActivityForResult(Intent.createChooser(intent, "Chọn file sao lưu (.json)"), REQUEST_FILE_CHOOSER);
+                    return true;
+                } catch (Exception e) {
+                    if (filePathCallback != null) {
+                        filePathCallback.onReceiveValue(null);
+                        filePathCallback = null;
+                    }
+                    Toast.makeText(MainActivity.this, "Không mở được trình chọn tệp", Toast.LENGTH_SHORT).show();
+                    return false;
+                }
+            }
+
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        String[] resources = request.getResources();
+                        boolean needsCamera = false;
+                        for (int i = 0; i < resources.length; i++) {
+                            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resources[i])) {
+                                needsCamera = true;
+                                break;
+                            }
+                        }
+                        if (needsCamera && Build.VERSION.SDK_INT >= 23
+                                && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                            if (pendingPermissionRequest != null) {
+                                pendingPermissionRequest.deny();
+                            }
+                            pendingPermissionRequest = request;
+                            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQUEST_CAMERA_PERMISSION);
+                            return;
+                        }
+                        request.grant(resources);
+                    }
+                });
+            }
+        });
         webView.addJavascriptInterface(new AndroidBridge(this), "AndroidBridge");
 
         setContentView(webView);
@@ -156,6 +218,45 @@ public class MainActivity extends Activity {
                 launchApkInstaller();
             }
         }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQUEST_FILE_CHOOSER) {
+            if (filePathCallback != null) {
+                Uri[] results = null;
+                if (resultCode == RESULT_OK && data != null) {
+                    Uri dataUri = data.getData();
+                    if (dataUri != null) {
+                        results = new Uri[]{dataUri};
+                    } else if (data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                        results = new Uri[]{data.getClipData().getItemAt(0).getUri()};
+                    }
+                }
+                filePathCallback.onReceiveValue(results);
+                filePathCallback = null;
+            }
+            return;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQUEST_CAMERA_PERMISSION) {
+            PermissionRequest req = pendingPermissionRequest;
+            pendingPermissionRequest = null;
+            if (req != null) {
+                if (grantResults != null && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    req.grant(req.getResources());
+                } else {
+                    req.deny();
+                    Toast.makeText(this, "Cần cấp quyền Camera để quét mã QR", Toast.LENGTH_SHORT).show();
+                }
+            }
+            return;
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
     private boolean isDeviceInDarkMode(Configuration config) {
@@ -729,6 +830,113 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setSystemBarsTheme(final boolean isLight) {
             applySystemBarsTheme(isLight);
+        }
+
+        @JavascriptInterface
+        public boolean saveBackupFile(String fileName, String content, String mimeType) {
+            if (fileName == null || fileName.length() == 0 || content == null) return false;
+            String safeName = fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+            String safeMime = (mimeType != null && mimeType.length() > 0) ? mimeType : "application/json";
+            byte[] bytes;
+            try {
+                bytes = content.getBytes("UTF-8");
+            } catch (Exception e) {
+                bytes = content.getBytes();
+            }
+            try {
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, safeMime);
+                    values.put("relative_path", "Download/SoTayHVAC");
+                    Uri uri = context.getContentResolver().insert(Uri.parse("content://media/external/downloads"), values);
+                    if (uri == null) return false;
+                    OutputStream os = context.getContentResolver().openOutputStream(uri);
+                    if (os == null) return false;
+                    try {
+                        os.write(bytes);
+                        os.flush();
+                    } finally {
+                        try { os.close(); } catch (Exception ignored) {}
+                    }
+                    return true;
+                } else {
+                    File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "SoTayHVAC");
+                    if (!dir.exists() && !dir.mkdirs()) {
+                        dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                        if (dir != null && !dir.exists()) dir.mkdirs();
+                    }
+                    if (dir == null) return false;
+                    File outFile = new File(dir, safeName);
+                    FileOutputStream fos = new FileOutputStream(outFile);
+                    try {
+                        fos.write(bytes);
+                        fos.flush();
+                    } finally {
+                        try { fos.close(); } catch (Exception ignored) {}
+                    }
+                    return true;
+                }
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean saveBase64Image(String fileName, String base64Data, boolean shareAfter) {
+            if (fileName == null || fileName.length() == 0 || base64Data == null || base64Data.length() == 0) return false;
+            String safeName = fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+            try {
+                String clean = base64Data;
+                int comma = clean.indexOf(',');
+                if (comma >= 0) clean = clean.substring(comma + 1);
+                byte[] bytes = Base64.decode(clean, Base64.DEFAULT);
+                Uri savedUri = null;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
+                    values.put("relative_path", "Pictures/SoTayHVAC");
+                    savedUri = context.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                    if (savedUri == null) return false;
+                    OutputStream os = context.getContentResolver().openOutputStream(savedUri);
+                    if (os == null) return false;
+                    try {
+                        os.write(bytes);
+                        os.flush();
+                    } finally {
+                        try { os.close(); } catch (Exception ignored) {}
+                    }
+                } else {
+                    File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "SoTayHVAC");
+                    if (!dir.exists() && !dir.mkdirs()) {
+                        dir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+                        if (dir != null && !dir.exists()) dir.mkdirs();
+                    }
+                    if (dir == null) return false;
+                    File outFile = new File(dir, safeName);
+                    FileOutputStream fos = new FileOutputStream(outFile);
+                    try {
+                        fos.write(bytes);
+                        fos.flush();
+                    } finally {
+                        try { fos.close(); } catch (Exception ignored) {}
+                    }
+                    savedUri = Uri.fromFile(outFile);
+                }
+                if (shareAfter && savedUri != null && Build.VERSION.SDK_INT >= 29) {
+                    Intent intent = new Intent(Intent.ACTION_SEND);
+                    intent.setType("image/png");
+                    intent.putExtra(Intent.EXTRA_STREAM, savedUri);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    Intent chooser = Intent.createChooser(intent, "Gửi ảnh QR sao lưu");
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(chooser);
+                }
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
         }
     }
 }

@@ -36,7 +36,7 @@
   --radius: 15px;
   --radius-sm: 11px;
   --nav-height: 62px;
-  --header-height: 70px;
+  --header-height: 62px;
 }
 
 html.light-mode,
@@ -3262,18 +3262,22 @@ body.light-mode .brand-tip-card-icon {
 }
 
 .tip-callout {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
+  display: block;
   background: var(--surface-subtle);
   border: none;
   border-left: 3.5px solid var(--primary);
   border-radius: 10px;
-  padding: 12px 13px;
+  padding: 11px 13px;
   font-size: 13px;
-  line-height: 1.48;
+  line-height: 1.5;
   color: var(--text);
   margin-bottom: 14px;
+}
+
+.tip-callout.tip-callout-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
 }
 
 .tip-callout-icon {
@@ -4416,4 +4420,145 @@ html.light-mode .brand-card:active,
 body.light-mode .brand-card:active {
   border-color: var(--primary);
 }
+
+/* Uniform Modal Title & Inline SVG Button Alignment */
+.modal-title-flex {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.modal-title-svg {
+  color: var(--primary-strong);
+}
+
+.btn-icon-inline {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.backup-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Hide legacy active dot on bottom nav Home tab */
+.nav-active-dot {
+  display: none !important;
+}
+
+/* Polished Feedback Contact Card */
+.feedback-hero-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  border-radius: 15px;
+  padding: 16px 16px 15px;
+  margin-bottom: 14px;
+}
+
+.feedback-hero-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: var(--primary-gradient);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 5px 14px rgba(24, 119, 242, 0.34);
+}
+
+.feedback-hero-content {
+  width: 100%;
+  min-width: 0;
+}
+
+.feedback-hero-content strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.feedback-hero-content p {
+  font-size: 12.2px;
+  line-height: 1.48;
+  color: var(--text-secondary);
+  margin: 0 auto 11px;
+  max-width: 300px;
+}
+
+.feedback-email-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--primary-border);
+  background: var(--surface);
+  color: var(--primary-strong);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.feedback-email-chip:active {
+  transform: scale(0.96);
+  background: var(--surface-hover);
+}
+
+/* Subtle Centered Designer Watermark Credit */
+.app-credit-watermark {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 2px;
+  color: var(--text-muted);
+  opacity: 0.68;
+  user-select: none;
+  pointer-events: none;
+  letter-spacing: 0.2px;
+}
+
+.app-credit-watermark span {
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.app-credit-watermark strong {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.35px;
+}
+
+.drawer-credit-watermark {
+  margin-top: auto;
+  padding: 18px 8px 4px;
+}
+
+.settings-credit-watermark {
+  padding: 18px 8px 2px;
+}
+
+
 

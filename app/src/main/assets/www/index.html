@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Sổ Tay HVAC" />
+  <meta name="apple-mobile-web-app-title" content="Sổ Tay" />
   <title>Sổ Tay HVAC</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
@@ -49,9 +49,6 @@
           </span>
         </div>
       </button>
-      <button type="button" class="header-ver-pill" id="btnHeaderUpdate" aria-label="Kiểm tra cập nhật">
-        <span id="headerVersionPill">v2.0.0 • Cập nhật</span>
-      </button>
     </div>
     <div class="header-actions">
       <button type="button" class="icon-btn icon-btn-box" id="btnAddCustomQuick" title="Thêm mã lỗi riêng" aria-label="Thêm mã lỗi riêng">
@@ -82,7 +79,7 @@
               <strong>Sổ Tay HVAC</strong>
             </button>
             <div class="drawer-ver-row">
-              <span class="drawer-ver-text" id="drawerVersionText">v2.0.0</span>
+              <span class="drawer-ver-text" id="drawerVersionText">v2.0.1</span>
               <button type="button" class="drawer-update-btn" id="btnCheckUpdate" aria-label="Kiểm tra cập nhật">
                 <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
                 <span>Update</span>
@@ -200,6 +197,11 @@
             </span>
           </button>
         </div>
+
+        <div class="app-credit-watermark drawer-credit-watermark">
+          <span>© thiết kế bởi Đoàn Duy Hiển</span>
+          <strong>Điện Máy Nhật Duy</strong>
+        </div>
       </nav>
 
       <div class="drawer-footer">
@@ -208,7 +210,7 @@
           <span>Liên hệ &amp; Góp ý</span>
         </button>
         <button type="button" class="drawer-footer-guide" id="btnOpenGuide" title="Hướng dẫn sử dụng" aria-label="Hướng dẫn sử dụng">
-          <svg class="ui-svg" viewBox="0 0 24 24"><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><circle cx="12" cy="17.5" r=".8" fill="currentColor" stroke="none"/></svg>
+          <svg class="ui-svg" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>
         </button>
       </div>
     </aside>
@@ -438,9 +440,9 @@
         <!-- Lọc nhanh theo loại thiết bị -->
         <div class="system-filters" id="deviceFilters" style="margin-top:8px;">
           <button class="sys-pill active" data-device="all">Tất cả thiết bị</button>
-          <button class="sys-pill" data-device="ac">❄️ Điều Hoà</button>
-          <button class="sys-pill" data-device="washer">🫧 Máy giặt</button>
-          <button class="sys-pill" data-device="fridge">🧊 Tủ lạnh</button>
+          <button class="sys-pill" data-device="ac">Điều Hoà</button>
+          <button class="sys-pill" data-device="washer">Máy giặt</button>
+          <button class="sys-pill" data-device="fridge">Tủ lạnh</button>
         </div>
 
         <!-- Lọc nhanh theo hãng -->
@@ -470,7 +472,7 @@
           <span>Thêm hãng mới</span>
         </button>
       </div>
-      <div class="tip-callout">
+      <div class="tip-callout tip-callout-row">
         <span class="tip-callout-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2Z"/></svg></span>
         <span><strong>Mẹo thợ hiện trường:</strong> Bấm vào thẻ hãng để lọc mã lỗi, hoặc bấm <strong>"Cách gọi mã"</strong> để xem hướng dẫn check remote và đếm nháy LED.</span>
       </div>
@@ -534,7 +536,7 @@
         </div>
 
         <div class="tool-card">
-          <h3>📊 Bảng tra nhanh Nhiệt độ ↔ Áp suất</h3>
+          <h3 class="tool-heading-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg><span>Bảng tra nhanh Nhiệt độ ↔ Áp suất</span></h3>
           <table class="data-table">
             <thead>
               <tr>
@@ -552,7 +554,7 @@
       <!-- Tool 2: Quy đổi BTU/HP/kW/RT & Tính công suất phòng -->
       <div class="tool-section" id="tool-btu">
         <div class="tool-card">
-          <h3>⚡ Quy đổi nhanh Công suất Lạnh</h3>
+          <h3 class="tool-heading-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg><span>Quy đổi nhanh Công suất Lạnh</span></h3>
           <div class="form-row-2">
             <div class="form-group">
               <label class="form-label">BTU / giờ</label>
@@ -579,7 +581,7 @@
         </div>
 
         <div class="tool-card">
-          <h3 style="margin-bottom:2px;">📐 Tính công suất điều hoà</h3>
+          <h3 class="tool-heading-icon" style="margin-bottom:2px;"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21H3v-4Z"/><path d="m14 6 4 4"/></svg><span>Tính công suất điều hoà</span></h3>
           <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">(bảng tính mang tính chất tham khảo)</div>
           <div class="form-row-3">
             <div class="form-group">
@@ -600,13 +602,13 @@
             <input type="hidden" id="roomType" value="200" />
             <button type="button" class="picker-trigger" id="roomTypeTrigger">
               <div class="picker-trigger-left">
-                <span class="picker-badge">🏠</span>
+                <span class="picker-badge"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg></span>
                 <div class="picker-text">
                   <span class="picker-val">Phòng ngủ gia đình (kín, ít nắng)</span>
                   <span class="picker-sub">200 BTU/m³</span>
                 </div>
               </div>
-              <span class="picker-chevron">▾</span>
+              <span class="picker-chevron"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
             </button>
           </div>
           <div class="calc-result-banner" id="roomResult"></div>
@@ -617,22 +619,22 @@
       <div class="tool-section" id="tool-ntc">
         <div class="sensor-toolbar">
           <div class="sensor-toolbar-text">
-            <strong>🎛️ Trị số đầu dò theo Loại &amp; Hãng</strong>
+            <strong>Trị số đầu dò theo Loại &amp; Hãng</strong>
             Hỗ trợ Điều hoà, Tủ lạnh, Máy giặt &amp; hãng tự thêm
           </div>
-          <button type="button" class="btn btn-primary" id="btnOpenAddSensor" style="padding:8px 12px;font-size:12.5px;white-space:nowrap;">＋ Thêm trị số</button>
+          <button type="button" class="btn btn-primary" id="btnOpenAddSensor" style="padding:8px 12px;font-size:12.5px;white-space:nowrap;">+ Thêm trị số</button>
         </div>
 
         <div class="sub-tabs sub-tabs-4" id="ntcSubTabs" style="margin-bottom:12px;">
-          <button class="sub-tab-btn active" data-ntc="ac">❄️ Điều hoà</button>
-          <button class="sub-tab-btn" data-ntc="fridge">🧊 Tủ lạnh</button>
-          <button class="sub-tab-btn" data-ntc="other">🫧 Giặt/Khác</button>
-          <button class="sub-tab-btn" data-ntc="table">📊 Bảng NTC</button>
+          <button type="button" class="sub-tab-btn active" data-ntc="ac">Điều hoà</button>
+          <button type="button" class="sub-tab-btn" data-ntc="fridge">Tủ lạnh</button>
+          <button type="button" class="sub-tab-btn" data-ntc="other">Giặt/Khác</button>
+          <button type="button" class="sub-tab-btn" data-ntc="table">Bảng NTC</button>
         </div>
 
         <div class="ntc-panel active" id="ntc-panel-ac">
           <div class="tool-card">
-            <h3>❄️ Trị số đầu dò Điều hòa theo hãng (@ 25°C)</h3>
+            <h3 class="tool-heading-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="9" rx="2"/><path d="M6 12h12M7 18c0 1.2-.8 2-.8 2M12 18c0 1.2-.8 2-.8 2M17 18c0 1.2-.8 2-.8 2"/></svg><span>Trị số đầu dò Điều hòa theo hãng (@ 25°C)</span></h3>
             <div class="tip-callout" style="margin-bottom:10px;">
               Rút giắc cảm biến khỏi board mạch trước khi đo bằng đồng hồ VOM ở thang Ohm (Ω). Trị số chuẩn đo tại nhiệt độ phòng ~<strong>25°C</strong>.
             </div>
@@ -656,7 +658,7 @@
 
         <div class="ntc-panel" id="ntc-panel-fridge" style="display:none;">
           <div class="tool-card">
-            <h3>🧊 Trị số đầu dò Tủ lạnh theo hãng</h3>
+            <h3 class="tool-heading-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M5 10h14M12 2v8"/></svg><span>Trị số đầu dò Tủ lạnh theo hãng</span></h3>
             <div class="tip-callout" style="margin-bottom:10px;">
               Lưu ý: Khi ngăn đá đang lạnh sâu (<strong>0°C đến -15°C</strong>), điện trở đầu dò tăng lên gấp <strong>3 đến 6 lần</strong> so với mức chuẩn ở 25°C.
             </div>
@@ -680,9 +682,9 @@
 
         <div class="ntc-panel" id="ntc-panel-other" style="display:none;">
           <div class="tool-card">
-            <h3>🫧 Đầu dò Máy giặt &amp; Thiết bị khác</h3>
+            <h3 class="tool-heading-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M4 7h16"/><circle cx="12" cy="14" r="4"/></svg><span>Đầu dò Máy giặt &amp; Thiết bị khác</span></h3>
             <div class="tip-callout" style="margin-bottom:10px;">
-              Tham khảo nhanh (@25°C): Samsung/Electrolux máy giặt thường <strong>4.8kΩ–12kΩ</strong> • LG <strong>~40–50kΩ</strong> • Toshiba/Aqua <strong>~5kΩ–20kΩ</strong>. Bấm <strong>"＋ Thêm trị số"</strong> để lưu bảng riêng cho từng hãng &amp; loại thiết bị.
+              Tham khảo nhanh (@25°C): Samsung/Electrolux máy giặt thường <strong>4.8kΩ–12kΩ</strong> • LG <strong>~40–50kΩ</strong> • Toshiba/Aqua <strong>~5kΩ–20kΩ</strong>. Bấm <strong>"+ Thêm trị số"</strong> để lưu bảng riêng cho từng hãng &amp; loại thiết bị.
             </div>
             <div style="overflow-x:auto;">
               <table class="data-table" style="text-align:left;">
@@ -704,7 +706,7 @@
 
         <div class="ntc-panel" id="ntc-panel-table" style="display:none;">
           <div class="tool-card">
-            <h3>🌡️ Bảng điện trở Cảm biến nhiệt NTC (kΩ)</h3>
+            <h3 class="tool-heading-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg><span>Bảng điện trở Cảm biến nhiệt NTC (kΩ)</span></h3>
             <div class="tip-callout" style="margin-bottom:10px;">
               Tra nhanh điện trở từ <strong>-15°C</strong> (ngăn đá tủ lạnh) đến <strong>50°C</strong> (dàn nóng điều hòa) cho các đầu dò phổ biến <strong>2kΩ → 50kΩ</strong>.
             </div>
@@ -732,9 +734,9 @@
     <!-- ===== TAB 4: SỔ TAY KỸ THUẬT VIÊN ===== -->
     <section class="tab-panel" id="tab-notebook">
       <div class="sub-tabs">
-        <button class="sub-tab-btn active" data-sub="favorites">★ Yêu thích</button>
-        <button class="sub-tab-btn" data-sub="history">🕒 Lịch sử</button>
-        <button class="sub-tab-btn" data-sub="custom">🛠️ Mã tự thêm</button>
+        <button type="button" class="sub-tab-btn active btn-icon-inline" data-sub="favorites"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><span>Yêu thích</span></button>
+        <button type="button" class="sub-tab-btn btn-icon-inline" data-sub="history"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Lịch sử</span></button>
+        <button type="button" class="sub-tab-btn btn-icon-inline" data-sub="custom"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Mã tự thêm</span></button>
       </div>
 
       <div class="notebook-actions" id="notebookActions"></div>
@@ -743,9 +745,9 @@
 
     <!-- ===== TAB 5: TRA CỨU MÃ REMOTE ĐA NĂNG ===== -->
     <section class="tab-panel" id="tab-remote">
-      <div class="section-heading">
-        <span>📡 Mã Remote Đa Năng</span>
-        <button type="button" class="inline-add-link" id="btnToggleRemoteGuide" style="font-size:12.5px;padding:6px 12px;">📖 Cách cài đặt</button>
+      <div class="section-heading accent-heading">
+        <span>MÃ REMOTE ĐA NĂNG</span>
+        <button type="button" class="inline-add-link btn-icon-inline" id="btnToggleRemoteGuide" style="font-size:12px;padding:6px 11px;"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Cách cài đặt</span></button>
       </div>
 
       <div class="search-box-wrap" style="position:static;background:transparent;border-bottom:none;padding:0 0 10px;margin:0;backdrop-filter:none;-webkit-backdrop-filter:none;">
@@ -773,7 +775,6 @@
     <button type="button" class="nav-item active" data-tab="home">
       <span class="nav-icon nav-icon-wrap">
         <svg class="ui-svg nav-svg-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
-        <span class="nav-active-dot" aria-hidden="true"></span>
       </span>
       <span>Trang chủ</span>
     </button>
@@ -929,7 +930,7 @@
             <textarea id="cfSolutions" class="form-control" placeholder="Nhập hướng dẫn sửa chữa..."></textarea>
           </div>
           <div style="display:flex;gap:8px;margin-top:12px;">
-            <button type="submit" class="btn btn-primary btn-block">💾 Lưu mã lỗi</button>
+            <button type="submit" class="btn btn-primary btn-block"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Lưu mã lỗi</span></button>
           </div>
         </form>
       </div>
@@ -1009,7 +1010,7 @@
             <textarea id="sfNote" class="form-control" placeholder="VD: Đời Inverter mới dùng 10kΩ @ 25°C, chân giắc màu trắng..."></textarea>
           </div>
 
-          <button type="submit" class="btn btn-primary btn-block">💾 Lưu trị số cảm biến</button>
+          <button type="submit" class="btn btn-primary btn-block"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Lưu trị số cảm biến</span></button>
         </form>
       </div>
     </div>
@@ -1043,7 +1044,7 @@
             <label class="form-label">Cách gọi mã lỗi / Đọc đèn nháy (tùy chọn)</label>
             <textarea id="bfCheckMethod" class="form-control" placeholder="VD: Nhấn giữ nút Check 5 giây, đếm số lần nháy đèn Timer..."></textarea>
           </div>
-          <button type="submit" class="btn btn-primary btn-block">💾 Lưu hãng mới</button>
+          <button type="submit" class="btn btn-primary btn-block"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Lưu hãng mới</span></button>
         </form>
       </div>
     </div>
@@ -1074,7 +1075,7 @@
             <input type="hidden" id="dfColor" value="#06B6D4" />
             <div class="swatch-grid" id="dfColorSwatches"></div>
           </div>
-          <button type="submit" class="btn btn-primary btn-block">💾 Lưu loại thiết bị</button>
+          <button type="submit" class="btn btn-primary btn-block"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Lưu loại thiết bị</span></button>
         </form>
       </div>
     </div>
@@ -1109,15 +1110,15 @@
     <div class="modal-sheet">
       <div class="sheet-handle"></div>
       <div class="modal-header">
-        <strong style="font-size:16px;">📲 Sao lưu &amp; Phục hồi dữ liệu</strong>
-        <button class="icon-btn" id="btnCloseBackupModal" aria-label="Đóng">✕</button>
+        <strong class="modal-title-flex"><svg class="ui-svg ui-svg-sm modal-title-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="14" y="8" width="7" height="12" rx="1.5"/><path d="M14 5h4a2 2 0 0 1 2 2M16 3l-2 2 2 2"/></svg><span>Sao lưu &amp; Phục hồi dữ liệu</span></strong>
+        <button type="button" class="icon-btn" id="btnCloseBackupModal" aria-label="Đóng"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="modal-body">
         <div class="backup-stat-pills" id="backupStats"></div>
 
         <div class="sub-tabs" style="grid-template-columns:1fr 1fr;margin-bottom:12px;" id="backupSubTabs">
-          <button type="button" class="sub-tab-btn active" data-backup-tab="export">📤 Tạo QR Sao lưu</button>
-          <button type="button" class="sub-tab-btn" data-backup-tab="import">📥 Phục hồi dữ liệu</button>
+          <button type="button" class="sub-tab-btn active btn-icon-inline" data-backup-tab="export"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg><span>Tạo QR Sao lưu</span></button>
+          <button type="button" class="sub-tab-btn btn-icon-inline" data-backup-tab="import"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span>Phục hồi dữ liệu</span></button>
         </div>
 
         <!-- Panel 1: Export QR / JSON -->
@@ -1128,20 +1129,20 @@
             </div>
             <div id="backupQrStatus" style="font-size:12px;color:var(--text-secondary);text-align:center;"></div>
             <div class="qr-pager" id="backupQrPager" style="display:none;">
-              <button type="button" class="btn btn-secondary" id="btnQrPrev" style="padding:6px 12px;font-size:12.5px;">◀ Trước</button>
+              <button type="button" class="btn btn-secondary" id="btnQrPrev" style="padding:6px 12px;font-size:12.5px;">Trước</button>
               <span id="qrPageLabel" style="font-size:12.5px;font-weight:700;">1 / 1</span>
-              <button type="button" class="btn btn-secondary" id="btnQrNext" style="padding:6px 12px;font-size:12.5px;">Sau ▶</button>
+              <button type="button" class="btn btn-secondary" id="btnQrNext" style="padding:6px 12px;font-size:12.5px;">Sau</button>
             </div>
           </div>
 
           <div class="form-row-2" style="margin-bottom:8px;">
-            <button type="button" class="btn btn-primary" id="btnSaveQrPng">🖼️ Lưu / Gửi ảnh QR</button>
-            <button type="button" class="btn btn-secondary" id="btnCopyBackupCode">📋 Copy mã sao lưu</button>
+            <button type="button" class="btn btn-primary" id="btnSaveQrPng"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg><span>Lưu / Gửi QR</span></button>
+            <button type="button" class="btn btn-secondary" id="btnCopyBackupCode"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy mã</span></button>
           </div>
-          <button type="button" class="btn btn-secondary btn-block" id="btnDownloadBackupJson">📄 Tải file sao lưu (.json)</button>
+          <button type="button" class="btn btn-secondary btn-block" id="btnDownloadBackupJson"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></svg><span>Tải file sao lưu (.json)</span></button>
 
           <div class="tip-callout" style="margin-top:10px;margin-bottom:0;font-size:12px;">
-            💡 <strong>Mẹo đổi máy:</strong> Lưu ảnh QR vào thư viện ảnh / Zalo Cloud, hoặc quét bằng Camera máy mới để mở thẳng link PWA phục hồi dữ liệu (mã lỗi tự thêm, hãng, đầu dò, ghi chú &amp; yêu thích).
+            <strong>Mẹo đổi máy:</strong> Lưu ảnh QR vào thư viện ảnh / Zalo Cloud, hoặc tải file <code>.json</code> để chuyển sang máy mới (giữ nguyên mã tự thêm, hãng, đầu dò, ghi chú &amp; yêu thích).
           </div>
         </div>
 
@@ -1156,8 +1157,8 @@
           </div>
 
           <div class="form-row-2" style="margin-bottom:10px;">
-            <button type="button" class="btn btn-primary" id="btnStartQrScan">📷 Quét QR Camera</button>
-            <label class="btn btn-secondary" for="backupFileInput" style="margin:0;">📂 Chọn file .json</label>
+            <button type="button" class="btn btn-primary" id="btnStartQrScan"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg><span>Quét QR</span></button>
+            <label class="btn btn-secondary" for="backupFileInput" style="margin:0;"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>Chọn file .json</span></label>
             <input type="file" id="backupFileInput" accept=".json,application/json,text/plain" style="display:none;" />
           </div>
 
@@ -1171,12 +1172,12 @@
           <div class="form-group">
             <label class="form-label">Chế độ phục hồi</label>
             <div class="multi-chip-group" id="restoreModeGroup">
-              <button type="button" class="multi-chip active" data-rmode="merge">🔀 Gộp thêm (An toàn)</button>
-              <button type="button" class="multi-chip" data-rmode="replace">♻️ Ghi đè toàn bộ</button>
+              <button type="button" class="multi-chip active" data-rmode="merge"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><span>Gộp thêm (An toàn)</span></button>
+              <button type="button" class="multi-chip" data-rmode="replace"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span>Ghi đè toàn bộ</span></button>
             </div>
           </div>
 
-          <button type="button" class="btn btn-primary btn-block" id="btnApplyRestore">✅ Phục hồi dữ liệu ngay</button>
+          <button type="button" class="btn btn-primary btn-block" id="btnApplyRestore"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span>Phục hồi dữ liệu ngay</span></button>
         </div>
       </div>
     </div>
@@ -1187,12 +1188,21 @@
     <div class="modal-sheet">
       <div class="sheet-handle"></div>
       <div class="modal-header">
-        <strong style="font-size:16px;">✉️ Liên hệ &amp; Góp ý</strong>
-        <button class="icon-btn" id="btnCloseFeedback" aria-label="Đóng">✕</button>
+        <strong class="modal-title-flex"><svg class="ui-svg ui-svg-sm modal-title-svg" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Liên hệ &amp; Góp ý</span></strong>
+        <button type="button" class="icon-btn" id="btnCloseFeedback" aria-label="Đóng"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="modal-body">
-        <div class="tip-callout" style="font-size:12.5px;">
-          📬 Mọi góp ý về mã lỗi còn thiếu, thông số cảm biến hoặc nâng cấp tính năng sẽ được gửi trực tiếp tới: <strong>duyhien94k@gmail.com</strong>
+        <div class="feedback-hero-card">
+          <div class="feedback-hero-icon" aria-hidden="true">
+            <svg class="ui-svg" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+          </div>
+          <div class="feedback-hero-content">
+            <strong>Đồng hành cùng kỹ thuật viên</strong>
+            <p>Mọi góp ý về mã lỗi còn thiếu, thông số cảm biến hoặc nâng cấp tính năng sẽ được gửi trực tiếp tới nhà phát triển.</p>
+            <button type="button" class="feedback-email-chip" id="btnCopyDevEmail">
+              <span>duyhien94k@gmail.com</span>
+            </button>
+          </div>
         </div>
         <form id="feedbackForm">
           <div class="form-group">
@@ -1200,12 +1210,12 @@
             <input type="hidden" id="fbTopic" value="Bổ sung mã lỗi mới" />
             <button type="button" class="picker-trigger" id="fbTopicTrigger">
               <div class="picker-trigger-left">
-                <span class="picker-badge">📌</span>
+                <span class="picker-badge"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><circle cx="7" cy="7" r="1.2" fill="currentColor" stroke="none"/></svg></span>
                 <div class="picker-text">
                   <span class="picker-val">Bổ sung mã lỗi mới</span>
                 </div>
               </div>
-              <span class="picker-chevron">▾</span>
+              <span class="picker-chevron"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
             </button>
           </div>
 
@@ -1222,12 +1232,12 @@
 
           <div class="form-group">
             <label class="form-label">Nội dung góp ý *</label>
-            <textarea id="fbMessage" class="form-control" style="min-height:110px;" placeholder="Nhập mã lỗi cần bổ sung, sai lệch thông số hoặc ý kiến đóng góp của bạn..." required></textarea>
+            <textarea id="fbMessage" class="form-control" style="min-height:108px;" placeholder="Nhập mã lỗi cần bổ sung, sai lệch thông số hoặc ý kiến đóng góp của bạn..." required></textarea>
           </div>
 
           <div class="form-row-2">
-            <button type="submit" class="btn btn-primary">📧 Gửi qua Email</button>
-            <button type="button" class="btn btn-secondary" id="btnCopyFeedback">📋 Copy nội dung</button>
+            <button type="submit" class="btn btn-primary"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg><span>Gửi qua Email</span></button>
+            <button type="button" class="btn btn-secondary" id="btnCopyFeedback"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copy nội dung</span></button>
           </div>
         </form>
       </div>
@@ -1239,55 +1249,55 @@
     <div class="modal-sheet">
       <div class="sheet-handle"></div>
       <div class="modal-header">
-        <strong style="font-size:16px;">📖 Hướng dẫn sử dụng Sổ Tay HVAC</strong>
-        <button class="icon-btn" id="btnCloseGuide" aria-label="Đóng">✕</button>
+        <strong class="modal-title-flex"><svg class="ui-svg ui-svg-sm modal-title-svg" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Hướng dẫn sử dụng Sổ Tay HVAC</span></strong>
+        <button type="button" class="icon-btn" id="btnCloseGuide" aria-label="Đóng"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="modal-body">
         <div class="guide-step-card">
-          <div class="guide-step-title">🔍 1. Tra cứu mã lỗi &amp; Đèn nháy</div>
+          <div class="guide-step-title">1. Tra cứu mã lỗi &amp; Đèn nháy</div>
           <div class="guide-step-desc">
             • Nhập mã lỗi (VD: <strong>U4, E10, F0-04</strong>), triệu chứng hoặc số nhịp đèn nháy (VD: <strong>nháy 5</strong>) vào ô tìm kiếm.<br/>
             • Chọn nhanh thiết bị (<strong>Điều hoà, Máy giặt, Tủ lạnh</strong>), hãng và phân hệ (Dân dụng, VRV/VRF, Chiller, Cửa ngang, Đèn nháy...).<br/>
-            • Chạm vào thẻ lỗi để xem nguyên nhân, tích chọn từng bước đo đạc, lưu ghi chú cá nhân và đánh dấu Yêu thích (★).
+            • Chạm vào thẻ lỗi để xem nguyên nhân, tích chọn từng bước đo đạc, lưu ghi chú cá nhân và đánh dấu Yêu thích.
           </div>
         </div>
 
         <div class="guide-step-card">
-          <div class="guide-step-title">🏭 2. Hãng &amp; Cách gọi mã lỗi</div>
+          <div class="guide-step-title">2. Hãng &amp; Cách gọi mã lỗi</div>
           <div class="guide-step-desc">
             • Mở tab <strong>Hãng</strong> để xem hướng dẫn bấm remote kiểm tra lỗi và cách đếm đèn LED nháy từng hãng.<br/>
-            • Bấm <strong>＋ Thêm hãng mới</strong> để bổ sung hãng chưa có trong danh sách; hãng tự thêm dùng chung cho cả tra cứu, mã lỗi riêng và cảm biến.
+            • Bấm <strong>+ Thêm hãng mới</strong> để bổ sung hãng chưa có trong danh sách; hãng tự thêm dùng chung cho cả tra cứu, mã lỗi riêng và cảm biến.
           </div>
         </div>
 
         <div class="guide-step-card">
-          <div class="guide-step-title">🧰 3. Công cụ thợ điện lạnh</div>
+          <div class="guide-step-title">3. Công cụ thợ điện lạnh</div>
           <div class="guide-step-desc">
             • <strong>Áp suất Gas (PT Chart):</strong> Kéo thanh nhiệt độ bão hoà để quy đổi PSIG / Bar / MPa và tính nhanh độ quá nhiệt <strong>Superheat</strong> cho R22, R410A, R32, R134a, R600a, R290.<br/>
             • <strong>Công suất lạnh:</strong> Quy đổi BTU ↔ HP ↔ kW ↔ RT và ước lượng công suất máy theo thể tích phòng.<br/>
-            • <strong>Cảm biến NTC:</strong> Tra trị số đầu dò Điều hoà, Tủ lạnh, bảng NTC (-15°C → 50°C) và bấm <strong>＋ Thêm trị số</strong> để lưu thêm đầu dò của từng hãng &amp; loại thiết bị.
+            • <strong>Cảm biến NTC:</strong> Tra trị số đầu dò Điều hoà, Tủ lạnh, bảng NTC (-15°C → 50°C) và bấm <strong>+ Thêm trị số</strong> để lưu thêm đầu dò của từng hãng &amp; loại thiết bị.
           </div>
         </div>
 
         <div class="guide-step-card">
-          <div class="guide-step-title">🛠️ 4. Sổ tay &amp; Mã tự thêm</div>
+          <div class="guide-step-title">4. Sổ tay &amp; Mã tự thêm</div>
           <div class="guide-step-desc">
-            • Bấm nút <strong>＋</strong> ở góc trên bên phải hoặc trong tab <strong>Sổ tay → Mã tự thêm</strong> để lưu các mã lỗi hiếm gặp ngoài công trường, hỗ trợ tự thêm cả <strong>Loại thiết bị mới</strong>.
+            • Bấm nút <strong>+</strong> ở góc trên bên phải hoặc trong tab <strong>Sổ tay → Mã tự thêm</strong> để lưu các mã lỗi hiếm gặp ngoài công trường, hỗ trợ tự thêm cả <strong>Loại thiết bị mới</strong>.
           </div>
         </div>
 
         <div class="guide-step-card">
-          <div class="guide-step-title">📲 5. Sao lưu &amp; Phục hồi bằng QR khi đổi máy</div>
+          <div class="guide-step-title">5. Sao lưu &amp; Phục hồi bằng QR khi đổi máy</div>
           <div class="guide-step-desc">
-            • Mở menu trái → <strong>Sao lưu / Phục hồi</strong> (hoặc trong tab Sổ tay) để tạo <strong>mã QR</strong> hoặc file <code>.json</code> chứa toàn bộ mã tự thêm, hãng mới, đầu dò, ghi chú &amp; yêu thích.<br/>
+            • Mở menu trái → <strong>Sao lưu / Phục hồi</strong> (hoặc trong Cài đặt) để tạo <strong>mã QR</strong> hoặc file <code>.json</code> chứa toàn bộ mã tự thêm, hãng mới, đầu dò, ghi chú &amp; yêu thích.<br/>
             • Lưu ảnh QR vào máy hoặc Zalo Cloud; khi đổi máy chỉ cần quét QR hoặc chọn file <code>.json</code> là phục hồi nguyên vẹn 100% dữ liệu.
           </div>
         </div>
 
         <div class="guide-step-card" style="margin-bottom:4px;">
-          <div class="guide-step-title">🌓 6. Giao diện Tự động / Sáng / Tối &amp; Offline</div>
+          <div class="guide-step-title">6. Giao diện Tự động / Sáng / Tối &amp; Offline</div>
           <div class="guide-step-desc">
-            • Bấm nút <strong>⚙️ Cài đặt</strong> (góc trên phải) hoặc mở menu trái để chọn <strong>Tự động (theo hệ thống)</strong>, <strong>Sáng</strong> (dễ nhìn ngoài nắng) hoặc <strong>Tối</strong> (dịu mắt ban đêm).<br/>
+            • Bấm nút <strong>Cài đặt</strong> (biểu tượng bánh răng góc trên phải) hoặc mở menu trái để chọn <strong>Tự động (theo hệ thống)</strong>, <strong>Sáng</strong> (dễ nhìn ngoài nắng) hoặc <strong>Tối</strong> (dịu mắt ban đêm).<br/>
             • Hoạt động 100% Offline trên cả <strong>Android APK</strong> và <strong>iPhone PWA</strong> (mở link web bằng Safari → Chia sẻ → Thêm vào Màn hình chính).
           </div>
         </div>
@@ -1300,8 +1310,8 @@
     <div class="modal-sheet">
       <div class="sheet-handle"></div>
       <div class="modal-header">
-        <strong style="font-size:16px;">⚙️ Cài đặt &amp; Giao diện</strong>
-        <button type="button" class="icon-btn" id="btnCloseSettings" aria-label="Đóng">✕</button>
+        <strong class="modal-title-flex"><svg class="ui-svg ui-svg-sm modal-title-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Cài đặt &amp; Giao diện</span></strong>
+        <button type="button" class="icon-btn" id="btnCloseSettings" aria-label="Đóng"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="modal-body">
         <div class="settings-card">
@@ -1334,7 +1344,7 @@
               <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
               <span>Kiểm tra cập nhật</span>
             </span>
-            <span class="drawer-count" id="settingsVersionTag">v2.0.0</span>
+            <span class="drawer-count" id="settingsVersionTag">v2.0.1</span>
           </button>
           <button type="button" class="settings-menu-item" id="btnSettingsBackup">
             <span class="settings-menu-left">
@@ -1345,7 +1355,7 @@
           </button>
           <button type="button" class="settings-menu-item" id="btnSettingsGuide">
             <span class="settings-menu-left">
-              <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><circle cx="12" cy="17.5" r=".8" fill="currentColor" stroke="none"/></svg>
+              <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>
               <span>Hướng dẫn sử dụng</span>
             </span>
             <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
@@ -1357,6 +1367,11 @@
             </span>
             <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
           </button>
+        </div>
+
+        <div class="app-credit-watermark settings-credit-watermark">
+          <span>© thiết kế bởi Đoàn Duy Hiển</span>
+          <strong>Điện Máy Nhật Duy</strong>
         </div>
       </div>
     </div>
@@ -1376,7 +1391,7 @@
         <div class="upd-ver-banner">
           <div class="upd-ver-box">
             <small>Phiên bản hiện tại</small>
-            <strong id="updCurrentVer">v2.0.0</strong>
+            <strong id="updCurrentVer">v2.0.1</strong>
           </div>
           <div class="upd-ver-arrow">→</div>
           <div class="upd-ver-box latest">
@@ -1387,8 +1402,8 @@
         <div class="upd-status-pill" id="updStatusText">Đang kiểm tra phiên bản...</div>
         <div class="upd-changelog-box">
           <div class="upd-changelog-title">
-            <span>📋 Bảng log thay đổi phiên bản</span>
-            <span class="upd-log-badge" id="updLogVerTag">v2.0.0</span>
+            <span class="btn-icon-inline"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg><span>Bảng log thay đổi phiên bản</span></span>
+            <span class="upd-log-badge" id="updLogVerTag">v2.0.1</span>
           </div>
           <div class="upd-changelog-scroll">
             <ul class="upd-changelog-list" id="updChangelogList"></ul>
@@ -1396,7 +1411,7 @@
         </div>
         <div class="upd-progress-wrap" id="updProgressWrap" style="display:none;">
           <div class="upd-progress-head">
-            <span id="updProgressStage">🚗 Đang tải bản cập nhật trong app...</span>
+            <span id="updProgressStage">Đang tải bản cập nhật trong app...</span>
             <strong id="updProgressPct">0%</strong>
           </div>
           <div class="upd-road">
@@ -1410,11 +1425,11 @@
           <div class="upd-progress-bytes" id="updProgressBytes">Đang kết nối máy chủ...</div>
         </div>
         <div class="guide-tip-box" id="updHintBox">
-          💡 Sau khi chọn cập nhật, dữ liệu cá nhân (ghi chú, mục yêu thích, hãng &amp; mã lỗi tự thêm) vẫn được giữ nguyên.
+          Sau khi chọn cập nhật, dữ liệu cá nhân (ghi chú, mục yêu thích, hãng &amp; mã lỗi tự thêm) vẫn được giữ nguyên.
         </div>
         <div class="upd-actions">
           <button type="button" class="btn-secondary" id="btnSkipUpdate">Để sau</button>
-          <button type="button" class="btn-primary" id="btnConfirmUpdate">⬇️ Cập nhật ngay</button>
+          <button type="button" class="btn-primary" id="btnConfirmUpdate"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg><span>Cập nhật ngay</span></button>
         </div>
       </div>
     </div>

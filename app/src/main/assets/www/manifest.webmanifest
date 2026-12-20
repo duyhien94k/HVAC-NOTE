@@ -1,6 +1,6 @@
 {
   "name": "Sổ Tay HVAC",
-  "short_name": "Sổ Tay HVAC",
+  "short_name": "Sổ Tay",
   "description": "Tra cứu mã lỗi Điều hoà, Máy giặt, Tủ lạnh & Công cụ điện lạnh 100% Offline",
   "start_url": "./index.html",
   "scope": "./",

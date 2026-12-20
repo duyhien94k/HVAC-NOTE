@@ -2351,11 +2351,11 @@
     const statsEl = document.getElementById('backupStats');
     if (!statsEl) return;
     statsEl.innerHTML = `
-      <span class="backup-stat-pill">🛠️ ${(state.customCodes || []).length} mã tự thêm</span>
-      <span class="backup-stat-pill">🏭 ${(state.customBrands || []).length} hãng mới</span>
-      <span class="backup-stat-pill">🎛️ ${(state.customSensors || []).length} đầu dò</span>
-      <span class="backup-stat-pill">📝 ${Object.keys(state.notes || {}).length} ghi chú</span>
-      <span class="backup-stat-pill">★ ${(state.favorites || []).length} yêu thích</span>
+      <span class="backup-stat-pill"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>${(state.customCodes || []).length} mã tự thêm</span>
+      <span class="backup-stat-pill"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M3 21h18M4 21V9l5 3V9l5 3V5h6v16"/></svg>${(state.customBrands || []).length} hãng mới</span>
+      <span class="backup-stat-pill"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>${(state.customSensors || []).length} đầu dò</span>
+      <span class="backup-stat-pill"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>${Object.keys(state.notes || {}).length} ghi chú</span>
+      <span class="backup-stat-pill"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>${(state.favorites || []).length} yêu thích</span>
     `;
   }
 
@@ -3002,17 +3002,26 @@
         notes: state.notes,
         favorites: state.favorites
       }, null, 2);
+      const fname = `SoTayHVAC-Backup-${new Date().toISOString().slice(0, 10)}.json`;
+      if (window.AndroidBridge && typeof window.AndroidBridge.saveBackupFile === 'function') {
+        const ok = window.AndroidBridge.saveBackupFile(fname, jsonStr, 'application/json');
+        if (ok) {
+          showToast('Đã lưu file vào Download/SoTayHVAC/' + fname);
+          nativeVibrate();
+          return;
+        }
+      }
       try {
         const blob = new Blob([jsonStr], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `SoTayHVAC-Backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = fname;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast('📄 Đang tải file sao lưu .json');
+        showToast('Đang tải file sao lưu .json');
       } catch (_) {
         nativeCopy(jsonStr, 'Đã sao chép nội dung JSON sao lưu');
       }
@@ -3020,9 +3029,20 @@
     document.getElementById('btnSaveQrPng').addEventListener('click', () => {
       const canvas = document.getElementById('backupQrCanvas');
       if (!canvas) return;
+      const fname = `SoTayHVAC-QR-${backupRuntime.qrIndex + 1}.png`;
+      if (window.AndroidBridge && typeof window.AndroidBridge.saveBase64Image === 'function') {
+        try {
+          const dataUrl = canvas.toDataURL('image/png');
+          const ok = window.AndroidBridge.saveBase64Image(fname, dataUrl, true);
+          if (ok) {
+            showToast('Đã lưu ảnh QR vào Pictures/SoTayHVAC');
+            nativeVibrate();
+            return;
+          }
+        } catch (_) {}
+      }
       canvas.toBlob(async (blob) => {
         if (!blob) return;
-        const fname = `SoTayHVAC-QR-${backupRuntime.qrIndex + 1}.png`;
         if (navigator.canShare && typeof File === 'function') {
           try {
             const file = new File([blob], fname, { type: 'image/png' });
@@ -3040,9 +3060,16 @@
         a.click();
         document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        showToast('🖼️ Đã lưu ảnh mã QR');
+        showToast('Đã lưu ảnh mã QR');
       }, 'image/png');
     });
+
+    const copyDevEmailBtn = document.getElementById('btnCopyDevEmail');
+    if (copyDevEmailBtn) {
+      copyDevEmailBtn.addEventListener('click', () => {
+        nativeCopy('duyhien94k@gmail.com', 'Đã sao chép email duyhien94k@gmail.com');
+      });
+    }
 
     document.getElementById('btnStartQrScan').addEventListener('click', startQrCamera);
     document.getElementById('btnStopQrScan').addEventListener('click', stopQrCamera);
