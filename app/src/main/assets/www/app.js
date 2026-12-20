@@ -227,15 +227,23 @@
 
   // ==================== THEME ====================
   function initTheme() {
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    const syncMetaTheme = (isLight) => {
+      if (metaTheme) metaTheme.setAttribute('content', isLight ? '#F3F2EE' : '#111214');
+    };
     const saved = localStorage.getItem(STORAGE_KEYS.THEME);
     if (saved === 'light') {
       document.body.classList.add('light-mode');
       document.getElementById('btnToggleTheme').textContent = '🌙';
+      syncMetaTheme(true);
+    } else {
+      syncMetaTheme(false);
     }
     document.getElementById('btnToggleTheme').addEventListener('click', () => {
       const isLight = document.body.classList.toggle('light-mode');
       localStorage.setItem(STORAGE_KEYS.THEME, isLight ? 'light' : 'dark');
       document.getElementById('btnToggleTheme').textContent = isLight ? '🌙' : '☀️';
+      syncMetaTheme(isLight);
       nativeVibrate();
     });
   }
@@ -1068,12 +1076,12 @@
           const title = m[1].trim();
           const low = normalizeVi(title);
           let icon = '📋';
-          let color = '#0EA5E9';
-          if (low.includes('may giat')) { icon = '🫧'; color = '#8B5CF6'; }
-          else if (low.includes('tu lanh')) { icon = '🧊'; color = '#10B981'; }
-          else if (low.includes('den') || low.includes('nhay') || low.includes('bo ')) { icon = '💡'; color = '#F59E0B'; }
-          else if (low.includes('chiller') || low.includes('vrv') || low.includes('cong nghiep')) { icon = '🏭'; color = '#06B6D4'; }
-          else if (low.includes('may lanh') || low.includes('dieu hoa')) { icon = '❄️'; color = '#0EA5E9'; }
+          let color = '#3B76B8';
+          if (low.includes('may giat')) { icon = '🫧'; color = '#C95B2B'; }
+          else if (low.includes('tu lanh')) { icon = '🧊'; color = '#2E8B57'; }
+          else if (low.includes('den') || low.includes('nhay') || low.includes('bo ')) { icon = '💡'; color = '#D4871C'; }
+          else if (low.includes('chiller') || low.includes('vrv') || low.includes('cong nghiep')) { icon = '🏭'; color = '#546E7A'; }
+          else if (low.includes('may lanh') || low.includes('dieu hoa')) { icon = '❄️'; color = '#3B76B8'; }
           return { icon, title, color, steps: [m[2].trim()] };
         }
         return { icon: '📋', title: 'Hướng dẫn kiểm tra', color: b.color || '#0EA5E9', steps: [line] };
