@@ -102,15 +102,10 @@ jobs:
           if [ -n "${INPUT_NOTES:-}" ]; then
             NOTES_RAW="$INPUT_NOTES"
           else
-            NOTES_RAW="$(git log -n 5 --no-merges --pretty=format:"- %s" || true)"
+            NOTES_RAW="$(git log -n 1 --no-merges --pretty=format:"%s" || true)"
           fi
           python3 scripts/generate_version.py --version "$VERSION_NAME" --code "$VERSION_CODE" --notes "$NOTES_RAW"
-          {
-            echo "### Log thay đổi (v${VERSION_NAME})"
-            printf '%s\n' "$NOTES_RAW"
-            echo ""
-            echo "📦 Đóng gói từ 4 file Excel (\`data_excel/*.xlsx\`). Android 7.0+ (APK v2 signed) & PWA: https://duyhien94k.github.io/HVAC-NOTE/"
-          } > build/release_notes.md
+          printf '%s\n' "$NOTES_RAW" > build/release_notes.md
 
           "$BT/aapt2" compile --dir app/src/main/res -o build/res_compiled/resources.zip
           "$BT/aapt2" link \

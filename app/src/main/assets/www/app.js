@@ -226,24 +226,27 @@
   }
 
   // ==================== THEME ====================
+  const THEME_ICON_SUN = '<svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+  const THEME_ICON_MOON = '<svg class="ui-svg" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
   function initTheme() {
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    const syncMetaTheme = (isLight) => {
-      if (metaTheme) metaTheme.setAttribute('content', isLight ? '#F3F2EE' : '#111214');
+    const toggleBtn = document.getElementById('btnToggleTheme');
+    const syncThemeUI = (isLight) => {
+      if (metaTheme) metaTheme.setAttribute('content', isLight ? '#F6F7F9' : '#141619');
+      if (toggleBtn) toggleBtn.innerHTML = isLight ? THEME_ICON_MOON : THEME_ICON_SUN;
     };
     const saved = localStorage.getItem(STORAGE_KEYS.THEME);
     if (saved === 'light') {
       document.body.classList.add('light-mode');
-      document.getElementById('btnToggleTheme').textContent = '🌙';
-      syncMetaTheme(true);
+      syncThemeUI(true);
     } else {
-      syncMetaTheme(false);
+      syncThemeUI(false);
     }
-    document.getElementById('btnToggleTheme').addEventListener('click', () => {
+    toggleBtn.addEventListener('click', () => {
       const isLight = document.body.classList.toggle('light-mode');
       localStorage.setItem(STORAGE_KEYS.THEME, isLight ? 'light' : 'dark');
-      document.getElementById('btnToggleTheme').textContent = isLight ? '🌙' : '☀️';
-      syncMetaTheme(isLight);
+      syncThemeUI(isLight);
       nativeVibrate();
     });
   }
@@ -923,7 +926,7 @@
               <span class="brand-count">${count} mã</span>
             </div>
           </div>
-          <div class="brand-tip-btn" data-tip-brand="${escapeHtml(b.id)}">📋 Cách gọi mã</div>
+          <div class="brand-tip-btn" data-tip-brand="${escapeHtml(b.id)}"><svg class="ui-svg" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg><span>Cách gọi mã</span></div>
         </div>
       `;
     }).join('');
@@ -1203,7 +1206,7 @@
     if (!ref) return;
 
     document.getElementById('gasSpecs').innerHTML = `
-      <div class="spec-box"><div class="spec-label">Áp hút chuẩn (Cooling)</div><div class="spec-val" style="color:var(--accent)">${ref.suctionNormal}</div></div>
+      <div class="spec-box"><div class="spec-label">Áp hút chuẩn (Cooling)</div><div class="spec-val">${ref.suctionNormal}</div></div>
       <div class="spec-box"><div class="spec-label">Áp đẩy chuẩn</div><div class="spec-val">${ref.dischargeNormal}</div></div>
       <div class="spec-box"><div class="spec-label">Áp tĩnh (@30°C)</div><div class="spec-val">${ref.staticNormal}</div></div>
       <div class="spec-box"><div class="spec-label">Dầu / Cách nạp</div><div class="spec-val">${ref.oil} • ${ref.chargeMode}</div></div>
@@ -1233,6 +1236,13 @@
     const ref = window.HVAC_REFRIGERANTS[state.selectedGas];
     if (!ref) return;
     const t = Number(state.ptTemp);
+    const slider = document.getElementById('ptTempSlider');
+    if (slider) {
+      const min = Number(slider.min || -20);
+      const max = Number(slider.max || 55);
+      const pct = Math.max(0, Math.min(100, ((t - min) / (max - min)) * 100));
+      slider.style.setProperty('--range-pct', `${pct}%`);
+    }
     const psi = interpolatePsi(ref.pt, t);
     document.getElementById('ptTempDisplay').textContent = `${t} °C`;
     document.getElementById('ptPsiVal').textContent = psi.toFixed(1);

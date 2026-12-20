@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#111214" />
+  <meta name="theme-color" content="#141619" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -20,16 +20,20 @@
     <button class="brand-logo" id="btnOpenDrawer" aria-label="Mở menu danh mục">
       <div class="logo-badge logo-badge-img">
         <img src="icons/icon-192.png" alt="Sổ Tay HVAC" class="app-logo-img" />
-        <span class="logo-menu-dot">☰</span>
+        <span class="logo-menu-dot" aria-hidden="true">☰</span>
       </div>
       <div class="brand-title">
         <h1>Sổ Tay HVAC</h1>
-        <span id="headerSubtitle">Offline • 624 Mã lỗi</span>
+        <span class="header-sub-row"><span class="offline-dot" aria-hidden="true"></span><span id="headerSubtitle">Offline • 1151 Mã lỗi</span></span>
       </div>
     </button>
     <div class="header-actions">
-      <button class="icon-btn" id="btnAddCustomQuick" title="Thêm mã lỗi riêng">＋</button>
-      <button class="icon-btn" id="btnToggleTheme" title="Đổi giao diện Sáng / Tối">☀️</button>
+      <button class="icon-btn icon-btn-circle" id="btnAddCustomQuick" title="Thêm mã lỗi riêng" aria-label="Thêm mã lỗi riêng">
+        <svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="icon-btn icon-btn-circle" id="btnToggleTheme" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng / Tối">
+        <svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
     </div>
   </header>
 
@@ -49,86 +53,111 @@
             </button>
             <div class="drawer-ver-row">
               <span class="drawer-ver-text" id="drawerVersionText">v1.8.0</span>
-              <button type="button" class="drawer-update-btn" id="btnCheckUpdate" aria-label="Kiểm tra cập nhật">↻ Update</button>
+              <button type="button" class="drawer-update-btn" id="btnCheckUpdate" aria-label="Kiểm tra cập nhật">
+                <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                <span>Update</span>
+              </button>
             </div>
           </div>
         </div>
-        <button class="icon-btn" id="btnCloseDrawer" aria-label="Đóng menu">✕</button>
+        <button class="icon-btn icon-btn-circle" id="btnCloseDrawer" aria-label="Đóng menu">
+          <svg class="ui-svg" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
       <nav class="drawer-menu">
-        <div class="drawer-section-label">Danh mục chính</div>
+        <div class="drawer-group">
+          <button class="drawer-item" data-drawer-nav="ac">
+            <span class="drawer-item-left">
+              <span class="drawer-item-icon">
+                <svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07M9 4l3 3 3-3M9 20l3-3 3 3M4 9l3 3-3 3M20 9l-3 3 3 3"/></svg>
+              </span>
+              <span>Mã Lỗi Điều Hoà</span>
+            </span>
+            <span class="drawer-count" id="drawerCountAc">0</span>
+          </button>
 
-        <button class="drawer-item" data-drawer-nav="ac">
-          <span class="drawer-item-left">
-            <span class="drawer-item-icon">❄️</span>
-            <span>Mã Lỗi Điều Hoà</span>
-          </span>
-          <span class="drawer-count" id="drawerCountAc">0</span>
-        </button>
+          <button class="drawer-item" data-drawer-nav="washer">
+            <span class="drawer-item-left">
+              <span class="drawer-item-icon">
+                <svg class="ui-svg" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M4 7h16"/><circle cx="12" cy="14" r="4"/><path d="M9.5 14.5c.8-.8 1.7-.8 2.5 0s1.7.8 2.5 0"/><circle cx="7.5" cy="4.5" r=".7" fill="currentColor" stroke="none"/><circle cx="10.5" cy="4.5" r=".7" fill="currentColor" stroke="none"/></svg>
+              </span>
+              <span>Mã Lỗi Máy Giặt</span>
+            </span>
+            <span class="drawer-count" id="drawerCountWasher">0</span>
+          </button>
 
-        <button class="drawer-item" data-drawer-nav="washer">
-          <span class="drawer-item-left">
-            <span class="drawer-item-icon">🫧</span>
-            <span>Mã Lỗi Máy Giặt</span>
-          </span>
-          <span class="drawer-count" id="drawerCountWasher">0</span>
-        </button>
+          <button class="drawer-item" data-drawer-nav="fridge">
+            <span class="drawer-item-left">
+              <span class="drawer-item-icon">
+                <svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M12 12 20 7.5M12 12 4 7.5M12 12v9"/></svg>
+              </span>
+              <span>Mã Lỗi Tủ Lạnh</span>
+            </span>
+            <span class="drawer-count" id="drawerCountFridge">0</span>
+          </button>
+        </div>
 
-        <button class="drawer-item" data-drawer-nav="fridge">
-          <span class="drawer-item-left">
-            <span class="drawer-item-icon">🧊</span>
-            <span>Mã Lỗi Tủ Lạnh</span>
-          </span>
-          <span class="drawer-count" id="drawerCountFridge">0</span>
-        </button>
+        <div class="drawer-section-label">Tiện ích kỹ thuật viên</div>
 
-        <div class="drawer-section-label" style="margin-top:8px;">Tiện ích kỹ thuật viên</div>
+        <div class="drawer-group">
+          <button class="drawer-item" data-drawer-action="blink">
+            <span class="drawer-item-left">
+              <span class="drawer-item-icon">
+                <svg class="ui-svg" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2Z"/></svg>
+              </span>
+              <span>Tra theo đèn nháy</span>
+            </span>
+            <span class="drawer-count" id="drawerCountBlink">0</span>
+          </button>
 
-        <button class="drawer-item" data-drawer-action="blink">
-          <span class="drawer-item-left">
-            <span class="drawer-item-icon">💡</span>
-            <span>Tra theo đèn nháy</span>
-          </span>
-          <span class="drawer-count" id="drawerCountBlink">0</span>
-        </button>
+          <button class="drawer-item" data-drawer-action="remote">
+            <span class="drawer-item-left">
+              <span class="drawer-item-icon">
+                <svg class="ui-svg" viewBox="0 0 24 24"><path d="M4 10a7.31 7.31 0 0 0 10 10Z"/><path d="m9 15 3-3"/><path d="M17 13a6 6 0 0 0-6-6"/><path d="M21 13A10 10 0 0 0 11 3"/><path d="M7 20l-2 2M11 20l2 2"/></svg>
+              </span>
+              <span>Tra cứu mã remote</span>
+            </span>
+            <span class="drawer-count" id="drawerCountRemote">0</span>
+          </button>
 
-        <button class="drawer-item" data-drawer-action="remote">
-          <span class="drawer-item-left">
-            <span class="drawer-item-icon">📡</span>
-            <span>Tra cứu mã remote</span>
-          </span>
-          <span class="drawer-count" id="drawerCountRemote">0</span>
-        </button>
+          <button class="drawer-item" data-drawer-action="tools">
+            <span class="drawer-item-left">
+              <span class="drawer-item-icon">
+                <svg class="ui-svg" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M9 12v2M15 12v2"/></svg>
+              </span>
+              <span>Công cụ điện lạnh (Gas/BTU)</span>
+            </span>
+          </button>
 
-        <button class="drawer-item" data-drawer-action="tools">
-          <span class="drawer-item-left">
-            <span class="drawer-item-icon">🧰</span>
-            <span>Công cụ điện lạnh (Gas/BTU)</span>
-          </span>
-        </button>
+          <button class="drawer-item" data-drawer-action="notebook">
+            <span class="drawer-item-left">
+              <span class="drawer-item-icon">
+                <svg class="ui-svg" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 7h2M3 12h2M3 17h2M9 8h7M9 12h7M9 16h5"/></svg>
+              </span>
+              <span>Sổ tay &amp; Mã tự thêm</span>
+            </span>
+          </button>
 
-        <button class="drawer-item" data-drawer-action="notebook">
-          <span class="drawer-item-left">
-            <span class="drawer-item-icon">📒</span>
-            <span>Sổ tay &amp; Mã tự thêm</span>
-          </span>
-        </button>
-
-        <button class="drawer-item" data-drawer-action="backup">
-          <span class="drawer-item-left">
-            <span class="drawer-item-icon">📲</span>
-            <span>Sao lưu / Phục hồi</span>
-          </span>
-        </button>
+          <button class="drawer-item" data-drawer-action="backup">
+            <span class="drawer-item-left">
+              <span class="drawer-item-icon">
+                <svg class="ui-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="14" y="8" width="7" height="12" rx="1.5"/><path d="M14 5h4a2 2 0 0 1 2 2M16 3l-2 2 2 2"/></svg>
+              </span>
+              <span>Sao lưu / Phục hồi</span>
+            </span>
+          </button>
+        </div>
       </nav>
 
       <div class="drawer-footer">
         <button type="button" class="drawer-footer-btn" id="btnOpenFeedback">
-          <span>✉️</span>
+          <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
           <span>Liên hệ &amp; Góp ý</span>
         </button>
-        <button type="button" class="drawer-footer-guide" id="btnOpenGuide" title="Hướng dẫn sử dụng" aria-label="Hướng dẫn sử dụng">❓</button>
+        <button type="button" class="drawer-footer-guide" id="btnOpenGuide" title="Hướng dẫn sử dụng" aria-label="Hướng dẫn sử dụng">
+          <svg class="ui-svg" viewBox="0 0 24 24"><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><circle cx="12" cy="17.5" r=".8" fill="currentColor" stroke="none"/></svg>
+        </button>
       </div>
     </aside>
   </div>
@@ -139,10 +168,10 @@
     <!-- ===== TAB 0: TRANG CHỦ ===== -->
     <section class="tab-panel active" id="tab-home">
       <div class="home-hero">
-        <h2>Xin chào Kỹ thuật viên 👋</h2>
-        <p>Tra nhanh mã lỗi hiển thị LED &amp; mã nháy đèn board cho Điều hoà, Máy giặt, Tủ lạnh offline.</p>
+        <h2>Tra cứu kỹ thuật HVAC</h2>
+        <p>Mã lỗi LED, nháy đèn bo mạch Điều hoà, Máy giặt, Tủ lạnh hoạt động 100% offline.</p>
         <div class="search-input-box">
-          <span class="search-icon">🔍</span>
+          <span class="search-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
           <input
             type="search"
             id="homeSearchInput"
@@ -160,7 +189,9 @@
       <div class="home-cat-grid">
         <div class="home-cat-card" data-go-device="ac">
           <div class="home-cat-left">
-            <div class="home-cat-icon cat-ac">❄️</div>
+            <div class="home-cat-icon cat-ac">
+              <svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07M9 4l3 3 3-3M9 20l3-3 3 3M4 9l3 3-3 3M20 9l-3 3 3 3"/></svg>
+            </div>
             <div>
               <div class="home-cat-title">Mã Lỗi Điều Hoà</div>
               <div class="home-cat-sub">Dân dụng, Âm trần, VRV/VRF, Chiller &amp; Đèn nháy</div>
@@ -173,7 +204,9 @@
 
         <div class="home-cat-card" data-go-device="washer">
           <div class="home-cat-left">
-            <div class="home-cat-icon cat-washer">🫧</div>
+            <div class="home-cat-icon cat-washer">
+              <svg class="ui-svg" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M4 7h16"/><circle cx="12" cy="14" r="4"/><path d="M9.5 14.5c.8-.8 1.7-.8 2.5 0s1.7.8 2.5 0"/></svg>
+            </div>
             <div>
               <div class="home-cat-title">Mã Lỗi Máy Giặt</div>
               <div class="home-cat-sub">Electrolux, LG, Samsung, Toshiba, Pana, Aqua...</div>
@@ -186,7 +219,9 @@
 
         <div class="home-cat-card" data-go-device="fridge">
           <div class="home-cat-left">
-            <div class="home-cat-icon cat-fridge">🧊</div>
+            <div class="home-cat-icon cat-fridge">
+              <svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M12 12 20 7.5M12 12 4 7.5M12 12v9"/></svg>
+            </div>
             <div>
               <div class="home-cat-title">Mã Lỗi Tủ Lạnh</div>
               <div class="home-cat-sub">Hitachi, LG, Samsung, Pana, Toshiba &amp; Nháy LED board</div>
@@ -200,15 +235,15 @@
 
       <div class="home-quick-row">
         <button class="home-quick-btn" id="btnHomeBlink">
-          <span>💡</span>
+          <span class="quick-svg-wrap"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2Z"/></svg></span>
           Mã đèn nháy
         </button>
         <button class="home-quick-btn" id="btnHomeTools">
-          <span>🧰</span>
+          <span class="quick-svg-wrap"><svg class="ui-svg" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg></span>
           Áp suất Gas
         </button>
         <button class="home-quick-btn" id="btnHomeAdd">
-          <span>＋</span>
+          <span class="quick-svg-wrap"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
           Thêm mã mới
         </button>
       </div>
@@ -226,7 +261,7 @@
     <section class="tab-panel" id="tab-search">
       <div class="search-box-wrap">
         <div class="search-input-box">
-          <span class="search-icon">🔍</span>
+          <span class="search-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
           <input
             type="search"
             id="searchInput"
@@ -265,12 +300,16 @@
 
     <!-- ===== TAB 2: DANH MỤC HÃNG & CÁCH CHECK MÃ ===== -->
     <section class="tab-panel" id="tab-brands">
-      <div class="section-heading">
-        <span id="brandsHeading">Danh sách hãng (17)</span>
-        <button class="inline-add-link" id="btnOpenAddBrandFromTab" style="font-size:12.5px;padding:6px 12px;">＋ Thêm hãng mới</button>
+      <div class="section-heading brands-header-row">
+        <span id="brandsHeading">Danh sách hãng (26)</span>
+        <button class="btn-ink-add" id="btnOpenAddBrandFromTab">
+          <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Thêm hãng mới</span>
+        </button>
       </div>
       <div class="tip-callout">
-        💡 <strong>Mẹo thợ hiện trường:</strong> Bấm vào thẻ hãng để lọc mã lỗi, hoặc bấm <em>"Cách gọi mã / đọc đèn nháy"</em> để xem hướng dẫn check remote và đếm nháy LED từng hãng.
+        <span class="tip-callout-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2Z"/></svg></span>
+        <span><strong>Mẹo thợ hiện trường:</strong> Bấm vào thẻ hãng để lọc mã lỗi, hoặc bấm <strong>"Cách gọi mã"</strong> để xem hướng dẫn check remote và đếm nháy LED.</span>
       </div>
       <div class="brands-grid" id="brandsGrid"></div>
     </section>
@@ -285,8 +324,11 @@
 
       <!-- Tool 1: Bảng áp suất gas PT Chart -->
       <div class="tool-section active" id="tool-pt">
-        <div class="tool-card">
-          <h3>🧪 Chọn môi chất lạnh (PT Chart)</h3>
+        <div class="tool-card tool-card-flat">
+          <h3 class="tool-heading-icon">
+            <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+            <span>Chọn môi chất lạnh (PT Chart)</span>
+          </h3>
           <div class="gas-pills" id="gasPills"></div>
           <div class="spec-grid" id="gasSpecs"></div>
 
@@ -545,7 +587,7 @@
 
       <div class="search-box-wrap" style="position:static;background:transparent;border-bottom:none;padding:0 0 10px;margin:0;backdrop-filter:none;-webkit-backdrop-filter:none;">
         <div class="search-input-box">
-          <span class="search-icon">🔍</span>
+          <span class="search-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
           <input type="search" class="search-input" id="remoteSearchInput" placeholder="Tìm hãng, mã số (740, 0171...) hoặc tên remote..." autocomplete="off" />
           <button class="clear-search-btn" id="btnClearRemoteSearch" aria-label="Xóa tìm kiếm">✕</button>
         </div>
@@ -566,23 +608,23 @@
   <!-- ==================== BOTTOM NAVIGATION ==================== -->
   <nav class="bottom-nav">
     <button class="nav-item active" data-tab="home">
-      <span class="nav-icon">🏠</span>
+      <span class="nav-icon"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9 21v-6h6v6"/></svg></span>
       <span>Trang chủ</span>
     </button>
     <button class="nav-item" data-tab="search">
-      <span class="nav-icon">🔎</span>
+      <span class="nav-icon"><svg class="ui-svg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
       <span>Tra cứu</span>
     </button>
     <button class="nav-item" data-tab="brands">
-      <span class="nav-icon">🏭</span>
+      <span class="nav-icon"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M3 21h18M4 21V9l5 3V9l5 3V5h6v16"/><path d="M16 10h2M16 14h2M16 18h2"/></svg></span>
       <span>Hãng</span>
     </button>
     <button class="nav-item" data-tab="tools">
-      <span class="nav-icon">🧰</span>
+      <span class="nav-icon"><svg class="ui-svg" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M9 12v2M15 12v2"/></svg></span>
       <span>Công cụ</span>
     </button>
     <button class="nav-item" data-tab="notebook">
-      <span class="nav-icon">📒</span>
+      <span class="nav-icon"><svg class="ui-svg" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18"/></svg></span>
       <span>Sổ tay</span>
     </button>
   </nav>

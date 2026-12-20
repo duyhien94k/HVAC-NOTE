@@ -55,7 +55,7 @@ jobs:
           parts = base_name.split(".")
           major_minor = ".".join(parts[:2]) if len(parts) >= 2 else base_name
           ver_name = f"{major_minor}.{run_num}"
-          notes = subprocess.check_output(["git", "log", "-n", "5", "--no-merges", "--pretty=format:- %s"], text=True)
+          notes = subprocess.check_output(["git", "log", "-n", "1", "--no-merges", "--pretty=format:%s"], text=True)
           subprocess.run(["python3", "scripts/generate_version.py", "--version", ver_name, "--code", str(base_code + run_num), "--notes", notes], check=True)
           print("PWA CACHE_NAME:", tag, "VERSION:", ver_name)
           PY
