@@ -63,7 +63,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const reqUrl = new URL(event.request.url);
-  if (reqUrl.origin !== self.location.origin || reqUrl.pathname.endsWith('/version.json')) {
+  if (reqUrl.origin !== self.location.origin || reqUrl.pathname.endsWith('/version.json') || reqUrl.pathname.endsWith('/ota-www.zip')) {
     return;
   }
   event.respondWith(

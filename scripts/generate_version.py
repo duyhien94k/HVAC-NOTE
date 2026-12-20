@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Generate www/version.js and www/version.json from build metadata & changelog."""
+"""Generate www/version.js, www/version.json and optional ota-www.zip for in-app OTA updates."""
 import argparse
 import datetime
 import json
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WWW_DIR = ROOT / "app" / "src" / "main" / "assets" / "www"
+OTA_BASE_URL = "https://duyhien94k.github.io/HVAC-NOTE/ota-www.zip"
+# Tăng số này CHỈ KHI có thay đổi mã Java / AndroidManifest / icon cần cài lại APK mới
+DEFAULT_MIN_NATIVE_CODE = 32
 
 
 def clean_notes(raw_notes: str) -> list[str]:
@@ -24,11 +28,28 @@ def clean_notes(raw_notes: str) -> list[str]:
     return items[:12]
 
 
+def build_ota_zip(out_path: Path) -> int:
+    exclude = {"ota-www.zip", "sw.js"}
+    file_count = 0
+    with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        for fp in sorted(WWW_DIR.rglob("*")):
+            if not fp.is_file():
+                continue
+            rel = fp.relative_to(WWW_DIR).as_posix()
+            if rel in exclude or rel.startswith("."):
+                continue
+            zf.write(fp, rel)
+            file_count += 1
+    return file_count
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", required=True)
     parser.add_argument("--code", type=int, required=True)
     parser.add_argument("--notes", default="")
+    parser.add_argument("--min-native-code", type=int, default=DEFAULT_MIN_NATIVE_CODE)
+    parser.add_argument("--build-ota", action="store_true")
     args = parser.parse_args()
 
     changelog = clean_notes(args.notes)
@@ -38,6 +59,8 @@ def main() -> None:
     payload = {
         "version": args.version.lstrip("vV"),
         "versionCode": args.code,
+        "minNativeCode": args.min_native_code,
+        "otaBundle": OTA_BASE_URL,
         "buildDate": datetime.date.today().isoformat(),
         "changelog": changelog,
     }
@@ -50,7 +73,13 @@ def main() -> None:
         f"window.HVAC_APP_VERSION = {json.dumps(payload, ensure_ascii=False, indent=2)};\n",
         encoding="utf-8",
     )
-    print(f"Generated version.js & version.json: v{payload['version']} (code {payload['versionCode']})")
+    print(f"Generated version.js & version.json: v{payload['version']} (code {payload['versionCode']}, minNative {payload['minNativeCode']})")
+
+    if args.build_ota:
+        ota_path = WWW_DIR / "ota-www.zip"
+        cnt = build_ota_zip(ota_path)
+        size_kb = ota_path.stat().st_size / 1024.0
+        print(f"Generated {ota_path.name}: {cnt} files ({size_kb:.1f} KB)")
 
 
 if __name__ == "__main__":

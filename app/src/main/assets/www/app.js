@@ -3010,6 +3010,9 @@
       checking: false,
       hasUpdate: false,
       latestVer: '',
+      latestCode: 0,
+      updateMode: 'pwa',
+      otaUrl: '',
       downloadUrl: RELEASES_PAGE,
       releaseUrl: RELEASES_PAGE
     };
@@ -3018,17 +3021,40 @@
       return String(v || '').trim().replace(/^[vV]/, '');
     }
 
-    function getCurrentAppVersion() {
+    function getNativeVersionCode() {
       try {
-        if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function') {
-          const nativeVer = normalizeVer(window.AndroidBridge.getAppVersion());
-          if (nativeVer) return nativeVer;
+        if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersionCode === 'function') {
+          return Number(window.AndroidBridge.getAppVersionCode()) || 0;
         }
       } catch (e) {}
-      if (window.HVAC_APP_VERSION && window.HVAC_APP_VERSION.version) {
-        return normalizeVer(window.HVAC_APP_VERSION.version);
+      return 0;
+    }
+
+    function supportsNativeOta() {
+      try {
+        return !!(window.AndroidBridge
+          && typeof window.AndroidBridge.supportsOtaUpdate === 'function'
+          && window.AndroidBridge.supportsOtaUpdate()
+          && typeof window.AndroidBridge.downloadAndApplyOta === 'function');
+      } catch (e) {
+        return false;
       }
-      return '1.8.0';
+    }
+
+    function getCurrentAppVersion() {
+      let nativeVer = '';
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function') {
+          nativeVer = normalizeVer(window.AndroidBridge.getAppVersion());
+        }
+      } catch (e) {}
+      const webVer = (window.HVAC_APP_VERSION && window.HVAC_APP_VERSION.version)
+        ? normalizeVer(window.HVAC_APP_VERSION.version)
+        : '';
+      if (nativeVer && webVer) {
+        return compareSemVer(webVer, nativeVer) > 0 ? webVer : nativeVer;
+      }
+      return webVer || nativeVer || '1.8.0';
     }
 
     function compareSemVer(a, b) {
@@ -3108,6 +3134,14 @@
     }
 
     window.__onApkDownloadProgress = function (pct, downloaded, total) {
+      if (updateState.updateMode === 'ota') {
+        const numPct = Number(pct) || 0;
+        const stage = numPct >= 100
+          ? '✅ Cập nhật xong! Đang khởi động lại giao diện...'
+          : (numPct >= 86 ? '📦 Đang giải nén & áp dụng bản mới...' : '⚡ Đang tải gói cập nhật nhanh...');
+        setCarProgress(pct, downloaded, total, stage);
+        return;
+      }
       setCarProgress(pct, downloaded, total, '🚗 Đang tải bản cập nhật trong app...');
     };
 
@@ -3117,7 +3151,17 @@
       const skipBtn = document.getElementById('btnSkipUpdate');
       if (skipBtn) skipBtn.disabled = false;
 
-      if (ok && info === 'installing') {
+      if (ok && info === 'ota_applied') {
+        updateState.downloadedReady = false;
+        setCarProgress(100, 1, 1, '✅ Cập nhật thành công! Đang tải lại giao diện mới...');
+        const bytesEl = document.getElementById('updProgressBytes');
+        if (bytesEl) bytesEl.textContent = 'Không cần cài lại APK • Dữ liệu cá nhân vẫn giữ nguyên';
+        if (confirmBtn) {
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = 'Đang khởi động lại...';
+        }
+        if (skipBtn) skipBtn.disabled = true;
+      } else if (ok && info === 'installing') {
         updateState.downloadedReady = true;
         setCarProgress(100, 1, 1, '✅ Tải xong! Đang mở trình cài đặt APK...');
         const bytesEl = document.getElementById('updProgressBytes');
@@ -3137,16 +3181,17 @@
         }
       } else {
         updateState.downloadedReady = false;
-        setCarProgress(0, 0, 0, '⚠️ Tải thất bại: ' + (info || 'Vui lòng thử lại'));
+        setCarProgress(0, 0, 0, '⚠️ Cập nhật thất bại: ' + (info || 'Vui lòng thử lại'));
         if (confirmBtn) {
           confirmBtn.disabled = false;
-          confirmBtn.textContent = '⬇️ Thử tải lại';
+          confirmBtn.textContent = updateState.updateMode === 'ota' ? '⚡ Thử cập nhật lại' : '⬇️ Thử tải lại';
         }
       }
     };
 
-    function renderUpdateModalContent({ currentVer, latestVer, hasUpdate, statusText, changelog, isOfflineOrError }) {
+    function renderUpdateModalContent({ currentVer, latestVer, hasUpdate, statusText, changelog, isOfflineOrError, updateMode }) {
       const isNative = !!(window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function');
+      const mode = updateMode || updateState.updateMode || (isNative ? 'apk' : 'pwa');
       document.getElementById('updCurrentVer').textContent = 'v' + currentVer;
       document.getElementById('updLatestVer').textContent = latestVer ? ('v' + latestVer) : '---';
       document.getElementById('updStatusText').textContent = statusText;
@@ -3173,10 +3218,16 @@
         skipBtn.style.display = '';
         skipBtn.textContent = 'Đóng';
         confirmBtn.style.display = '';
-        confirmBtn.textContent = isNative ? '⬇️ Cập nhật ngay' : '🔄 Cập nhật ngay';
-        hintBox.innerHTML = isNative
-          ? '💡 Chọn <strong>Cập nhật ngay</strong> để tải trực tiếp và cài ngay trong ứng dụng. Dữ liệu cá nhân vẫn được giữ nguyên.'
-          : '💡 Chọn <strong>Cập nhật ngay</strong> để làm mới bộ nhớ đệm Offline PWA lên phiên bản mới nhất.';
+        if (isNative && mode === 'ota') {
+          confirmBtn.textContent = '⚡ Cập nhật nhanh';
+          hintBox.innerHTML = '💡 <strong>Cập nhật trực tiếp trong ứng dụng</strong> (không cần tải hay cài lại file APK). Toàn bộ sổ tay, ghi chú và mã tự thêm được giữ nguyên.';
+        } else if (isNative) {
+          confirmBtn.textContent = '⬇️ Cập nhật APK';
+          hintBox.innerHTML = '💡 Bản này có nâng cấp nhân ứng dụng Android — chọn <strong>Cập nhật APK</strong> để tải và cài đè. Dữ liệu cá nhân vẫn được giữ nguyên.';
+        } else {
+          confirmBtn.textContent = '🔄 Cập nhật ngay';
+          hintBox.innerHTML = '💡 Chọn <strong>Cập nhật ngay</strong> để làm mới bộ nhớ đệm Offline PWA lên phiên bản mới nhất.';
+        }
       } else {
         badge.textContent = isOfflineOrError ? 'THÔNG TIN' : 'MỚI NHẤT';
         title.textContent = isOfflineOrError ? 'Phiên bản hiện tại' : 'Đang dùng bản mới nhất';
@@ -3194,6 +3245,59 @@
 
     async function fetchRemoteReleaseInfo(localFallback) {
       const isNative = !!(window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function');
+      const canOta = isNative && supportsNativeOta();
+      const nativeCode = getNativeVersionCode();
+      const currentVer = getCurrentAppVersion();
+
+      let pwaJson = null;
+      let pwaVer = '';
+      try {
+        pwaJson = await fetchJsonTimeout(PWA_VERSION_JSON + '?t=' + Date.now(), 5500);
+        pwaVer = normalizeVer(pwaJson && pwaJson.version);
+      } catch (e) {}
+
+      // Trên Android hỗ trợ OTA: ưu tiên cập nhật trực tiếp gói web/dữ liệu (~400 KB) không cần cài lại APK
+      if (canOta && pwaJson && pwaVer) {
+        const minNative = Number(pwaJson.minNativeCode || 0);
+        const otaBundle = String(pwaJson.otaBundle || '').trim();
+        const otaChangelog = parseChangelogLines('', pwaJson.changelog || localFallback);
+        const otaCode = Number(pwaJson.versionCode || 0);
+
+        if (otaBundle && minNative <= nativeCode && compareSemVer(pwaVer, currentVer) > 0) {
+          return {
+            latestVer: pwaVer,
+            latestCode: otaCode,
+            updateMode: 'ota',
+            otaUrl: otaBundle,
+            changelog: otaChangelog,
+            downloadUrl: `https://github.com/duyhien94k/HVAC-NOTE/releases/download/v${pwaVer}/SoTayHVAC-v${pwaVer}.apk`,
+            releaseUrl: `https://github.com/duyhien94k/HVAC-NOTE/releases/tag/v${pwaVer}`
+          };
+        }
+
+        // Nếu không phải nâng cấp nhân native và Pages không mới hơn bản đang chạy, kiểm tra nhanh tag release (không tốn quota API)
+        if (minNative <= nativeCode && compareSemVer(pwaVer, currentVer) <= 0) {
+          let quickTag = '';
+          if (typeof window.AndroidBridge.resolveLatestReleaseTag === 'function') {
+            try {
+              quickTag = normalizeVer(window.AndroidBridge.resolveLatestReleaseTag());
+            } catch (e) {}
+          }
+          if (!quickTag || compareSemVer(quickTag, currentVer) <= 0) {
+            return {
+              latestVer: pwaVer,
+              latestCode: otaCode,
+              updateMode: 'ota',
+              otaUrl: otaBundle,
+              changelog: otaChangelog,
+              downloadUrl: RELEASES_PAGE,
+              releaseUrl: RELEASES_PAGE
+            };
+          }
+        }
+      }
+
+      // Trường hợp máy bản cũ chưa có OTA, hoặc bản mới yêu cầu nâng cấp nhân Android (minNativeCode > nativeCode)
       let nativeTagVer = '';
       if (isNative && typeof window.AndroidBridge.resolveLatestReleaseTag === 'function') {
         try {
@@ -3211,6 +3315,9 @@
           const apkAsset = assets.find(a => a && a.name && a.name.toLowerCase().endsWith('.apk'));
           apiInfo = {
             latestVer: apiVer,
+            latestCode: Number((pwaJson && pwaJson.versionCode) || 0),
+            updateMode: isNative ? 'apk' : 'pwa',
+            otaUrl: '',
             changelog: parseChangelogLines(data.body, localFallback),
             downloadUrl: (apkAsset && apkAsset.browser_download_url)
               ? apkAsset.browser_download_url
@@ -3222,15 +3329,14 @@
 
       // Trên Android native: ưu tiên tag thực tế mới hơn từ /releases/latest (không bị giới hạn API 4G hay cache)
       if (nativeTagVer && (!apiInfo || compareSemVer(nativeTagVer, apiInfo.latestVer) > 0)) {
-        let changelog = apiInfo ? apiInfo.changelog : localFallback;
-        try {
-          const pwaJson = await fetchJsonTimeout(PWA_VERSION_JSON + '?t=' + Date.now(), 4500);
-          if (pwaJson && Array.isArray(pwaJson.changelog) && pwaJson.changelog.length) {
-            changelog = parseChangelogLines('', pwaJson.changelog);
-          }
-        } catch (e) {}
+        const changelog = (pwaJson && Array.isArray(pwaJson.changelog) && pwaJson.changelog.length)
+          ? parseChangelogLines('', pwaJson.changelog)
+          : (apiInfo ? apiInfo.changelog : localFallback);
         return {
           latestVer: nativeTagVer,
+          latestCode: Number((pwaJson && pwaJson.versionCode) || 0),
+          updateMode: 'apk',
+          otaUrl: '',
           changelog,
           downloadUrl: `https://github.com/duyhien94k/HVAC-NOTE/releases/download/v${nativeTagVer}/SoTayHVAC-v${nativeTagVer}.apk`,
           releaseUrl: `https://github.com/duyhien94k/HVAC-NOTE/releases/tag/v${nativeTagVer}`
@@ -3239,17 +3345,21 @@
 
       if (apiInfo) return apiInfo;
 
-      // Trên web PWA (hoặc nếu native không lấy được từ GitHub): dùng version.json
-      const pwaJson = await fetchJsonTimeout(PWA_VERSION_JSON + '?t=' + Date.now(), 5500);
-      const pwaVer = normalizeVer(pwaJson.version);
-      return {
-        latestVer: pwaVer,
-        changelog: parseChangelogLines('', pwaJson.changelog || localFallback),
-        downloadUrl: (isNative && pwaVer)
-          ? `https://github.com/duyhien94k/HVAC-NOTE/releases/download/v${pwaVer}/SoTayHVAC-v${pwaVer}.apk`
-          : RELEASES_PAGE,
-        releaseUrl: RELEASES_PAGE
-      };
+      if (pwaJson && pwaVer) {
+        return {
+          latestVer: pwaVer,
+          latestCode: Number(pwaJson.versionCode || 0),
+          updateMode: isNative ? 'apk' : 'pwa',
+          otaUrl: String(pwaJson.otaBundle || ''),
+          changelog: parseChangelogLines('', pwaJson.changelog || localFallback),
+          downloadUrl: (isNative && pwaVer)
+            ? `https://github.com/duyhien94k/HVAC-NOTE/releases/download/v${pwaVer}/SoTayHVAC-v${pwaVer}.apk`
+            : RELEASES_PAGE,
+          releaseUrl: RELEASES_PAGE
+        };
+      }
+
+      throw new Error('Không lấy được thông tin phiên bản mới');
     }
 
     function setUpdateBtnLabel(btn, text) {
@@ -3290,12 +3400,18 @@
         const remote = await fetchRemoteReleaseInfo(localChangelog);
         const isNewer = Boolean(remote.latestVer && compareSemVer(remote.latestVer, currentVer) > 0);
         const newUrl = remote.downloadUrl || RELEASES_PAGE;
-        if (updateState.downloadUrl !== newUrl || updateState.latestVer !== (remote.latestVer || currentVer)) {
+        const newMode = remote.updateMode || 'pwa';
+        if (updateState.downloadUrl !== newUrl
+          || updateState.latestVer !== (remote.latestVer || currentVer)
+          || updateState.updateMode !== newMode) {
           updateState.downloadedReady = false;
         }
 
         updateState.hasUpdate = isNewer;
         updateState.latestVer = remote.latestVer || currentVer;
+        updateState.latestCode = Number(remote.latestCode || 0);
+        updateState.updateMode = newMode;
+        updateState.otaUrl = remote.otaUrl || '';
         updateState.downloadUrl = newUrl;
         updateState.releaseUrl = remote.releaseUrl || RELEASES_PAGE;
 
@@ -3314,6 +3430,7 @@
               latestVer: remote.latestVer,
               hasUpdate: true,
               isOfflineOrError: false,
+              updateMode: newMode,
               statusText: `🎉 Phát hiện phiên bản mới v${remote.latestVer} (hiện tại v${currentVer}).`,
               changelog: remote.changelog
             });
@@ -3325,6 +3442,7 @@
             latestVer: remote.latestVer || currentVer,
             hasUpdate: false,
             isOfflineOrError: false,
+            updateMode: newMode,
             statusText: `✅ Bạn đang dùng phiên bản mới nhất (v${currentVer}).`,
             changelog: localChangelog
           });
@@ -3370,6 +3488,27 @@
       }
       const isNative = !!(window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function');
       if (isNative) {
+        if (updateState.updateMode === 'ota'
+          && supportsNativeOta()
+          && updateState.otaUrl) {
+          if (updateState.downloading) return;
+          updateState.downloading = true;
+          const confirmBtn = document.getElementById('btnConfirmUpdate');
+          if (confirmBtn) {
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = 'Đang cập nhật...';
+          }
+          setCarProgress(5, 0, 0, '⚡ Đang kết nối máy chủ cập nhật nhanh...');
+          const started = window.AndroidBridge.downloadAndApplyOta(
+            updateState.otaUrl,
+            updateState.latestVer || '',
+            Number(updateState.latestCode || 0)
+          );
+          if (!started) {
+            window.__onApkDownloadComplete(false, 'Không khởi tạo được trình cập nhật nhanh');
+          }
+          return;
+        }
         if (updateState.downloadedReady && typeof window.AndroidBridge.installCachedApk === 'function') {
           window.AndroidBridge.installCachedApk();
           return;

@@ -7,6 +7,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -27,13 +28,21 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import java.io.BufferedInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public class MainActivity extends Activity {
+
+    private static final String OTA_PREFS = "hvac_ota_prefs";
+    private static final String KEY_OTA_VER = "ota_version";
+    private static final String KEY_OTA_CODE = "ota_code";
 
     private WebView webView;
     private long lastBackPressTime = 0L;
@@ -52,7 +61,7 @@ public class MainActivity extends Activity {
             window.setNavigationBarColor(Color.parseColor("#141619"));
         }
 
-        // Dọn các file APK cũ trong cache để tránh trình cài đặt Android đọc nhầm bản cũ
+        // Dọn các file APK tạm cũ trong cache
         clearUpdateCacheDir();
 
         webView = new WebView(this);
@@ -94,7 +103,50 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new AndroidBridge(this), "AndroidBridge");
 
         setContentView(webView);
-        webView.loadUrl("file:///android_asset/www/index.html");
+        webView.loadUrl(resolveStartUrl());
+    }
+
+    private int getInstalledVersionCode() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private String resolveStartUrl() {
+        try {
+            SharedPreferences prefs = getSharedPreferences(OTA_PREFS, MODE_PRIVATE);
+            int otaCode = prefs.getInt(KEY_OTA_CODE, 0);
+            int apkCode = getInstalledVersionCode();
+            File otaDir = new File(getFilesDir(), "ota_www");
+            File otaIndex = new File(otaDir, "index.html");
+            File otaAppJs = new File(otaDir, "app.js");
+
+            if (otaCode > apkCode && otaIndex.exists() && otaAppJs.exists()) {
+                return Uri.fromFile(otaIndex).toString();
+            }
+            if (otaCode > 0 && apkCode >= otaCode && otaDir.exists()) {
+                deleteRecursive(otaDir);
+                prefs.edit().remove(KEY_OTA_CODE).remove(KEY_OTA_VER).apply();
+            }
+        } catch (Exception ignored) {}
+        return "file:///android_asset/www/index.html";
+    }
+
+    private void deleteRecursive(File target) {
+        if (target == null || !target.exists()) return;
+        if (target.isDirectory()) {
+            File[] children = target.listFiles();
+            if (children != null) {
+                for (int i = 0; i < children.length; i++) {
+                    deleteRecursive(children[i]);
+                }
+            }
+        }
+        try {
+            target.delete();
+        } catch (Exception ignored) {}
     }
 
     @Override
@@ -197,6 +249,40 @@ public class MainActivity extends Activity {
         }
     }
 
+    private HttpURLConnection openNoCacheConnection(String urlStr) throws Exception {
+        String currentUrl = urlStr;
+        for (int hops = 0; hops < 6; hops++) {
+            URL u = new URL(currentUrl);
+            HttpURLConnection conn = (HttpURLConnection) u.openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setUseCaches(false);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(25000);
+            conn.setRequestProperty("Cache-Control", "no-cache, no-store");
+            conn.setRequestProperty("Pragma", "no-cache");
+            conn.setRequestProperty("User-Agent", "SoTayHVAC-Updater/1.2");
+            int code = conn.getResponseCode();
+            if (code == HttpURLConnection.HTTP_MOVED_PERM
+                    || code == HttpURLConnection.HTTP_MOVED_TEMP
+                    || code == HttpURLConnection.HTTP_SEE_OTHER
+                    || code == 307 || code == 308) {
+                String loc = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (loc == null || loc.length() == 0) {
+                    throw new Exception("Redirect location empty");
+                }
+                currentUrl = new URL(u, loc).toString();
+                continue;
+            }
+            if (code < 200 || code >= 300) {
+                conn.disconnect();
+                throw new Exception("HTTP " + code);
+            }
+            return conn;
+        }
+        throw new Exception("Quá nhiều lượt chuyển hướng");
+    }
+
     public class AndroidBridge {
         private final Context context;
 
@@ -251,17 +337,182 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public int getAppVersionCode() {
-            try {
-                return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionCode;
-            } catch (Exception e) {
-                return 0;
-            }
+            return getInstalledVersionCode();
+        }
+
+        @JavascriptInterface
+        public boolean supportsOtaUpdate() {
+            return true;
         }
 
         /**
-         * Lấy tag bản phát hành mới nhất trực tiếp từ redirect /releases/latest của GitHub
-         * (không bị giới hạn 60 req/giờ của GitHub API trên mạng 4G và không bị cache).
+         * Tải gói web/dữ liệu OTA (ota-www.zip) và giải nén trực tiếp trong app — không cần tải hay cài lại APK.
          */
+        @JavascriptInterface
+        public boolean downloadAndApplyOta(final String zipUrl, final String targetVer, final int targetCode) {
+            if (isDownloadingApk) return false;
+            if (zipUrl == null || !zipUrl.startsWith("https://")) return false;
+            isDownloadingApk = true;
+
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    HttpURLConnection conn = null;
+                    InputStream in = null;
+                    FileOutputStream out = null;
+                    ZipInputStream zis = null;
+                    File zipFile = null;
+                    File stageDir = new File(context.getFilesDir(), "ota_www_stage");
+                    File otaDir = new File(context.getFilesDir(), "ota_www");
+                    File bakDir = new File(context.getFilesDir(), "ota_www_bak");
+                    try {
+                        File cacheDir = new File(context.getCacheDir(), "updates");
+                        if (!cacheDir.exists()) cacheDir.mkdirs();
+                        zipFile = new File(cacheDir, "ota-" + System.currentTimeMillis() + ".zip");
+
+                        String fetchUrl = zipUrl + (zipUrl.contains("?") ? "&" : "?") + "t=" + System.currentTimeMillis();
+                        conn = openNoCacheConnection(fetchUrl);
+
+                        long totalBytes = conn.getContentLength();
+                        in = conn.getInputStream();
+                        out = new FileOutputStream(zipFile);
+
+                        byte[] buf = new byte[8192];
+                        long downloaded = 0L;
+                        int lastPct = -1;
+                        long lastNotify = 0L;
+                        int read;
+                        while ((read = in.read(buf)) != -1) {
+                            out.write(buf, 0, read);
+                            downloaded += read;
+                            int pct = (totalBytes > 0)
+                                    ? (int) Math.min(85L, (downloaded * 85L) / totalBytes)
+                                    : Math.min(80, (int) (downloaded / 6144));
+                            long now = System.currentTimeMillis();
+                            if (pct != lastPct && (now - lastNotify >= 60 || pct == 85)) {
+                                lastPct = pct;
+                                lastNotify = now;
+                                evalJs("window.__onApkDownloadProgress && window.__onApkDownloadProgress("
+                                        + pct + "," + downloaded + "," + totalBytes + ");");
+                            }
+                        }
+                        out.flush();
+                        out.close();
+                        out = null;
+                        in.close();
+                        in = null;
+                        conn.disconnect();
+                        conn = null;
+
+                        evalJs("window.__onApkDownloadProgress && window.__onApkDownloadProgress(90,"
+                                + downloaded + "," + (totalBytes > 0 ? totalBytes : downloaded) + ");");
+
+                        // Giải nén an toàn vào thư mục tạm ota_www_stage
+                        deleteRecursive(stageDir);
+                        if (!stageDir.mkdirs()) {
+                            throw new Exception("Không tạo được thư mục cập nhật");
+                        }
+                        String stageCanon = stageDir.getCanonicalPath();
+                        zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zipFile)));
+                        ZipEntry entry;
+                        while ((entry = zis.getNextEntry()) != null) {
+                            String entryName = entry.getName();
+                            if (entryName == null || entryName.length() == 0) continue;
+                            File destFile = new File(stageDir, entryName);
+                            String destCanon = destFile.getCanonicalPath();
+                            if (!destCanon.equals(stageCanon) && !destCanon.startsWith(stageCanon + File.separator)) {
+                                throw new Exception("Đường dẫn file cập nhật không hợp lệ");
+                            }
+                            if (entry.isDirectory()) {
+                                destFile.mkdirs();
+                            } else {
+                                File parent = destFile.getParentFile();
+                                if (parent != null && !parent.exists()) parent.mkdirs();
+                                FileOutputStream fos = new FileOutputStream(destFile);
+                                try {
+                                    int n;
+                                    while ((n = zis.read(buf)) != -1) {
+                                        fos.write(buf, 0, n);
+                                    }
+                                    fos.flush();
+                                } finally {
+                                    try { fos.close(); } catch (Exception ignored) {}
+                                }
+                            }
+                            zis.closeEntry();
+                        }
+                        zis.close();
+                        zis = null;
+
+                        // Kiểm tra toàn vẹn các file cốt lõi trước khi hoán đổi
+                        File checkIdx = new File(stageDir, "index.html");
+                        File checkApp = new File(stageDir, "app.js");
+                        File checkCss = new File(stageDir, "styles.css");
+                        File checkVer = new File(stageDir, "version.js");
+                        if (!checkIdx.exists() || checkIdx.length() == 0
+                                || !checkApp.exists() || checkApp.length() == 0
+                                || !checkCss.exists() || checkCss.length() == 0
+                                || !checkVer.exists() || checkVer.length() == 0) {
+                            deleteRecursive(stageDir);
+                            throw new Exception("Gói cập nhật chưa đầy đủ");
+                        }
+
+                        // Hoán đổi nguyên tử (có rollback nếu lỗi)
+                        deleteRecursive(bakDir);
+                        boolean hadOld = otaDir.exists();
+                        if (hadOld && !otaDir.renameTo(bakDir)) {
+                            deleteRecursive(stageDir);
+                            throw new Exception("Không sao lưu được bản cũ");
+                        }
+                        if (!stageDir.renameTo(otaDir)) {
+                            if (hadOld) bakDir.renameTo(otaDir);
+                            deleteRecursive(stageDir);
+                            throw new Exception("Không áp dụng được bản cập nhật mới");
+                        }
+                        deleteRecursive(bakDir);
+
+                        int saveCode = targetCode > getInstalledVersionCode() ? targetCode : (getInstalledVersionCode() + 1);
+                        SharedPreferences prefs = context.getSharedPreferences(OTA_PREFS, MODE_PRIVATE);
+                        prefs.edit()
+                                .putString(KEY_OTA_VER, targetVer != null ? targetVer : "")
+                                .putInt(KEY_OTA_CODE, saveCode)
+                                .apply();
+
+                        evalJs("window.__onApkDownloadProgress && window.__onApkDownloadProgress(100,"
+                                + downloaded + "," + downloaded + ");");
+                        evalJs("window.__onApkDownloadComplete && window.__onApkDownloadComplete(true, 'ota_applied');");
+
+                        final String newUrl = Uri.fromFile(new File(otaDir, "index.html")).toString() + "?ota=" + saveCode;
+                        if (webView != null) {
+                            webView.postDelayed(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (webView != null) {
+                                        webView.clearCache(true);
+                                        webView.loadUrl(newUrl);
+                                    }
+                                }
+                            }, 550);
+                        }
+                    } catch (final Exception e) {
+                        deleteRecursive(stageDir);
+                        String msg = e.getMessage() != null ? e.getMessage().replace("'", "").replace("\n", " ") : "Lỗi cập nhật OTA";
+                        evalJs("window.__onApkDownloadComplete && window.__onApkDownloadComplete(false, '" + msg + "');");
+                    } finally {
+                        try { if (zis != null) zis.close(); } catch (Exception ignored) {}
+                        try { if (out != null) out.close(); } catch (Exception ignored) {}
+                        try { if (in != null) in.close(); } catch (Exception ignored) {}
+                        if (conn != null) conn.disconnect();
+                        if (zipFile != null && zipFile.exists()) {
+                            try { zipFile.delete(); } catch (Exception ignored) {}
+                        }
+                        isDownloadingApk = false;
+                    }
+                }
+            }).start();
+            return true;
+        }
+
         @JavascriptInterface
         public String resolveLatestReleaseTag() {
             HttpURLConnection conn = null;
@@ -275,7 +526,7 @@ public class MainActivity extends Activity {
                 conn.setRequestMethod("HEAD");
                 conn.setRequestProperty("Cache-Control", "no-cache, no-store");
                 conn.setRequestProperty("Pragma", "no-cache");
-                conn.setRequestProperty("User-Agent", "SoTayHVAC-Updater/1.1");
+                conn.setRequestProperty("User-Agent", "SoTayHVAC-Updater/1.2");
                 int code = conn.getResponseCode();
                 if (code >= 300 && code < 400) {
                     String loc = conn.getHeaderField("Location");
@@ -314,7 +565,6 @@ public class MainActivity extends Activity {
                     try {
                         File dir = new File(context.getCacheDir(), "updates");
                         if (!dir.exists()) dir.mkdirs();
-                        // Xóa sạch mọi file APK cũ trước khi tải bản mới
                         clearUpdateCacheDir();
 
                         String safeBase = "SoTayHVAC";
@@ -335,35 +585,7 @@ public class MainActivity extends Activity {
                         File tmpFile = new File(dir, uniqueName + ".part");
                         File finalFile = new File(dir, uniqueName);
 
-                        String currentUrl = apkUrl;
-                        for (int hops = 0; hops < 6; hops++) {
-                            URL u = new URL(currentUrl);
-                            conn = (HttpURLConnection) u.openConnection();
-                            conn.setInstanceFollowRedirects(false);
-                            conn.setUseCaches(false);
-                            conn.setConnectTimeout(15000);
-                            conn.setReadTimeout(25000);
-                            conn.setRequestProperty("Cache-Control", "no-cache, no-store");
-                            conn.setRequestProperty("Pragma", "no-cache");
-                            conn.setRequestProperty("User-Agent", "SoTayHVAC-Updater/1.1");
-                            int code = conn.getResponseCode();
-                            if (code == HttpURLConnection.HTTP_MOVED_PERM
-                                    || code == HttpURLConnection.HTTP_MOVED_TEMP
-                                    || code == HttpURLConnection.HTTP_SEE_OTHER
-                                    || code == 307 || code == 308) {
-                                String loc = conn.getHeaderField("Location");
-                                conn.disconnect();
-                                if (loc == null || loc.length() == 0) {
-                                    throw new Exception("Redirect location empty");
-                                }
-                                currentUrl = new URL(u, loc).toString();
-                                continue;
-                            }
-                            if (code < 200 || code >= 300) {
-                                throw new Exception("HTTP " + code);
-                            }
-                            break;
-                        }
+                        conn = openNoCacheConnection(apkUrl);
 
                         long totalBytes = conn.getContentLength();
                         in = conn.getInputStream();
@@ -399,7 +621,6 @@ public class MainActivity extends Activity {
                             throw new Exception("Không lưu được file APK");
                         }
 
-                        // Kiểm tra phiên bản thực tế bên trong file APK vừa tải trước khi mở trình cài đặt
                         PackageManager pm = context.getPackageManager();
                         PackageInfo dlInfo = pm.getPackageArchiveInfo(finalFile.getAbsolutePath(), 0);
                         PackageInfo curInfo = pm.getPackageInfo(context.getPackageName(), 0);
