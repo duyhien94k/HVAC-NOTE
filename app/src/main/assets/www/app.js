@@ -14,6 +14,7 @@
     CUSTOM_BRANDS: 'hvac_custom_brands_v1',
     CUSTOM_DEVICES: 'hvac_custom_devices_v1',
     CUSTOM_SENSORS: 'hvac_custom_sensors_v1',
+    CUSTOM_TIPS: 'hvac_custom_tips_v1',
     CHECKLIST: 'hvac_checklist_v1',
     THEME: 'hvac_theme_v1',
     UPDATE_DISMISSED_VER: 'hvac_update_dismissed_ver_v1'
@@ -22,6 +23,9 @@
   const state = {
     activeTab: 'home',
     activeNotebookSub: 'favorites',
+    activeTipCategory: 'all',
+    tipQuery: '',
+    openTipId: null,
     activeTool: 'pt',
     activeNtcTab: 'ac',
     selectedDevice: 'all', // 'all' | 'ac' | 'washer' | 'fridge' | custom device id
@@ -33,7 +37,9 @@
     remoteQuery: '',
     remoteModel: 'all',
     remoteGuideOpen: false,
+    selectedGasCategory: 'all',
     selectedGas: 'R32',
+    ptPhase: 'dew',
     ptTemp: 7,
     currentDetailId: null,
     favorites: loadJSON(STORAGE_KEYS.FAVORITES, []),
@@ -43,6 +49,7 @@
     customBrands: loadJSON(STORAGE_KEYS.CUSTOM_BRANDS, []),
     customDevices: loadJSON(STORAGE_KEYS.CUSTOM_DEVICES, []),
     customSensors: loadJSON(STORAGE_KEYS.CUSTOM_SENSORS, []),
+    customTips: loadJSON(STORAGE_KEYS.CUSTOM_TIPS, []),
     checklist: loadJSON(STORAGE_KEYS.CHECKLIST, {})
   };
 
@@ -50,12 +57,91 @@
     '#0EA5E9', '#005BAC', '#D91E2A', '#10B981', '#8B5CF6',
     '#F59E0B', '#EC4899', '#06B6D4', '#E11D48', '#14B8A6'
   ];
-  const DEVICE_ICON_PALETTE = ['🔧', '🌬️', '🧊', '🫧', '❄️', '🧺', '🍽️', '🏭', '🌡️', '⚡'];
+  const SVG_ICON_PATHS = {
+    wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+    snowflake: '<path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07"/>',
+    wind: '<path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/>',
+    fridge: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M5 10h14M9 6v2M9 14v3"/>',
+    washer: '<rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="13" r="5"/><path d="M8 6h2M14 6h2"/>',
+    basket: '<path d="M5 11h14l-1.5 9h-11zM3 11h18M8 11l3-6M16 11l-3-6"/>',
+    utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3v7"/>',
+    factory: '<path d="M2 20h20M4 20V8l6 4V8l6 4V4h4v16"/>',
+    thermometer: '<path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>',
+    zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+    lightbulb: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2z"/>',
+    pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+    sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+    alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    edit: '<path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+    star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    note: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+    share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/>',
+    save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/>',
+    chevronDown: '<path d="m6 9 6 6 6-6"/>',
+    qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2"/>',
+    home: '<path d="m3 9.5 9-7 9 7V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+    close: '<path d="M18 6 6 18M6 6l12 12"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'
+  };
+
+  const EMOJI_TO_ICON = {
+    '🔧': 'wrench', '🛠️': 'wrench', '🛠': 'wrench',
+    '❄️': 'snowflake', '❄': 'snowflake',
+    '🌬️': 'wind', '🌬': 'wind',
+    '🧊': 'fridge',
+    '🫧': 'washer',
+    '🧺': 'basket',
+    '🍽️': 'utensils', '🍽': 'utensils',
+    '🏭': 'factory',
+    '🌡️': 'thermometer', '🌡': 'thermometer',
+    '⚡': 'zap',
+    '⚙️': 'gear', '⚙': 'gear',
+    '📋': 'clipboard',
+    '💡': 'lightbulb',
+    '📌': 'pin',
+    '🎛️': 'sliders', '🎛': 'sliders',
+    '⚠️': 'alert', '⚠': 'alert',
+    '✉️': 'mail', '✉': 'mail', '📧': 'mail',
+    '🔍': 'search', '🔎': 'search',
+    '✏️': 'edit', '✏': 'edit',
+    '🗑️': 'trash', '🗑': 'trash',
+    '★': 'star', '☆': 'star',
+    '🕒': 'clock',
+    '📝': 'note',
+    '📤': 'share',
+    '💾': 'save',
+    '✅': 'checkCircle', '✓': 'check',
+    '📲': 'qr',
+    '🏠': 'home',
+    '📖': 'book',
+    '✕': 'close'
+  };
+
+  function uiSvg(name, cls = 'ui-svg ui-svg-xs') {
+    const key = SVG_ICON_PATHS[name] ? name : (EMOJI_TO_ICON[name] || 'wrench');
+    return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${SVG_ICON_PATHS[key]}</svg>`;
+  }
+
+  function renderIcon(iconVal, cls = 'ui-svg ui-svg-xs') {
+    return uiSvg(iconVal, cls);
+  }
+
+  const DEVICE_ICON_PALETTE = ['wrench', 'wind', 'fridge', 'washer', 'snowflake', 'basket', 'utensils', 'factory', 'thermometer', 'zap'];
 
   function getDeviceMap() {
     const map = { ...(window.DEVICE_TYPES || {}) };
     (state.customDevices || []).forEach(d => {
-      if (d && d.id) map[d.id] = { label: d.label, icon: d.icon || '🔧', color: d.color || '#06B6D4', isCustom: true };
+      if (d && d.id) map[d.id] = { label: d.label, icon: d.icon || 'wrench', color: d.color || '#06B6D4', isCustom: true };
     });
     return map;
   }
@@ -67,7 +153,7 @@
 
   function getDeviceInfo(id) {
     const map = getDeviceMap();
-    return map[id] || { label: id || 'Thiết bị', icon: '🔧', color: '#64748B' };
+    return map[id] || { label: id || 'Thiết bị', icon: 'wrench', color: '#64748B' };
   }
 
   function getSystemTypeMap() {
@@ -516,8 +602,8 @@
     const devices = getDeviceList();
     const allPill = `<button class="sys-pill ${state.selectedDevice === 'all' ? 'active' : ''}" data-device="all">Tất cả thiết bị</button>`;
     const devPills = devices.map(d => `
-      <button class="sys-pill ${state.selectedDevice === d.id ? 'active' : ''}" data-device="${escapeHtml(d.id)}">
-        ${escapeHtml(d.icon)} ${escapeHtml(d.label)}
+      <button class="sys-pill btn-icon-inline ${state.selectedDevice === d.id ? 'active' : ''}" data-device="${escapeHtml(d.id)}">
+        ${renderIcon(d.icon)}<span>${escapeHtml(d.label)}</span>
       </button>
     `).join('');
     container.innerHTML = allPill + devPills;
@@ -572,7 +658,7 @@
   function renderSystemFilters() {
     const container = document.getElementById('systemFilters');
     const pills = [{ key: 'all', label: 'Tất cả loại máy', type: 'sys' }];
-    pills.push({ key: 'blink', label: '💡 Mã đèn nháy', type: 'blink' });
+    pills.push({ key: 'blink', label: 'Mã đèn nháy', icon: 'lightbulb', type: 'blink' });
 
     const sysMap = getSystemTypeMap();
     const allCodes = getAllCodes();
@@ -592,7 +678,7 @@
       const active = p.type === 'blink'
         ? state.blinkOnly
         : (!state.blinkOnly && state.selectedSystem === p.key);
-      return `<button class="sys-pill ${active ? 'active' : ''}" data-filter-type="${p.type}" data-filter-key="${escapeHtml(p.key)}">${escapeHtml(p.label)}</button>`;
+      return `<button class="sys-pill btn-icon-inline ${active ? 'active' : ''}" data-filter-type="${p.type}" data-filter-key="${escapeHtml(p.key)}">${p.icon ? uiSvg(p.icon) : ''}<span>${escapeHtml(p.label)}</span></button>`;
     }).join('');
 
     container.querySelectorAll('.sys-pill').forEach(btn => {
@@ -655,7 +741,7 @@
       pills.push({ key: '__common__', label: `Mã lỗi chung (${commonCount})` });
     }
     models.forEach(m => {
-      pills.push({ key: m, label: `📌 ${m} (${modelCounts[m]})` });
+      pills.push({ key: m, label: `${m} (${modelCounts[m]})` });
     });
 
     container.style.display = 'flex';
@@ -737,20 +823,20 @@
           <div class="code-badge-group">
             <span class="code-pill">${escapeHtml(item.code)}</span>
             <span class="brand-tag" style="background:${brand.color}">${escapeHtml(brand.name)}</span>
-            <span class="sys-tag">${dev.icon} ${escapeHtml(sys.label)}</span>
-            ${modelName ? `<span class="model-tag">📌 ${escapeHtml(modelName)}</span>` : ''}
-            ${hasBlink ? '<span class="blink-badge">💡 Đèn nháy</span>' : ''}
+            <span class="sys-tag icon-inline">${renderIcon(dev.icon)}<span>${escapeHtml(sys.label)}</span></span>
+            ${modelName ? `<span class="model-tag icon-inline">${uiSvg('pin')}<span>${escapeHtml(modelName)}</span></span>` : ''}
+            ${hasBlink ? `<span class="blink-badge icon-inline">${uiSvg('lightbulb')}<span>Đèn nháy</span></span>` : ''}
           </div>
           <span class="severity-badge" style="color:${sev.color};background:${sev.bg}">${sev.label}</span>
         </div>
-        ${item.blinkPattern ? `<div class="blink-preview">💡 <strong>Nhịp đèn:</strong> ${escapeHtml(item.blinkPattern)}</div>` : ''}
+        ${item.blinkPattern ? `<div class="blink-preview icon-inline">${uiSvg('lightbulb')}<span><strong>Nhịp đèn:</strong> ${escapeHtml(item.blinkPattern)}</span></div>` : ''}
         <div class="code-title">${escapeHtml(item.title)}</div>
         <div class="code-footer">
-          <span class="code-component">🔧 ${escapeHtml(item.component || dev.label)}</span>
+          <span class="code-component icon-inline">${uiSvg('wrench')}<span>${escapeHtml(item.component || dev.label)}</span></span>
           <div class="card-indicators">
             ${item.isCustom ? '<span class="custom-badge">Tự thêm</span>' : ''}
-            ${hasNote ? '<span title="Có ghi chú">📝</span>' : ''}
-            ${isFav ? '<span style="color:#F59E0B">★</span>' : ''}
+            ${hasNote ? `<span title="Có ghi chú" class="icon-inline">${uiSvg('note')}</span>` : ''}
+            ${isFav ? `<span style="color:#F59E0B" class="icon-inline">${uiSvg('star')}</span>` : ''}
           </div>
         </div>
       </article>
@@ -777,7 +863,7 @@
 
     const activeDev = getDeviceInfo(state.selectedDevice);
     const devPrefix = state.selectedDevice !== 'all'
-      ? `${activeDev.icon} ${activeDev.label}: `
+      ? `${activeDev.label}: `
       : '';
 
     countEl.textContent = isFiltered
@@ -787,7 +873,7 @@
     if (!filtered.length) {
       listEl.innerHTML = `
         <div class="empty-state">
-          <div class="empty-icon">🔍</div>
+          <div class="empty-icon">${uiSvg('search', 'ui-svg ui-svg-lg')}</div>
           <p><strong>Không tìm thấy mã lỗi phù hợp</strong></p>
           <p style="font-size:13px;margin-top:6px;">Thử đổi thiết bị, bỏ bộ lọc đèn nháy hoặc tự thêm mã lỗi mới vào sổ tay.</p>
           <button class="btn btn-primary" style="margin-top:14px;" id="btnEmptyAddCustom">＋ Thêm mã lỗi mới</button>
@@ -820,7 +906,7 @@
       showToast('Đã bỏ khỏi mục Yêu thích');
     } else {
       state.favorites = [id, ...state.favorites];
-      showToast('★ Đã lưu vào mục Yêu thích');
+      showToast('Đã lưu vào mục Yêu thích');
     }
     saveJSON(STORAGE_KEYS.FAVORITES, state.favorites);
     nativeVibrate();
@@ -847,17 +933,17 @@
     document.getElementById('modalHeaderBadges').innerHTML = `
       <span class="code-pill" style="font-size:17px;">${escapeHtml(item.code)}</span>
       <span class="brand-tag" style="background:${brand.color}">${escapeHtml(brand.name)}</span>
-      <span class="sys-tag">${dev.icon} ${escapeHtml(sys.label)}</span>
-      ${modelName ? `<span class="model-tag">📌 ${escapeHtml(modelName)}</span>` : ''}
+      <span class="sys-tag icon-inline">${renderIcon(dev.icon)}<span>${escapeHtml(sys.label)}</span></span>
+      ${modelName ? `<span class="model-tag icon-inline">${uiSvg('pin')}<span>${escapeHtml(modelName)}</span></span>` : ''}
     `;
 
     const blinkHtml = item.blinkPattern
-      ? `<div class="blink-callout">💡 <strong>Nhận biết đèn nháy:</strong> ${escapeHtml(item.blinkPattern)}</div>`
+      ? `<div class="blink-callout icon-inline">${uiSvg('lightbulb')}<span><strong>Nhận biết đèn nháy:</strong> ${escapeHtml(item.blinkPattern)}</span></div>`
       : '';
 
     const symptomsHtml = (item.symptoms && item.symptoms.length)
       ? `<div class="detail-section">
-          <div class="detail-section-title">⚡ Triệu chứng nhận biết</div>
+          <div class="detail-section-title icon-inline">${uiSvg('zap')}<span>Triệu chứng nhận biết</span></div>
           <div class="symptom-tags">
             ${item.symptoms.map(s => `<span class="symptom-tag">${escapeHtml(s)}</span>`).join('')}
           </div>
@@ -865,7 +951,7 @@
 
     const causesHtml = (item.causes && item.causes.length)
       ? `<div class="detail-section">
-          <div class="detail-section-title">🔎 Nguyên nhân thường gặp</div>
+          <div class="detail-section-title icon-inline">${uiSvg('search')}<span>Nguyên nhân thường gặp</span></div>
           <ul class="detail-list">
             ${item.causes.map(c => `<li>• ${escapeHtml(c)}</li>`).join('')}
           </ul>
@@ -873,7 +959,7 @@
 
     const stepsHtml = (item.checkSteps && item.checkSteps.length)
       ? `<div class="detail-section">
-          <div class="detail-section-title">🛠️ Các bước kiểm tra đo đạc (Tích chọn)</div>
+          <div class="detail-section-title icon-inline">${uiSvg('wrench')}<span>Các bước kiểm tra đo đạc (Tích chọn)</span></div>
           <div class="detail-list">
             ${item.checkSteps.map((step, idx) => {
               const checked = Boolean(savedChecks[idx]);
@@ -889,7 +975,7 @@
 
     const solutionsHtml = (item.solutions && item.solutions.length)
       ? `<div class="detail-section">
-          <div class="detail-section-title">✅ Hướng dẫn khắc phục</div>
+          <div class="detail-section-title icon-inline">${uiSvg('checkCircle')}<span>Hướng dẫn khắc phục</span></div>
           <ul class="detail-list">
             ${item.solutions.map(s => `<li class="solution-item">${escapeHtml(s)}</li>`).join('')}
           </ul>
@@ -897,13 +983,13 @@
 
     const customControls = item.isCustom
       ? `<div style="display:flex;gap:8px;margin-top:12px;">
-          <button class="btn btn-secondary btn-block" id="btnEditCustom">✏️ Sửa mã lỗi</button>
-          <button class="btn btn-danger btn-block" id="btnDeleteCustom">🗑️ Xóa mã lỗi</button>
+          <button class="btn btn-secondary btn-block btn-icon-inline" id="btnEditCustom">${uiSvg('edit')}<span>Sửa mã lỗi</span></button>
+          <button class="btn btn-danger btn-block btn-icon-inline" id="btnDeleteCustom">${uiSvg('trash')}<span>Xóa mã lỗi</span></button>
         </div>` : '';
 
     document.getElementById('detailModalBody').innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-        <span style="font-size:12.5px;color:var(--text-secondary);">🔧 ${escapeHtml(item.component || dev.label)}</span>
+        <span class="icon-inline" style="font-size:12.5px;color:var(--text-secondary);">${uiSvg('wrench')}<span>${escapeHtml(item.component || dev.label)}</span></span>
         <span class="severity-badge" style="color:${sev.color};background:${sev.bg}">${sev.label}</span>
       </div>
       <h2 style="font-size:17px;line-height:1.35;margin-bottom:12px;">${escapeHtml(item.title)}</h2>
@@ -912,9 +998,9 @@
 
       <div class="detail-action-row">
         <button class="btn ${isFav ? 'btn-primary' : 'btn-secondary'}" style="flex:1;" id="btnDetailFav">
-          ${isFav ? '★ Đã yêu thích' : '☆ Yêu thích'}
+          ${uiSvg('star')}<span>${isFav ? 'Đã yêu thích' : 'Yêu thích'}</span>
         </button>
-        <button class="btn btn-secondary" style="flex:1;" id="btnDetailShare">📤 Chia sẻ / Copy</button>
+        <button class="btn btn-secondary btn-icon-inline" style="flex:1;" id="btnDetailShare">${uiSvg('share')}<span>Chia sẻ / Copy</span></button>
       </div>
 
       ${symptomsHtml}
@@ -923,9 +1009,9 @@
       ${solutionsHtml}
 
       <div class="detail-section">
-        <div class="detail-section-title">📝 Ghi chú kỹ thuật viên (Lưu offline)</div>
+        <div class="detail-section-title icon-inline">${uiSvg('note')}<span>Ghi chú kỹ thuật viên (Lưu offline)</span></div>
         <textarea id="detailNoteInput" class="form-control" placeholder="Ghi lại kinh nghiệm thực tế, dòng đo được, vị trí linh kiện thay thế...">${escapeHtml(savedNote)}</textarea>
-        <button class="btn btn-primary btn-block" style="margin-top:8px;" id="btnSaveNote">💾 Lưu ghi chú cá nhân</button>
+        <button class="btn btn-primary btn-block btn-icon-inline" style="margin-top:8px;" id="btnSaveNote">${uiSvg('save')}<span>Lưu ghi chú cá nhân</span></button>
       </div>
 
       ${customControls}
@@ -969,7 +1055,7 @@
       }
       saveJSON(STORAGE_KEYS.NOTES, state.notes);
       renderCodeList();
-      showToast('💾 Đã lưu ghi chú cá nhân');
+      showToast('Đã lưu ghi chú cá nhân');
       nativeVibrate();
     });
 
@@ -1176,7 +1262,7 @@
               </div>
             `).join('')}
           </div>
-          ${item.tip ? `<div class="remote-tip-note">💡 ${escapeHtml(item.tip)}</div>` : ''}
+          ${item.tip ? `<div class="remote-tip-note icon-inline">${uiSvg('lightbulb')}<span>${escapeHtml(item.tip)}</span></div>` : ''}
         </div>
       `;
     }).join('');
@@ -1201,19 +1287,19 @@
         if (m) {
           const title = m[1].trim();
           const low = normalizeVi(title);
-          let icon = '📋';
+          let icon = 'clipboard';
           let color = '#3B76B8';
-          if (low.includes('may giat')) { icon = '🫧'; color = '#C95B2B'; }
-          else if (low.includes('tu lanh')) { icon = '🧊'; color = '#2E8B57'; }
-          else if (low.includes('den') || low.includes('nhay') || low.includes('bo ')) { icon = '💡'; color = '#D4871C'; }
-          else if (low.includes('chiller') || low.includes('vrv') || low.includes('cong nghiep')) { icon = '🏭'; color = '#546E7A'; }
-          else if (low.includes('may lanh') || low.includes('dieu hoa')) { icon = '❄️'; color = '#3B76B8'; }
+          if (low.includes('may giat')) { icon = 'washer'; color = '#C95B2B'; }
+          else if (low.includes('tu lanh')) { icon = 'fridge'; color = '#2E8B57'; }
+          else if (low.includes('den') || low.includes('nhay') || low.includes('bo ')) { icon = 'lightbulb'; color = '#D4871C'; }
+          else if (low.includes('chiller') || low.includes('vrv') || low.includes('cong nghiep')) { icon = 'factory'; color = '#546E7A'; }
+          else if (low.includes('may lanh') || low.includes('dieu hoa')) { icon = 'snowflake'; color = '#3B76B8'; }
           return { icon, title, color, steps: [m[2].trim()] };
         }
-        return { icon: '📋', title: 'Hướng dẫn kiểm tra', color: b.color || '#0EA5E9', steps: [line] };
+        return { icon: 'clipboard', title: 'Hướng dẫn kiểm tra', color: b.color || '#0EA5E9', steps: [line] };
       });
     }
-    return [{ icon: '📋', title: 'Hướng dẫn gọi mã & đọc đèn', color: b.color || '#0EA5E9', steps: [raw] }];
+    return [{ icon: 'clipboard', title: 'Hướng dẫn gọi mã & đọc đèn', color: b.color || '#0EA5E9', steps: [raw] }];
   }
 
   function showBrandCheckTip(brandId) {
@@ -1222,8 +1308,8 @@
     document.getElementById('brandTipTitle').textContent = `Cách gọi mã & đọc đèn — ${b.name}`;
     const customActions = b.isCustom ? `
       <div style="display:flex;gap:8px;margin-top:10px;">
-        <button class="btn btn-secondary btn-block" id="btnEditCustomBrand">✏️ Sửa hãng</button>
-        <button class="btn btn-danger btn-block" id="btnDeleteCustomBrand">🗑️ Xóa hãng</button>
+        <button class="btn btn-secondary btn-block btn-icon-inline" id="btnEditCustomBrand">${uiSvg('edit')}<span>Sửa hãng</span></button>
+        <button class="btn btn-danger btn-block btn-icon-inline" id="btnDeleteCustomBrand">${uiSvg('trash')}<span>Xóa hãng</span></button>
       </div>
     ` : '';
 
@@ -1233,7 +1319,7 @@
           ${sections.map(sec => `
             <div class="brand-tip-card" style="--tip-accent:${escapeHtml(sec.color || b.color || '#0EA5E9')};">
               <div class="brand-tip-card-head">
-                <span class="brand-tip-card-icon">${escapeHtml(sec.icon || '📋')}</span>
+                <span class="brand-tip-card-icon">${renderIcon(sec.icon || 'clipboard', 'ui-svg ui-svg-sm')}</span>
                 <span class="brand-tip-card-title">${escapeHtml(sec.title || 'Hướng dẫn')}</span>
               </div>
               <ul class="brand-tip-steps">
@@ -1253,7 +1339,7 @@
         </div>
       </div>
       ${sectionsHtml}
-      <button class="btn btn-primary btn-block" id="btnFilterThisBrand">🔎 Xem toàn bộ mã lỗi ${escapeHtml(b.name)}</button>
+      <button class="btn btn-primary btn-block btn-icon-inline" id="btnFilterThisBrand">${uiSvg('search')}<span>Xem toàn bộ mã lỗi ${escapeHtml(b.name)}</span></button>
       ${customActions}
     `;
 
@@ -1295,6 +1381,15 @@
   }
 
   // ==================== TAB 3: TECHNICIAN TOOLS ====================
+  const GAS_CATEGORIES = [
+    { id: 'all', label: 'Tất cả' },
+    { id: 'ac', label: 'Điều hoà / Chiller' },
+    { id: 'fridge', label: 'Tủ lạnh / Ô tô' },
+    { id: 'cold', label: 'Kho lạnh / CN' }
+  ];
+
+  const P_ATM_PSI = 14.696;
+
   function interpolatePsi(ptObj, temp) {
     if (ptObj[String(temp)] !== undefined) return ptObj[String(temp)];
     const keys = Object.keys(ptObj).map(Number).sort((a, b) => a - b);
@@ -1304,18 +1399,91 @@
       const t1 = keys[i], t2 = keys[i + 1];
       if (temp >= t1 && temp <= t2) {
         const p1 = ptObj[String(t1)], p2 = ptObj[String(t2)];
+        const abs1 = p1 + P_ATM_PSI;
+        const abs2 = p2 + P_ATM_PSI;
+        if (abs1 > 0 && abs2 > 0) {
+          const invT1 = 1 / (t1 + 273.15);
+          const invT2 = 1 / (t2 + 273.15);
+          const invT = 1 / (temp + 273.15);
+          const lnP = Math.log(abs1) + ((invT - invT1) / (invT2 - invT1)) * (Math.log(abs2) - Math.log(abs1));
+          return Math.exp(lnP) - P_ATM_PSI;
+        }
         return p1 + ((temp - t1) / (t2 - t1)) * (p2 - p1);
       }
     }
     return 0;
   }
 
+  function getActivePtMap(ref) {
+    if (ref && ref.isBlend && state.ptPhase === 'bubble' && ref.ptBubble) {
+      return ref.ptBubble;
+    }
+    return ref ? ref.pt : {};
+  }
+
+  function formatVacuumInHg(psi) {
+    return `${Math.abs(psi * 2.03602).toFixed(1)} inHg CK`;
+  }
+
+  function getSafetyBadgeInfo(safetyStr) {
+    const s = String(safetyStr || '').trim();
+    const codeMatch = s.match(/^(A1|A2L|A2|A3|B1|B2L|B2|B3)/i);
+    const code = codeMatch ? codeMatch[1].toUpperCase() : '—';
+    let tone = 'safe-a1';
+    if (code === 'A2L' || code === 'A2') tone = 'warn-a2l';
+    else if (code === 'A3') tone = 'danger-a3';
+    else if (code.startsWith('B')) tone = 'danger-b';
+    return { code, tone };
+  }
+
+  function parseSuperheatRange(shStr) {
+    const nums = String(shStr || '').match(/\d+(?:\.\d+)?/g);
+    if (nums && nums.length >= 2) {
+      return [parseFloat(nums[0]), parseFloat(nums[1])];
+    }
+    return [5, 8];
+  }
+
   function renderPTChartTool() {
+    const allRefs = window.HVAC_REFRIGERANTS || {};
+    const allGases = Object.keys(allRefs);
+    const catTabs = document.getElementById('gasCatTabs');
     const gasPills = document.getElementById('gasPills');
-    const gases = Object.keys(window.HVAC_REFRIGERANTS || {});
+    if (!gasPills) return;
+
+    if (catTabs) {
+      catTabs.innerHTML = GAS_CATEGORIES.map(cat => {
+        const count = cat.id === 'all'
+          ? allGases.length
+          : allGases.filter(g => allRefs[g].category === cat.id).length;
+        return `<button type="button" class="gas-cat-tab ${state.selectedGasCategory === cat.id ? 'active' : ''}" data-cat="${cat.id}">${cat.label} (${count})</button>`;
+      }).join('');
+
+      catTabs.querySelectorAll('.gas-cat-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const nextCat = btn.dataset.cat;
+          state.selectedGasCategory = nextCat;
+          const matching = nextCat === 'all'
+            ? allGases
+            : allGases.filter(g => allRefs[g].category === nextCat);
+          if (matching.length && !matching.includes(state.selectedGas)) {
+            state.selectedGas = matching[0];
+          }
+          renderPTChartTool();
+        });
+      });
+    }
+
+    const gases = state.selectedGasCategory === 'all'
+      ? allGases
+      : allGases.filter(g => allRefs[g].category === state.selectedGasCategory);
+
+    if (gases.length && !gases.includes(state.selectedGas)) {
+      state.selectedGas = gases[0];
+    }
 
     gasPills.innerHTML = gases.map(g => `
-      <button class="gas-pill ${state.selectedGas === g ? 'active' : ''}" data-gas="${g}">${g}</button>
+      <button type="button" class="gas-pill ${state.selectedGas === g ? 'active' : ''}" data-gas="${g}">${g}</button>
     `).join('');
 
     gasPills.querySelectorAll('.gas-pill').forEach(btn => {
@@ -1325,29 +1493,89 @@
       });
     });
 
-    const ref = window.HVAC_REFRIGERANTS[state.selectedGas];
+    const ref = allRefs[state.selectedGas];
     if (!ref) return;
 
+    const headEl = document.getElementById('gasSelectedHead');
+    if (headEl) {
+      const badge = getSafetyBadgeInfo(ref.safety);
+      const isBlend = !!(ref.isBlend && ref.ptBubble);
+      const dotColor = escapeHtml(ref.color || '#38BDF8');
+      headEl.innerHTML = `
+        <div class="gas-selected-row">
+          <div class="gas-selected-title">
+            <span class="gas-color-dot" style="background:${dotColor};"></span>
+            <span>${escapeHtml(ref.name || state.selectedGas)}</span>
+          </div>
+          <span class="gas-safety-badge ${badge.tone}" title="${escapeHtml(ref.safety || '')}">ASHRAE ${escapeHtml(badge.code)}</span>
+        </div>
+        ${isBlend ? `
+          <div class="pt-phase-wrap">
+            <span class="pt-phase-hint">Gas hỗn hợp trượt nhiệt (${escapeHtml(ref.glide || '')}) • <strong>Dew</strong>: Superheat • <strong>Bubble</strong>: Subcooling</span>
+            <div class="pt-phase-toggle">
+              <button type="button" class="pt-phase-btn ${state.ptPhase === 'dew' ? 'active' : ''}" data-phase="dew">Sương (Dew)</button>
+              <button type="button" class="pt-phase-btn ${state.ptPhase === 'bubble' ? 'active' : ''}" data-phase="bubble">Sôi (Bubble)</button>
+            </div>
+          </div>
+        ` : ''}
+      `;
+      headEl.querySelectorAll('.pt-phase-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.ptPhase = btn.dataset.phase === 'bubble' ? 'bubble' : 'dew';
+          renderPTChartTool();
+        });
+      });
+    }
+
+    const gwpText = ref.gwp !== undefined ? `GWP ${escapeHtml(String(ref.gwp))}` : '—';
+    const glideVal = ref.glide && ref.glide !== '0 °C' ? ` • Trượt ${escapeHtml(ref.glide)}` : '';
+    const shSub = ref.superheat ? escapeHtml(ref.superheat) : '5 – 8 °C';
+    const scSub = ref.subcooling ? escapeHtml(ref.subcooling) : '—';
+
     document.getElementById('gasSpecs').innerHTML = `
-      <div class="spec-box"><div class="spec-label">Áp hút chuẩn (Cooling)</div><div class="spec-val">${ref.suctionNormal}</div></div>
-      <div class="spec-box"><div class="spec-label">Áp đẩy chuẩn</div><div class="spec-val">${ref.dischargeNormal}</div></div>
-      <div class="spec-box"><div class="spec-label">Áp tĩnh (@30°C)</div><div class="spec-val">${ref.staticNormal}</div></div>
-      <div class="spec-box"><div class="spec-label">Dầu / Cách nạp</div><div class="spec-val">${ref.oil} • ${ref.chargeMode}</div></div>
+      <div class="spec-box"><div class="spec-label">Áp hút chuẩn</div><div class="spec-val">${escapeHtml(ref.suctionNormal || '—')}</div></div>
+      <div class="spec-box"><div class="spec-label">Áp đẩy chuẩn</div><div class="spec-val">${escapeHtml(ref.dischargeNormal || '—')}</div></div>
+      <div class="spec-box"><div class="spec-label">Áp tĩnh (@30°C)</div><div class="spec-val">${escapeHtml(ref.staticNormal || '—')}</div></div>
+      <div class="spec-box"><div class="spec-label">Dầu / Cách nạp</div><div class="spec-val">${escapeHtml(ref.oil || '—')}</div><div class="spec-sub">${escapeHtml(ref.chargeMode || '')}</div></div>
+      <div class="spec-box"><div class="spec-label">An toàn &amp; GWP</div><div class="spec-val">${gwpText}${glideVal}</div><div class="spec-sub">${escapeHtml(ref.safety || '')}</div></div>
+      <div class="spec-box"><div class="spec-label">Quá nhiệt / Quá lạnh</div><div class="spec-val">SH: ${shSub}</div><div class="spec-sub">SC: ${scSub}</div></div>
     `;
+
+    const shLabel = document.getElementById('shSectionLabel');
+    if (shLabel) {
+      shLabel.textContent = ref.isBlend
+        ? `Tính nhanh Quá nhiệt (Superheat) • tham chiếu Sương (Dew)`
+        : `Tính nhanh Quá nhiệt (Superheat) • chuẩn ${ref.superheat || '5 – 8 °C'}`;
+    }
 
     updatePTSliderValues();
 
+    const activePt = getActivePtMap(ref);
+    const noteEl = document.getElementById('ptTableNote');
+    if (noteEl) {
+      const phaseText = ref.isBlend && ref.ptBubble
+        ? (state.ptPhase === 'bubble' ? 'Điểm sôi (Bubble — Subcooling)' : 'Điểm sương (Dew — Superheat)')
+        : 'Bão hoà (Đơn chất / Cận đẳng phí)';
+      const bandText = ref.category === 'ac'
+        ? ' • Hàng nổi: 4–10°C (dàn lạnh điều hoà)'
+        : (ref.category === 'cold' ? ' • Hàng nổi: -20 đến -5°C (kho lạnh)' : '');
+      noteEl.innerHTML = `<strong>${escapeHtml(state.selectedGas)}</strong> — ${phaseText}${bandText}. Nguồn: CoolProp 7.2.0 / NIST.`;
+    }
+
     const tbody = document.getElementById('ptTableBody');
-    const temps = Object.keys(ref.pt).map(Number).sort((a, b) => a - b);
+    const temps = Object.keys(activePt).map(Number).sort((a, b) => a - b);
     tbody.innerHTML = temps.map(t => {
-      const psi = ref.pt[String(t)];
+      const psi = activePt[String(t)];
       const bar = (psi * 0.0689476).toFixed(2);
       const mpa = (psi * 0.00689476).toFixed(2);
-      const isNormalEvap = t >= 4 && t <= 10;
+      const isHighlight = ref.category === 'ac'
+        ? (t >= 4 && t <= 10)
+        : (ref.category === 'cold' ? (t >= -20 && t <= -5) : false);
+      const vacHtml = psi < 0 ? `<span class="pt-vac-tag">${formatVacuumInHg(psi)}</span>` : '';
       return `
-        <tr class="${isNormalEvap ? 'highlight-row' : ''}">
+        <tr class="${isHighlight ? 'highlight-row' : ''}">
           <td>${t}°C</td>
-          <td>${psi.toFixed(1)}</td>
+          <td>${psi.toFixed(1)}${vacHtml}</td>
           <td>${bar}</td>
           <td>${mpa}</td>
         </tr>
@@ -1356,7 +1584,7 @@
   }
 
   function updatePTSliderValues() {
-    const ref = window.HVAC_REFRIGERANTS[state.selectedGas];
+    const ref = (window.HVAC_REFRIGERANTS || {})[state.selectedGas];
     if (!ref) return;
     const t = Number(state.ptTemp);
     const slider = document.getElementById('ptTempSlider');
@@ -1366,9 +1594,19 @@
       const pct = Math.max(0, Math.min(100, ((t - min) / (max - min)) * 100));
       slider.style.setProperty('--range-pct', `${pct}%`);
     }
-    const psi = interpolatePsi(ref.pt, t);
+    const labelEl = document.getElementById('ptTempLabel');
+    if (labelEl) {
+      labelEl.textContent = ref.isBlend && ref.ptBubble
+        ? (state.ptPhase === 'bubble' ? 'Nhiệt độ bão hòa — Sôi (Bubble) (°C)' : 'Nhiệt độ bão hòa — Sương (Dew) (°C)')
+        : 'Nhiệt độ bão hòa (°C)';
+    }
+    const psi = interpolatePsi(getActivePtMap(ref), t);
     document.getElementById('ptTempDisplay').textContent = `${t} °C`;
     document.getElementById('ptPsiVal').textContent = psi.toFixed(1);
+    const psiSub = document.getElementById('ptPsiSub');
+    if (psiSub) {
+      psiSub.textContent = psi < 0 ? formatVacuumInHg(psi) : '';
+    }
     document.getElementById('ptBarVal').textContent = (psi * 0.0689476).toFixed(2);
     document.getElementById('ptMpaVal').textContent = (psi * 0.00689476).toFixed(2);
     updateSuperheat();
@@ -1383,13 +1621,23 @@
       out.style.color = 'var(--text-muted)';
       return;
     }
+    const ref = (window.HVAC_REFRIGERANTS || {})[state.selectedGas];
+    const [minSh, maxSh] = parseSuperheatRange(ref && ref.superheat);
     const measured = parseFloat(input.value);
-    const sh = measured - Number(state.ptTemp);
-    let status = 'Chuẩn (5–8°C)';
+    const tSat = Number(state.ptTemp);
+    // Superheat luôn tham chiếu điểm sương (Dew) đối với gas hỗn hợp
+    const sh = measured - tSat;
+    let status = `Chuẩn (${minSh}–${maxSh}°C)`;
     let color = 'var(--success)';
-    if (sh < 4) { status = 'Thấp (Nguy cơ ngập lỏng!)'; color = 'var(--danger)'; }
-    else if (sh > 10) { status = 'Cao (Thiếu gas / nghẹt)'; color = 'var(--warning)'; }
-    out.textContent = `${sh.toFixed(1)}°C • ${status}`;
+    if (sh < Math.max(2, minSh - 1.5)) {
+      status = 'Thấp (Nguy cơ ngập lỏng!)';
+      color = 'var(--danger)';
+    } else if (sh > maxSh + 2) {
+      status = 'Cao (Thiếu gas / nghẹt)';
+      color = 'var(--warning)';
+    }
+    const dewNote = (ref && ref.isBlend && state.ptPhase === 'bubble') ? ' (chuyển Dew để chính xác)' : '';
+    out.textContent = `${sh.toFixed(1)}°C • ${status}${dewNote}`;
     out.style.color = color;
   }
 
@@ -1443,7 +1691,7 @@
       const f = getRoomFactorObj(roomInput.value);
       roomInput.value = String(f.btuPerM3);
       renderTriggerBadge('roomTypeTrigger', {
-        icon: '🏠',
+        icon: 'home',
         label: f.label,
         sub: `${f.btuPerM3} BTU/m³`
       });
@@ -1468,7 +1716,7 @@
           Công suất cần: ${neededBtu.toLocaleString('vi-VN')} BTU/h
         </div>
         <div style="font-size:13px;">
-          👉 Khuyên dùng máy: <strong>${recommended.toLocaleString('vi-VN')} BTU (~${hpRec} HP)</strong>
+          Khuyên dùng máy: <strong>${recommended.toLocaleString('vi-VN')} BTU (~${hpRec} HP)</strong>
         </div>
       `;
     }
@@ -1478,7 +1726,7 @@
         value: String(f.btuPerM3),
         label: f.label,
         sub: `Hệ số tải lạnh: ${f.btuPerM3} BTU/m³`,
-        icon: '🏠'
+        icon: 'home'
       }));
       openPickerSheet({
         title: 'Chọn loại không gian',
@@ -1521,13 +1769,13 @@
     }
     containerEl.innerHTML = specs.map(s => {
       const devBadge = s.deviceType && s.deviceType !== 'ac' && s.deviceType !== 'fridge'
-        ? `<span class="sys-tag">${escapeHtml(getDeviceInfo(s.deviceType).icon)} ${escapeHtml(getDeviceInfo(s.deviceType).label)}</span>`
+        ? `<span class="sys-tag icon-inline">${renderIcon(getDeviceInfo(s.deviceType).icon)}<span>${escapeHtml(getDeviceInfo(s.deviceType).label)}</span></span>`
         : '';
       const actions = s.isCustom ? `
         <div class="mini-actions">
           <span class="custom-badge">Tự thêm</span>
-          <button type="button" class="btn-mini" data-edit-sensor="${escapeHtml(s.id)}">✏️ Sửa</button>
-          <button type="button" class="btn-mini danger" data-del-sensor="${escapeHtml(s.id)}">🗑️</button>
+          <button type="button" class="btn-mini btn-icon-inline" data-edit-sensor="${escapeHtml(s.id)}">${uiSvg('edit')}<span>Sửa</span></button>
+          <button type="button" class="btn-mini danger btn-icon-inline" data-del-sensor="${escapeHtml(s.id)}" aria-label="Xóa">${uiSvg('trash')}</button>
         </div>
       ` : '';
       return `
@@ -1567,7 +1815,7 @@
     const customList = state.customSensors || [];
     const formatCustomName = (s) => {
       const bName = s.brandId ? getBrandInfo(s.brandId).name : (s.brandName || 'Hãng khác');
-      return s.isCustom ? `${bName} ★` : bName;
+      return s.isCustom ? `${bName} (tự thêm)` : bName;
     };
 
     // 1. Bảng đầu dò Điều hòa theo hãng
@@ -1653,7 +1901,7 @@
             <tr>
               <td style="text-align:left;font-family:inherit;font-weight:700;color:#A78BFA;">
                 ${escapeHtml(s.brand)}
-                <div style="font-size:10.5px;color:var(--text-secondary);font-weight:600;">${escapeHtml(dev.icon)} ${escapeHtml(dev.label)}</div>
+                <div class="icon-inline" style="font-size:10.5px;color:var(--text-secondary);font-weight:600;">${renderIcon(dev.icon)}<span>${escapeHtml(dev.label)}</span></div>
               </td>
               <td>${escapeHtml(s.col1 || '—')}</td>
               <td>${escapeHtml(s.col2 || '—')}</td>
@@ -1693,12 +1941,12 @@
       actionsEl.innerHTML = '';
       items = state.favorites.map(findCodeById).filter(Boolean);
       if (!items.length) {
-        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">★</div><p>Chưa có mã lỗi yêu thích nào.</p><p style="font-size:13px;margin-top:5px;">Mở bất kỳ mã lỗi nào và bấm "Yêu thích" để lưu lại dùng nhanh.</p></div>`;
+        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">${uiSvg('star', 'ui-svg ui-svg-lg')}</div><p>Chưa có mã lỗi yêu thích nào.</p><p style="font-size:13px;margin-top:5px;">Mở bất kỳ mã lỗi nào và bấm "Yêu thích" để lưu lại dùng nhanh.</p></div>`;
         return;
       }
     } else if (state.activeNotebookSub === 'history') {
       actionsEl.innerHTML = state.history.length
-        ? `<button class="btn btn-danger btn-block" id="btnClearHistory">🗑️ Xóa lịch sử tra cứu (${state.history.length})</button>`
+        ? `<button class="btn btn-danger btn-block btn-icon-inline" id="btnClearHistory">${uiSvg('trash')}<span>Xóa lịch sử tra cứu (${state.history.length})</span></button>`
         : '';
       const clrBtn = document.getElementById('btnClearHistory');
       if (clrBtn) {
@@ -1712,20 +1960,23 @@
       }
       items = state.history.map(findCodeById).filter(Boolean);
       if (!items.length) {
-        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🕒</div><p>Lịch sử tra cứu trống.</p></div>`;
+        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">${uiSvg('clock', 'ui-svg ui-svg-lg')}</div><p>Lịch sử tra cứu trống.</p></div>`;
         return;
       }
+    } else if (state.activeNotebookSub === 'tips') {
+      renderTipsSection(actionsEl, listEl);
+      return;
     } else {
       actionsEl.innerHTML = `
         <button class="btn btn-primary" style="flex:1;" id="btnAddCustomFromTab">＋ Thêm mã lỗi mới</button>
-        <button class="btn btn-secondary" id="btnOpenBackupFromTab">📲 QR Sao lưu</button>
+        <button class="btn btn-secondary btn-icon-inline" id="btnOpenBackupFromTab">${uiSvg('qr')}<span>QR Sao lưu</span></button>
       `;
       document.getElementById('btnAddCustomFromTab').addEventListener('click', () => openCustomCodeModal(null));
       document.getElementById('btnOpenBackupFromTab').addEventListener('click', () => openBackupModal('export'));
 
       items = state.customCodes.map(c => ({ ...c, deviceType: inferDeviceType(c) }));
       if (!items.length) {
-        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">🛠️</div><p>Bạn chưa tự thêm mã lỗi riêng nào.</p><p style="font-size:13px;margin-top:5px;">Lưu lại các mã lỗi hiếm gặp ngoài công trường để tra cứu lại chỉ trong 1 giây!</p></div>`;
+        listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">${uiSvg('wrench', 'ui-svg ui-svg-lg')}</div><p>Bạn chưa tự thêm mã lỗi riêng nào.</p><p style="font-size:13px;margin-top:5px;">Lưu lại các mã lỗi hiếm gặp ngoài công trường để tra cứu lại chỉ trong 1 giây!</p></div>`;
         return;
       }
     }
@@ -1734,13 +1985,218 @@
     bindCardClicks(listEl);
   }
 
+  function getAllTips() {
+    const builtIn = Array.isArray(window.HVAC_TIPS) ? window.HVAC_TIPS : [];
+    const custom = Array.isArray(state.customTips) ? state.customTips.map(t => ({ ...t, isCustom: true })) : [];
+    return [...custom, ...builtIn];
+  }
+
+  function openTipModal(tipObj) {
+    const form = document.getElementById('tipForm');
+    if (!form) return;
+    form.reset();
+    const isEdit = !!(tipObj && tipObj.id);
+    document.getElementById('tipModalTitle').textContent = isEdit ? 'Chỉnh sửa mẹo hay' : 'Thêm mẹo hay mới';
+    document.getElementById('tfId').value = isEdit ? tipObj.id : '';
+    document.getElementById('tfCategory').value = isEdit ? (tipObj.category || 'ac') : (state.activeTipCategory !== 'all' ? state.activeTipCategory : 'ac');
+    document.getElementById('tfTitle').value = isEdit ? (tipObj.title || '') : '';
+    document.getElementById('tfSummary').value = isEdit ? (tipObj.summary || '') : '';
+    document.getElementById('tfSteps').value = isEdit ? (tipObj.steps || []).join('\n') : '';
+    document.getElementById('tfNote').value = isEdit ? (tipObj.note || '') : '';
+    document.getElementById('tfTags').value = isEdit ? (tipObj.tags || []).join(', ') : '';
+    openModal('tipModal');
+  }
+
+  function handleTipFormSubmit(e) {
+    e.preventDefault();
+    const title = document.getElementById('tfTitle').value.trim();
+    const stepsRaw = document.getElementById('tfSteps').value;
+    const steps = stepsRaw.split('\n').map(x => x.trim()).filter(Boolean);
+    if (!title || !steps.length) {
+      showToast('Vui lòng nhập tiêu đề và ít nhất 1 bước thực hiện');
+      return;
+    }
+    const editId = document.getElementById('tfId').value.trim();
+    const tipObj = {
+      id: editId || `custom_tip_${Date.now().toString(36)}`,
+      category: document.getElementById('tfCategory').value || 'ac',
+      title,
+      summary: document.getElementById('tfSummary').value.trim(),
+      steps,
+      note: document.getElementById('tfNote').value.trim(),
+      tags: document.getElementById('tfTags').value.split(',').map(x => x.trim()).filter(Boolean),
+      isCustom: true
+    };
+    if (editId) {
+      state.customTips = (state.customTips || []).map(x => x.id === editId ? tipObj : x);
+    } else {
+      state.customTips = [tipObj, ...(state.customTips || [])];
+    }
+    state.openTipId = tipObj.id;
+    saveJSON(STORAGE_KEYS.CUSTOM_TIPS, state.customTips);
+    closeModal('tipModal');
+    renderNotebook();
+    showToast(editId ? 'Đã cập nhật mẹo hay' : 'Đã thêm mẹo hay mới');
+    nativeVibrate();
+  }
+
+  function renderTipsSection(actionsEl, listEl) {
+    const tips = getAllTips();
+    const cats = Array.isArray(window.HVAC_TIP_CATEGORIES)
+      ? window.HVAC_TIP_CATEGORIES
+      : [{ id: 'all', label: 'Tất cả' }];
+
+    actionsEl.innerHTML = `
+      <div class="tips-toolbar">
+        <div class="tips-search-row">
+          <div class="tips-search-wrap">
+            ${uiSvg('search', 'ui-svg ui-svg-xs tips-search-icon')}
+            <input type="search" id="tipsSearchInput" class="form-control tips-search-input" placeholder="Tìm mẹo sửa chữa, từ khoá..." value="${escapeHtml(state.tipQuery || '')}" />
+          </div>
+          <button type="button" class="btn btn-primary btn-icon-inline tips-add-btn" id="btnAddTipFromTab">
+            ${uiSvg('plus')}<span>Thêm mẹo</span>
+          </button>
+        </div>
+        <div class="tips-cat-tabs" id="tipsCatTabs">
+          ${cats.map(c => {
+            const count = c.id === 'all' ? tips.length : tips.filter(t => t.category === c.id).length;
+            return `<button type="button" class="tips-cat-tab ${state.activeTipCategory === c.id ? 'active' : ''}" data-tip-cat="${escapeHtml(c.id)}">${escapeHtml(c.label)} (${count})</button>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+
+    const addBtn = document.getElementById('btnAddTipFromTab');
+    if (addBtn) addBtn.addEventListener('click', () => openTipModal(null));
+
+    const searchInput = document.getElementById('tipsSearchInput');
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        state.tipQuery = searchInput.value;
+        renderTipsList(listEl, tips, cats);
+      });
+    }
+
+    const tabsWrap = document.getElementById('tipsCatTabs');
+    if (tabsWrap) {
+      tabsWrap.querySelectorAll('.tips-cat-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTipCategory = btn.dataset.tipCat;
+          tabsWrap.querySelectorAll('.tips-cat-tab').forEach(b => b.classList.toggle('active', b === btn));
+          renderTipsList(listEl, tips, cats);
+        });
+      });
+    }
+
+    renderTipsList(listEl, tips, cats);
+  }
+
+  function renderTipsList(listEl, tips, cats) {
+    const catMap = {};
+    cats.forEach(c => { catMap[c.id] = c.label; });
+    const q = normalizeVi(state.tipQuery || '');
+
+    const filtered = tips.filter(t => {
+      if (state.activeTipCategory !== 'all' && t.category !== state.activeTipCategory) return false;
+      if (!q) return true;
+      const hay = normalizeVi(`${t.title} ${t.summary || ''} ${(t.steps || []).join(' ')} ${t.note || ''} ${(t.tags || []).join(' ')}`);
+      return hay.includes(q);
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="empty-state"><p>Không tìm thấy mẹo phù hợp với từ khoá "${escapeHtml(state.tipQuery)}".</p></div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(t => {
+      const isOpen = state.openTipId === t.id;
+      const catLabel = catMap[t.category] || 'Kinh nghiệm';
+      return `
+        <article class="tip-card ${isOpen ? 'open' : ''}" data-tip-id="${escapeHtml(t.id)}">
+          <button type="button" class="tip-card-head" aria-expanded="${isOpen ? 'true' : 'false'}">
+            <div class="tip-card-head-main">
+              <div class="tip-badge-row">
+                <span class="tip-cat-badge cat-${escapeHtml(t.category)}">${escapeHtml(catLabel)}</span>
+                ${t.isCustom ? '<span class="custom-badge">Tự thêm</span>' : ''}
+              </div>
+              <span class="tip-card-title">${escapeHtml(t.title)}</span>
+              ${t.summary ? `<span class="tip-card-summary">${escapeHtml(t.summary)}</span>` : ''}
+            </div>
+            <span class="tip-chevron" aria-hidden="true">${uiSvg('chevronDown')}</span>
+          </button>
+          ${isOpen ? `
+            <div class="tip-card-body">
+              <ol class="tip-steps">
+                ${(t.steps || []).map(st => `<li>${escapeHtml(st)}</li>`).join('')}
+              </ol>
+              ${t.note ? `<div class="tip-note-box"><strong>Lưu ý:</strong> ${escapeHtml(t.note)}</div>` : ''}
+              <div class="tip-card-foot">
+                ${t.isCustom ? `
+                  <button type="button" class="tip-copy-btn" data-edit-tip="${escapeHtml(t.id)}">${uiSvg('edit')}<span>Sửa</span></button>
+                  <button type="button" class="tip-copy-btn danger" data-del-tip="${escapeHtml(t.id)}">${uiSvg('trash')}<span>Xóa</span></button>
+                ` : ''}
+                <button type="button" class="tip-copy-btn" data-copy-tip="${escapeHtml(t.id)}">${uiSvg('copy')}<span>Sao chép</span></button>
+              </div>
+            </div>
+          ` : ''}
+        </article>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('.tip-card-head').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const card = btn.closest('.tip-card');
+        const id = card ? card.dataset.tipId : null;
+        state.openTipId = (state.openTipId === id) ? null : id;
+        renderTipsList(listEl, tips, cats);
+      });
+    });
+
+    listEl.querySelectorAll('[data-edit-tip]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const found = (state.customTips || []).find(x => x.id === btn.dataset.editTip);
+        if (found) openTipModal(found);
+      });
+    });
+
+    listEl.querySelectorAll('[data-del-tip]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const found = (state.customTips || []).find(x => x.id === btn.dataset.delTip);
+        if (found && confirm(`Xóa mẹo tự thêm "${found.title}"?`)) {
+          state.customTips = (state.customTips || []).filter(x => x.id !== found.id);
+          if (state.openTipId === found.id) state.openTipId = null;
+          saveJSON(STORAGE_KEYS.CUSTOM_TIPS, state.customTips);
+          renderNotebook();
+          showToast('Đã xóa mẹo hay');
+        }
+      });
+    });
+
+    listEl.querySelectorAll('[data-copy-tip]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const t = tips.find(x => x.id === btn.dataset.copyTip);
+        if (!t) return;
+        const text = [
+          `[${catMap[t.category] || 'Mẹo hay'}] ${t.title}`,
+          t.summary || '',
+          ...(t.steps || []).map((st, idx) => `${idx + 1}. ${st}`),
+          t.note ? `Lưu ý: ${t.note}` : ''
+        ].filter(Boolean).join('\n');
+        nativeCopy(text, 'Đã sao chép mẹo sửa chữa');
+      });
+    });
+  }
+
   // ==================== CUSTOM BOTTOM-SHEET PICKER ENGINE ====================
   function renderTriggerBadge(triggerId, { icon, color, label, sub }) {
     const btn = document.getElementById(triggerId);
     if (!btn) return;
     const badgeContent = color
       ? `<span class="picker-dot" style="background:${color}"></span>`
-      : escapeHtml(icon || '⚙️');
+      : renderIcon(icon || 'gear');
     btn.innerHTML = `
       <div class="picker-trigger-left">
         <span class="picker-badge">${badgeContent}</span>
@@ -1749,7 +2205,7 @@
           ${sub ? `<span class="picker-sub">${escapeHtml(sub)}</span>` : ''}
         </div>
       </div>
-      <span class="picker-chevron">▾</span>
+      <span class="picker-chevron">${uiSvg('chevronDown')}</span>
     `;
   }
 
@@ -1800,7 +2256,7 @@
         const isSel = String(o.value) === String(selectedValue);
         const iconHtml = o.color
           ? `<span class="picker-dot" style="background:${o.color}"></span>`
-          : escapeHtml(o.icon || '•');
+          : renderIcon(o.icon || 'wrench', 'ui-svg ui-svg-sm');
         return `
           <button type="button" class="picker-option ${isSel ? 'selected' : ''}" data-opt-val="${escapeHtml(o.value)}">
             <div class="picker-option-left">
@@ -1813,7 +2269,7 @@
                 ${o.sub ? `<div class="picker-option-sub">${escapeHtml(o.sub)}</div>` : ''}
               </div>
             </div>
-            <span class="picker-check">✓</span>
+            <span class="picker-check">${uiSvg('check')}</span>
           </button>
         `;
       }).join('');
@@ -1908,8 +2364,8 @@
       : ['ac', 'washer', 'fridge']);
     const devGroup = document.getElementById('bfDevicesGroup');
     devGroup.innerHTML = getDeviceList().map(d => `
-      <button type="button" class="multi-chip ${activeDevs.has(d.id) ? 'active' : ''}" data-dev-id="${escapeHtml(d.id)}">
-        ${escapeHtml(d.icon)} ${escapeHtml(d.label)}
+      <button type="button" class="multi-chip btn-icon-inline ${activeDevs.has(d.id) ? 'active' : ''}" data-dev-id="${escapeHtml(d.id)}">
+        ${renderIcon(d.icon)}<span>${escapeHtml(d.label)}</span>
       </button>
     `).join('');
     devGroup.querySelectorAll('.multi-chip').forEach(btn => {
@@ -1952,7 +2408,7 @@
     renderBrandChips();
     renderBrandsGrid();
     renderCodeList();
-    showToast(`💾 Đã lưu hãng ${brandObj.name}`);
+    showToast(`Đã lưu hãng ${brandObj.name}`);
     nativeVibrate();
 
     if (onBrandSavedCallback) {
@@ -1972,7 +2428,7 @@
     document.getElementById('dfIcon').value = activeIcon;
     const iconWrap = document.getElementById('dfIconSwatches');
     iconWrap.innerHTML = DEVICE_ICON_PALETTE.map(ic =>
-      `<button type="button" class="emoji-swatch ${ic === activeIcon ? 'active' : ''}" data-icon="${ic}">${ic}</button>`
+      `<button type="button" class="emoji-swatch ${ic === activeIcon ? 'active' : ''}" data-icon="${ic}" aria-label="${ic}">${renderIcon(ic, 'ui-svg ui-svg-sm')}</button>`
     ).join('');
     iconWrap.querySelectorAll('.emoji-swatch').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2007,7 +2463,7 @@
     const devObj = {
       id: `custom_dev_${slug}_${Date.now().toString(36)}`,
       label,
-      icon: document.getElementById('dfIcon').value || '🔧',
+      icon: document.getElementById('dfIcon').value || 'wrench',
       color: document.getElementById('dfColor').value || '#06B6D4',
       isCustom: true
     };
@@ -2015,7 +2471,7 @@
     saveJSON(STORAGE_KEYS.CUSTOM_DEVICES, state.customDevices);
     closeModal('deviceModal');
     renderDeviceFilters();
-    showToast(`💾 Đã thêm loại thiết bị "${devObj.label}"`);
+    showToast(`Đã thêm loại thiết bị "${devObj.label}"`);
     nativeVibrate();
 
     if (onDeviceSavedCallback) {
@@ -2137,7 +2593,7 @@
     closeModal('sensorModal');
     renderNTCTable();
     switchNtcTab(devId === 'ac' ? 'ac' : (devId === 'fridge' ? 'fridge' : 'other'));
-    showToast(`💾 Đã lưu trị số cảm biến ${brandObj.name}`);
+    showToast(`Đã lưu trị số cảm biến ${brandObj.name}`);
     nativeVibrate();
   }
 
@@ -2245,7 +2701,7 @@
     renderCodeList();
     renderNotebook();
     renderHomeRecent();
-    showToast(`💾 Đã lưu mã lỗi ${newItem.code}`);
+    showToast(`Đã lưu mã lỗi ${newItem.code}`);
     nativeVibrate();
   }
 
@@ -2271,6 +2727,7 @@
       b: state.customBrands || [],
       d: state.customDevices || [],
       s: state.customSensors || [],
+      t: state.customTips || [],
       n: state.notes || {},
       f: state.favorites || []
     };
@@ -2282,9 +2739,10 @@
     const b = Array.isArray(raw.b) ? raw.b : (Array.isArray(raw.customBrands) ? raw.customBrands : []);
     const d = Array.isArray(raw.d) ? raw.d : (Array.isArray(raw.customDevices) ? raw.customDevices : []);
     const s = Array.isArray(raw.s) ? raw.s : (Array.isArray(raw.customSensors) ? raw.customSensors : []);
+    const t = Array.isArray(raw.t) ? raw.t : (Array.isArray(raw.customTips) ? raw.customTips : []);
     const n = (raw.n && typeof raw.n === 'object') ? raw.n : ((raw.notes && typeof raw.notes === 'object') ? raw.notes : {});
     const f = Array.isArray(raw.f) ? raw.f : (Array.isArray(raw.favorites) ? raw.favorites : []);
-    return { customCodes: c, customBrands: b, customDevices: d, customSensors: s, notes: n, favorites: f };
+    return { customCodes: c, customBrands: b, customDevices: d, customSensors: s, customTips: t, notes: n, favorites: f };
   }
 
   function uint8ToBase64Url(bytes) {
@@ -2447,7 +2905,7 @@
       if (got < total) {
         backupRuntime.pendingRestoreObj = null;
         prevEl.style.display = 'block';
-        prevEl.innerHTML = `📦 Đã nhận phần <strong>${got}/${total}</strong>. Hãy quét hoặc dán tiếp các phần còn lại!`;
+        prevEl.innerHTML = `Đã nhận phần <strong>${got}/${total}</strong>. Hãy quét hoặc dán tiếp các phần còn lại!`;
         return;
       }
       let assembled = '';
@@ -2460,11 +2918,11 @@
       if (!parsed) throw new Error('Không nhận diện được định dạng sao lưu');
       backupRuntime.pendingRestoreObj = parsed;
       prevEl.style.display = 'block';
-      prevEl.innerHTML = `✅ <strong>Dữ liệu hợp lệ:</strong> ${parsed.customCodes.length} mã lỗi • ${parsed.customBrands.length} hãng • ${parsed.customDevices.length} thiết bị • ${parsed.customSensors.length} đầu dò • ${Object.keys(parsed.notes).length} ghi chú • ${parsed.favorites.length} yêu thích.`;
+      prevEl.innerHTML = `<strong>Dữ liệu hợp lệ:</strong> ${parsed.customCodes.length} mã lỗi • ${parsed.customBrands.length} hãng • ${parsed.customDevices.length} thiết bị • ${parsed.customSensors.length} đầu dò • ${(parsed.customTips || []).length} mẹo • ${Object.keys(parsed.notes).length} ghi chú • ${parsed.favorites.length} yêu thích.`;
     } catch (err) {
       backupRuntime.pendingRestoreObj = null;
       prevEl.style.display = 'block';
-      prevEl.innerHTML = `⚠️ ${escapeHtml(err.message || 'Mã sao lưu hoặc JSON không hợp lệ')}`;
+      prevEl.innerHTML = `️ ${escapeHtml(err.message || 'Mã sao lưu hoặc JSON không hợp lệ')}`;
     }
   }
 
@@ -2495,7 +2953,7 @@
             nativeVibrate();
             if (backupRuntime.pendingRestoreObj) {
               stopQrCamera();
-              showToast('✅ Đã đọc xong mã QR sao lưu!');
+              showToast('Đã đọc xong mã QR sao lưu!');
             } else if (backupRuntime.multiTotal > 1) {
               hint.textContent = `Đã quét ${Object.keys(backupRuntime.multiParts).length}/${backupRuntime.multiTotal} — đưa tiếp phần kế...`;
             }
@@ -2522,6 +2980,7 @@
       state.customBrands = parsed.customBrands;
       state.customDevices = parsed.customDevices;
       state.customSensors = parsed.customSensors;
+      state.customTips = parsed.customTips || [];
       state.notes = parsed.notes;
       state.favorites = parsed.favorites;
     } else {
@@ -2529,6 +2988,7 @@
       state.customBrands = mergeById(state.customBrands, parsed.customBrands);
       state.customDevices = mergeById(state.customDevices, parsed.customDevices);
       state.customSensors = mergeById(state.customSensors, parsed.customSensors);
+      state.customTips = mergeById(state.customTips || [], parsed.customTips || []);
       state.notes = { ...(state.notes || {}), ...(parsed.notes || {}) };
       state.favorites = Array.from(new Set([...(parsed.favorites || []), ...(state.favorites || [])]));
     }
@@ -2537,6 +2997,7 @@
     saveJSON(STORAGE_KEYS.CUSTOM_BRANDS, state.customBrands);
     saveJSON(STORAGE_KEYS.CUSTOM_DEVICES, state.customDevices);
     saveJSON(STORAGE_KEYS.CUSTOM_SENSORS, state.customSensors);
+    saveJSON(STORAGE_KEYS.CUSTOM_TIPS, state.customTips);
     saveJSON(STORAGE_KEYS.NOTES, state.notes);
     saveJSON(STORAGE_KEYS.FAVORITES, state.favorites);
 
@@ -2652,7 +3113,7 @@
     if (toggleRemoteGuideBtn) {
       toggleRemoteGuideBtn.addEventListener('click', () => {
         state.remoteGuideOpen = !state.remoteGuideOpen;
-        toggleRemoteGuideBtn.textContent = state.remoteGuideOpen ? '✕ Ẩn hướng dẫn' : '📖 Cách cài đặt';
+        toggleRemoteGuideBtn.textContent = state.remoteGuideOpen ? 'Ẩn hướng dẫn' : 'Cách cài đặt';
         renderRemoteGuide();
       });
     }
@@ -2678,7 +3139,7 @@
     bindClick('btnHomeQuickBlinkIcon', () => goToDeviceCategory('all', true));
     bindClick('btnHomeSeeAllHistory', () => {
       state.activeNotebookSub = 'history';
-      document.querySelectorAll('.sub-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === 'history'));
+      document.querySelectorAll('#notebookSubTabs .sub-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === 'history'));
       switchTab('notebook');
     });
 
@@ -2788,10 +3249,10 @@
     document.getElementById('shMeasuredTemp').addEventListener('input', updateSuperheat);
 
     // Notebook sub-tabs
-    document.querySelectorAll('.sub-tab-btn').forEach(btn => {
+    document.querySelectorAll('#notebookSubTabs .sub-tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         state.activeNotebookSub = btn.dataset.sub;
-        document.querySelectorAll('.sub-tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('#notebookSubTabs .sub-tab-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         renderNotebook();
       });
@@ -2805,6 +3266,11 @@
     document.getElementById('sensorForm').addEventListener('submit', handleSensorFormSubmit);
     document.getElementById('brandForm').addEventListener('submit', handleBrandFormSubmit);
     document.getElementById('deviceForm').addEventListener('submit', handleDeviceFormSubmit);
+    const tipForm = document.getElementById('tipForm');
+    if (tipForm) tipForm.addEventListener('submit', handleTipFormSubmit);
+    bindClick('btnCloseTipModal', () => closeModal('tipModal'));
+    const tipModalEl = document.getElementById('tipModal');
+    if (tipModalEl) tipModalEl.addEventListener('click', (e) => { if (e.target === tipModalEl) closeModal('tipModal'); });
 
     // Inline Quick-Add Buttons inside Modals
     document.getElementById('btnQuickAddDeviceFromCode').addEventListener('click', () => {
@@ -2910,7 +3376,7 @@
           value: key,
           label: s.label,
           color: s.color,
-          sub: `${d.icon} ${d.label}`
+          sub: d.label
         };
       });
       openPickerSheet({
@@ -2999,6 +3465,7 @@
         customBrands: state.customBrands,
         customDevices: state.customDevices,
         customSensors: state.customSensors,
+        customTips: state.customTips || [],
         notes: state.notes,
         favorites: state.favorites
       }, null, 2);
@@ -3108,7 +3575,7 @@
         try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_) {}
       }
       closeModal('backupModal');
-      showToast('✅ Đã phục hồi toàn bộ dữ liệu thành công!');
+      showToast('Đã phục hồi toàn bộ dữ liệu thành công!');
     });
 
     // Drawer Footer: Feedback (mailto duyhien94k@gmail.com) & User Guide
@@ -3140,11 +3607,11 @@
     });
     document.getElementById('fbTopicTrigger').addEventListener('click', () => {
       const opts = [
-        { value: 'Bổ sung mã lỗi mới', label: 'Bổ sung mã lỗi mới', icon: '📌', sub: 'Gửi thêm mã lỗi còn thiếu cho hãng' },
-        { value: 'Bổ sung trị số đầu dò / cảm biến', label: 'Bổ sung trị số đầu dò / cảm biến', icon: '🎛️', sub: 'Thông số NTC thực tế theo hãng' },
-        { value: 'Báo lỗi sai thông tin / hiển thị', label: 'Báo lỗi sai thông tin / hiển thị', icon: '⚠️', sub: 'Sửa nội dung mã lỗi chưa chuẩn' },
-        { value: 'Đề xuất tính năng mới', label: 'Đề xuất tính năng mới', icon: '💡', sub: 'Ý tưởng nâng cấp ứng dụng' },
-        { value: 'Liên hệ khác', label: 'Liên hệ khác', icon: '✉️', sub: 'Trao đổi trực tiếp với tác giả' }
+        { value: 'Bổ sung mã lỗi mới', label: 'Bổ sung mã lỗi mới', icon: 'pin', sub: 'Gửi thêm mã lỗi còn thiếu cho hãng' },
+        { value: 'Bổ sung trị số đầu dò / cảm biến', label: 'Bổ sung trị số đầu dò / cảm biến', icon: 'sliders', sub: 'Thông số NTC thực tế theo hãng' },
+        { value: 'Báo lỗi sai thông tin / hiển thị', label: 'Báo lỗi sai thông tin / hiển thị', icon: 'alert', sub: 'Sửa nội dung mã lỗi chưa chuẩn' },
+        { value: 'Đề xuất tính năng mới', label: 'Đề xuất tính năng mới', icon: 'lightbulb', sub: 'Ý tưởng nâng cấp ứng dụng' },
+        { value: 'Liên hệ khác', label: 'Liên hệ khác', icon: 'mail', sub: 'Trao đổi trực tiếp với tác giả' }
       ];
       openPickerSheet({
         title: 'Chọn chủ đề góp ý',
@@ -3169,14 +3636,14 @@
         const ok = window.AndroidBridge.openEmail(FEEDBACK_EMAIL, subject, body);
         if (ok) {
           closeModal('feedbackModal');
-          showToast('📧 Đang mở ứng dụng Email...');
+          showToast('Đang mở ứng dụng Email...');
           return;
         }
       }
       const mailtoUrl = `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       window.location.href = mailtoUrl;
       closeModal('feedbackModal');
-      showToast(`📧 Đang mở trình gửi mail tới ${FEEDBACK_EMAIL}`);
+      showToast(`Đang mở trình gửi mail tới ${FEEDBACK_EMAIL}`);
     });
 
     document.getElementById('btnCopyFeedback').addEventListener('click', () => {
@@ -3321,12 +3788,12 @@
       if (updateState.updateMode === 'ota') {
         const numPct = Number(pct) || 0;
         const stage = numPct >= 100
-          ? '✅ Cập nhật xong! Đang khởi động lại giao diện...'
-          : (numPct >= 86 ? '📦 Đang giải nén & áp dụng bản mới...' : '⚡ Đang tải gói cập nhật nhanh...');
+          ? 'Cập nhật xong! Đang khởi động lại giao diện...'
+          : (numPct >= 86 ? 'Đang giải nén & áp dụng bản mới...': 'Đang tải gói cập nhật nhanh...');
         setCarProgress(pct, downloaded, total, stage);
         return;
       }
-      setCarProgress(pct, downloaded, total, '🚗 Đang tải bản cập nhật trong app...');
+      setCarProgress(pct, downloaded, total, 'Đang tải bản cập nhật trong app...');
     };
 
     window.__onApkDownloadComplete = function (ok, info) {
@@ -3337,7 +3804,7 @@
 
       if (ok && info === 'ota_applied') {
         updateState.downloadedReady = false;
-        setCarProgress(100, 1, 1, '✅ Cập nhật thành công! Đang tải lại giao diện mới...');
+        setCarProgress(100, 1, 1, 'Cập nhật thành công! Đang tải lại giao diện mới...');
         const bytesEl = document.getElementById('updProgressBytes');
         if (bytesEl) bytesEl.textContent = 'Không cần cài lại APK • Dữ liệu cá nhân vẫn giữ nguyên';
         if (confirmBtn) {
@@ -3347,28 +3814,28 @@
         if (skipBtn) skipBtn.disabled = true;
       } else if (ok && info === 'installing') {
         updateState.downloadedReady = true;
-        setCarProgress(100, 1, 1, '✅ Tải xong! Đang mở trình cài đặt APK...');
+        setCarProgress(100, 1, 1, 'Tải xong! Đang mở trình cài đặt APK...');
         const bytesEl = document.getElementById('updProgressBytes');
         if (bytesEl) bytesEl.textContent = 'Nhấn "Cài đặt" trên hộp thoại Android để hoàn tất';
         if (confirmBtn) {
           confirmBtn.disabled = false;
-          confirmBtn.textContent = '📲 Cài đặt ngay';
+          confirmBtn.textContent = 'Cài đặt ngay';
         }
       } else if (ok && info === 'need_install_permission') {
         updateState.downloadedReady = true;
-        setCarProgress(100, 1, 1, '⚙️ Cần cấp quyền cài đặt 1 lần cho Sổ Tay HVAC');
+        setCarProgress(100, 1, 1, '️ Cần cấp quyền cài đặt 1 lần cho Sổ Tay HVAC');
         const bytesEl = document.getElementById('updProgressBytes');
         if (bytesEl) bytesEl.textContent = 'Bật "Cho phép từ nguồn này" rồi quay lại app để tự cài';
         if (confirmBtn) {
           confirmBtn.disabled = false;
-          confirmBtn.textContent = '📲 Cài đặt ngay';
+          confirmBtn.textContent = 'Cài đặt ngay';
         }
       } else {
         updateState.downloadedReady = false;
-        setCarProgress(0, 0, 0, '⚠️ Cập nhật thất bại: ' + (info || 'Vui lòng thử lại'));
+        setCarProgress(0, 0, 0, '️ Cập nhật thất bại: '+ (info || 'Vui lòng thử lại'));
         if (confirmBtn) {
           confirmBtn.disabled = false;
-          confirmBtn.textContent = updateState.updateMode === 'ota' ? '⚡ Thử cập nhật lại' : '⬇️ Thử tải lại';
+          confirmBtn.textContent = updateState.updateMode === 'ota'? 'Thử cập nhật lại': '️ Thử tải lại';
         }
       }
     };
@@ -3403,14 +3870,14 @@
         skipBtn.textContent = 'Đóng';
         confirmBtn.style.display = '';
         if (isNative && mode === 'ota') {
-          confirmBtn.textContent = '⚡ Cập nhật nhanh';
-          hintBox.innerHTML = '💡 <strong>Cập nhật trực tiếp trong ứng dụng</strong> (không cần tải hay cài lại file APK). Toàn bộ sổ tay, ghi chú và mã tự thêm được giữ nguyên.';
+          confirmBtn.textContent = 'Cập nhật nhanh';
+          hintBox.innerHTML = '<strong>Cập nhật trực tiếp trong ứng dụng</strong> (không cần tải hay cài lại file APK). Toàn bộ sổ tay, ghi chú và mã tự thêm được giữ nguyên.';
         } else if (isNative) {
-          confirmBtn.textContent = '⬇️ Cập nhật APK';
-          hintBox.innerHTML = '💡 Bản này có nâng cấp nhân ứng dụng Android — chọn <strong>Cập nhật APK</strong> để tải và cài đè. Dữ liệu cá nhân vẫn được giữ nguyên.';
+          confirmBtn.textContent = '️ Cập nhật APK';
+          hintBox.innerHTML = 'Bản này có nâng cấp nhân ứng dụng Android — chọn <strong>Cập nhật APK</strong> để tải và cài đè. Dữ liệu cá nhân vẫn được giữ nguyên.';
         } else {
-          confirmBtn.textContent = '🔄 Cập nhật ngay';
-          hintBox.innerHTML = '💡 Chọn <strong>Cập nhật ngay</strong> để làm mới bộ nhớ đệm Offline PWA lên phiên bản mới nhất.';
+          confirmBtn.textContent = 'Cập nhật ngay';
+          hintBox.innerHTML = 'Chọn <strong>Cập nhật ngay</strong> để làm mới bộ nhớ đệm Offline PWA lên phiên bản mới nhất.';
         }
       } else {
         badge.textContent = isOfflineOrError ? 'THÔNG TIN' : 'MỚI NHẤT';
@@ -3418,7 +3885,7 @@
         skipBtn.style.display = 'none';
         confirmBtn.style.display = '';
         confirmBtn.textContent = 'Đóng';
-        hintBox.innerHTML = '💡 Ứng dụng sẽ tự động kiểm tra bản mới khi có mạng và chỉ hỏi bạn 1 lần cho mỗi bản cập nhật.';
+        hintBox.innerHTML = 'Ứng dụng sẽ tự động kiểm tra bản mới khi có mạng và chỉ hỏi bạn 1 lần cho mỗi bản cập nhật.';
       }
 
       const listEl = document.getElementById('updChangelogList');
@@ -3568,7 +4035,7 @@
             latestVer: '',
             hasUpdate: false,
             isOfflineOrError: true,
-            statusText: '📡 Thiết bị đang offline — chưa thể kiểm tra bản mới trên máy chủ.',
+            statusText: 'Thiết bị đang offline — chưa thể kiểm tra bản mới trên máy chủ.',
             changelog: localChangelog
           });
           openModal('updateModal');
@@ -3625,7 +4092,7 @@
               hasUpdate: true,
               isOfflineOrError: false,
               updateMode: newMode,
-              statusText: `🎉 Phát hiện phiên bản mới v${remote.latestVer} (hiện tại v${currentVer}).`,
+              statusText: `Phát hiện phiên bản mới v${remote.latestVer} (hiện tại v${currentVer}).`,
               changelog: remote.changelog
             });
             openModal('updateModal');
@@ -3637,7 +4104,7 @@
             hasUpdate: false,
             isOfflineOrError: false,
             updateMode: newMode,
-            statusText: `✅ Bạn đang dùng phiên bản mới nhất (v${currentVer}).`,
+            statusText: `Bạn đang dùng phiên bản mới nhất (v${currentVer}).`,
             changelog: localChangelog
           });
           openModal('updateModal');
@@ -3650,7 +4117,7 @@
             latestVer: '',
             hasUpdate: false,
             isOfflineOrError: true,
-            statusText: '⚠️ Không kết nối được máy chủ cập nhật lúc này. Vui lòng thử lại sau.',
+            statusText: '️ Không kết nối được máy chủ cập nhật lúc này. Vui lòng thử lại sau.',
             changelog: localChangelog
           });
           openModal('updateModal');
@@ -3713,7 +4180,7 @@
             confirmBtn.disabled = true;
             confirmBtn.textContent = 'Đang cập nhật...';
           }
-          setCarProgress(5, 0, 0, '⚡ Đang kết nối máy chủ cập nhật nhanh...');
+          setCarProgress(5, 0, 0, 'Đang kết nối máy chủ cập nhật nhanh...');
           const started = window.AndroidBridge.downloadAndApplyOta(
             updateState.otaUrl,
             updateState.latestVer || '',
@@ -3737,7 +4204,7 @@
             confirmBtn.disabled = true;
             confirmBtn.textContent = 'Đang tải...';
           }
-          setCarProgress(2, 0, 0, '🚗 Đang chuẩn bị tải bản cập nhật...');
+          setCarProgress(2, 0, 0, 'Đang chuẩn bị tải bản cập nhật...');
           const started = window.AndroidBridge.downloadAndInstallApk(apkUrl);
           if (!started) {
             window.__onApkDownloadComplete(false, 'Không khởi tạo được trình tải');
@@ -3745,11 +4212,11 @@
           return;
         }
         closeModal('updateModal');
-        showToast('⬇️ Đang mở liên kết tải bản cập nhật APK...');
+        showToast('️ Đang mở liên kết tải bản cập nhật APK...');
         window.location.href = apkUrl;
         return;
       }
-      showToast('🔄 Đang tải lại bản PWA mới nhất...');
+      showToast('Đang tải lại bản PWA mới nhất...');
       try {
         if ('caches' in window) {
           const keys = await caches.keys();

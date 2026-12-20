@@ -199,7 +199,7 @@
         </div>
 
         <div class="app-credit-watermark drawer-credit-watermark">
-          <span>© thiết kế bởi Đoàn Duy Hiển</span>
+          <span>© Thiết kế bởi Đoàn Duy Hiển</span>
           <strong>Điện Máy Nhật Duy</strong>
         </div>
       </nav>
@@ -380,7 +380,7 @@
           </div>
           <div class="home-util-text">
             <strong>Áp suất Gas (PT Chart)</strong>
-            <span>R32, R410A, R22, R134a</span>
+            <span>24 loại • R32, R600a, R290, R404A...</span>
           </div>
         </button>
 
@@ -434,7 +434,7 @@
             placeholder="Nhập mã lỗi, số lần nháy đèn, hãng hoặc triệu chứng..."
             autocomplete="off"
           />
-          <button class="clear-search-btn" id="btnClearSearch" aria-label="Xóa tìm kiếm">✕</button>
+          <button class="clear-search-btn" id="btnClearSearch" aria-label="Xóa tìm kiếm"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
         </div>
 
         <!-- Lọc nhanh theo loại thiết bị -->
@@ -494,19 +494,22 @@
             <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
             <span>Chọn môi chất lạnh (PT Chart)</span>
           </h3>
+          <div class="gas-cat-tabs" id="gasCatTabs"></div>
           <div class="gas-pills" id="gasPills"></div>
+          <div class="gas-selected-head" id="gasSelectedHead"></div>
           <div class="spec-grid" id="gasSpecs"></div>
 
           <div class="slider-box">
             <div class="slider-header">
-              <span class="form-label" style="margin:0;">Nhiệt độ bão hòa (°C)</span>
+              <span class="form-label" style="margin:0;" id="ptTempLabel">Nhiệt độ bão hòa (°C)</span>
               <span class="slider-big-val" id="ptTempDisplay">7 °C</span>
             </div>
             <input type="range" id="ptTempSlider" min="-20" max="55" step="1" value="7" />
             <div class="pt-result-row">
               <div class="pt-metric">
                 <strong id="ptPsiVal">132.0</strong>
-                <span>PSIG</span>
+                <span>PSI</span>
+                <div class="pt-metric-sub" id="ptPsiSub"></div>
               </div>
               <div class="pt-metric">
                 <strong id="ptBarVal">9.10</strong>
@@ -520,16 +523,16 @@
           </div>
 
           <!-- Tính nhanh Superheat -->
-          <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:4px;">
-            <div class="form-label">Tính nhanh Quá nhiệt (Superheat)</div>
-            <div class="form-row-2">
+          <div class="sh-box">
+            <div class="form-label sh-title" id="shSectionLabel">Tính nhanh Quá nhiệt (Superheat)</div>
+            <div class="form-row-2 sh-row">
               <div class="form-group">
-                <label class="form-label">Nhiệt độ ống hút đo thực tế (°C)</label>
+                <label class="form-label" for="shMeasuredTemp">Nhiệt ống hút (°C)</label>
                 <input type="number" step="0.5" id="shMeasuredTemp" class="form-control" placeholder="VD: 14" />
               </div>
               <div class="form-group">
                 <label class="form-label">Kết quả Superheat</label>
-                <div class="form-control" id="shResult" style="display:flex;align-items:center;font-weight:700;color:var(--accent);">—</div>
+                <div class="form-control sh-result-box" id="shResult">Nhập nhiệt ống hút</div>
               </div>
             </div>
           </div>
@@ -537,11 +540,12 @@
 
         <div class="tool-card">
           <h3 class="tool-heading-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg><span>Bảng tra nhanh Nhiệt độ ↔ Áp suất</span></h3>
+          <div class="pt-table-note" id="ptTableNote"></div>
           <table class="data-table">
             <thead>
               <tr>
                 <th>Nhiệt độ (°C)</th>
-                <th>PSIG</th>
+                <th>PSI</th>
                 <th>Bar</th>
                 <th>MPa</th>
               </tr>
@@ -733,10 +737,11 @@
 
     <!-- ===== TAB 4: SỔ TAY KỸ THUẬT VIÊN ===== -->
     <section class="tab-panel" id="tab-notebook">
-      <div class="sub-tabs">
+      <div class="sub-tabs sub-tabs-4" id="notebookSubTabs">
         <button type="button" class="sub-tab-btn active btn-icon-inline" data-sub="favorites"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><span>Yêu thích</span></button>
         <button type="button" class="sub-tab-btn btn-icon-inline" data-sub="history"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Lịch sử</span></button>
-        <button type="button" class="sub-tab-btn btn-icon-inline" data-sub="custom"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Mã tự thêm</span></button>
+        <button type="button" class="sub-tab-btn btn-icon-inline" data-sub="custom"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Tự thêm</span></button>
+        <button type="button" class="sub-tab-btn btn-icon-inline" data-sub="tips"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2z"/></svg><span>Mẹo hay</span></button>
       </div>
 
       <div class="notebook-actions" id="notebookActions"></div>
@@ -754,7 +759,7 @@
         <div class="search-input-box">
           <span class="search-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
           <input type="search" class="search-input" id="remoteSearchInput" placeholder="Tìm hãng, mã số (740, 0171...) hoặc tên remote..." autocomplete="off" />
-          <button class="clear-search-btn" id="btnClearRemoteSearch" aria-label="Xóa tìm kiếm">✕</button>
+          <button class="clear-search-btn" id="btnClearRemoteSearch" aria-label="Xóa tìm kiếm"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
         </div>
         <div class="chips-scroll" id="remoteModelChips" style="margin-top:4px;"></div>
       </div>
@@ -801,7 +806,7 @@
     <div class="modal-sheet">
       <div class="modal-header">
         <div id="modalHeaderBadges" class="code-badge-group"></div>
-        <button class="icon-btn" id="btnCloseDetail" aria-label="Đóng">✕</button>
+        <button class="icon-btn" id="btnCloseDetail" aria-label="Đóng"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="modal-body" id="detailModalBody"></div>
     </div>
@@ -812,7 +817,7 @@
     <div class="modal-sheet">
       <div class="modal-header">
         <strong id="brandTipTitle" style="font-size:16px;">Hướng dẫn kiểm tra mã lỗi</strong>
-        <button class="icon-btn" id="btnCloseBrandTip" aria-label="Đóng">✕</button>
+        <button class="icon-btn" id="btnCloseBrandTip" aria-label="Đóng"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="modal-body" id="brandTipBody"></div>
     </div>
@@ -824,10 +829,10 @@
       <div class="sheet-handle"></div>
       <div class="modal-header">
         <strong id="customModalTitle" style="font-size:16px;">Thêm mã lỗi cá nhân</strong>
-        <button class="icon-btn" id="btnCloseCustom" aria-label="Đóng">✕</button>
+        <button class="icon-btn" id="btnCloseCustom" aria-label="Đóng"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="modal-body">
-        <form id="customCodeForm">
+        <form id="customCodeForm" class="custom-code-form">
           <input type="hidden" id="cfId" />
           <div class="form-row-2">
             <div class="form-group">
@@ -838,7 +843,7 @@
               <input type="hidden" id="cfDevice" value="ac" />
               <button type="button" class="picker-trigger" id="cfDeviceTrigger">
                 <div class="picker-trigger-left">
-                  <span class="picker-badge">❄️</span>
+                  <span class="picker-badge"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07"/></svg></span>
                   <div class="picker-text">
                     <span class="picker-val">Điều Hoà</span>
                   </div>
@@ -865,7 +870,7 @@
           </div>
           <div class="form-row-2">
             <div class="form-group">
-              <label class="form-label">Mã lỗi *</label>
+              <label class="form-label" for="cfCode">Mã lỗi *</label>
               <input type="text" id="cfCode" class="form-control" placeholder="VD: E7, U4, NHÁY 5" required />
             </div>
             <div class="form-group">
@@ -882,28 +887,28 @@
               </button>
             </div>
           </div>
+          <div class="form-group">
+            <label class="form-label">Phân loại dòng máy</label>
+            <input type="hidden" id="cfSystem" value="residential" />
+            <button type="button" class="picker-trigger" id="cfSystemTrigger">
+              <div class="picker-trigger-left">
+                <span class="picker-badge"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+                <div class="picker-text">
+                  <span class="picker-val">Treo tường / Dân dụng</span>
+                </div>
+              </div>
+              <span class="picker-chevron">▾</span>
+            </button>
+          </div>
           <div class="form-row-2">
             <div class="form-group">
-              <label class="form-label">Phân loại dòng máy</label>
-              <input type="hidden" id="cfSystem" value="residential" />
-              <button type="button" class="picker-trigger" id="cfSystemTrigger">
-                <div class="picker-trigger-left">
-                  <span class="picker-badge">⚙️</span>
-                  <div class="picker-text">
-                    <span class="picker-val">Dân dụng</span>
-                  </div>
-                </div>
-                <span class="picker-chevron">▾</span>
-              </button>
+              <label class="form-label" for="cfBlinkPattern">Nhịp đèn nháy</label>
+              <input type="text" id="cfBlinkPattern" class="form-control" placeholder="VD: Đèn Timer nháy 5" />
             </div>
             <div class="form-group">
-              <label class="form-label">Nhịp đèn nháy (nếu có)</label>
-              <input type="text" id="cfBlinkPattern" class="form-control" placeholder="VD: Đèn Timer nháy 5 lần" />
+              <label class="form-label" for="cfModel">Model / Dòng máy</label>
+              <input type="text" id="cfModel" class="form-control" placeholder="VD: F-Series, VRV..." />
             </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Model / Dòng máy (nếu có mã lỗi riêng)</label>
-            <input type="text" id="cfModel" class="form-control" placeholder="VD: Panasonic Cassette F-Series, Daikin VRV, để trống nếu là mã chung" />
           </div>
           <div class="form-group">
             <label class="form-label">Tên lỗi / Mô tả ngắn *</label>
@@ -943,7 +948,7 @@
       <div class="sheet-handle"></div>
       <div class="modal-header">
         <strong id="sensorModalTitle" style="font-size:16px;">Thêm trị số đầu dò / cảm biến</strong>
-        <button class="icon-btn" id="btnCloseSensorModal" aria-label="Đóng">✕</button>
+        <button class="icon-btn" id="btnCloseSensorModal" aria-label="Đóng"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="modal-body">
         <form id="sensorForm">
@@ -957,7 +962,7 @@
               <input type="hidden" id="sfDevice" value="ac" />
               <button type="button" class="picker-trigger" id="sfDeviceTrigger">
                 <div class="picker-trigger-left">
-                  <span class="picker-badge">❄️</span>
+                  <span class="picker-badge"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07"/></svg></span>
                   <div class="picker-text">
                     <span class="picker-val">Điều Hoà</span>
                   </div>
@@ -1022,7 +1027,7 @@
       <div class="sheet-handle"></div>
       <div class="modal-header">
         <strong id="brandModalTitle" style="font-size:16px;">Thêm hãng mới</strong>
-        <button class="icon-btn" id="btnCloseBrandModal" aria-label="Đóng">✕</button>
+        <button class="icon-btn" id="btnCloseBrandModal" aria-label="Đóng"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="modal-body">
         <form id="brandForm">
@@ -1056,7 +1061,7 @@
       <div class="sheet-handle"></div>
       <div class="modal-header">
         <strong id="deviceModalTitle" style="font-size:16px;">Thêm loại thiết bị mới</strong>
-        <button class="icon-btn" id="btnCloseDeviceModal" aria-label="Đóng">✕</button>
+        <button class="icon-btn" id="btnCloseDeviceModal" aria-label="Đóng"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="modal-body">
         <form id="deviceForm">
@@ -1067,7 +1072,7 @@
           </div>
           <div class="form-group">
             <label class="form-label">Chọn biểu tượng</label>
-            <input type="hidden" id="dfIcon" value="🔧" />
+            <input type="hidden" id="dfIcon" value="wrench" />
             <div class="swatch-grid" id="dfIconSwatches"></div>
           </div>
           <div class="form-group">
@@ -1082,6 +1087,55 @@
   </div>
 
   <!-- ==================== CUSTOM BOTTOM-SHEET PICKER ==================== -->
+  <!-- ==================== MODAL THÊM / SỬA MẸO HAY ==================== -->
+  <div class="modal-overlay" id="tipModal">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <strong id="tipModalTitle" style="font-size:16px;">Thêm mẹo hay mới</strong>
+        <button type="button" class="icon-btn" id="btnCloseTipModal" aria-label="Đóng"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <form id="tipForm" class="custom-code-form">
+          <input type="hidden" id="tfId" />
+          <div class="form-group">
+            <label class="form-label" for="tfCategory">Nhóm mẹo *</label>
+            <select id="tfCategory" class="form-control">
+              <option value="ac">Điều hoà</option>
+              <option value="fridge">Tủ lạnh</option>
+              <option value="washer">Máy giặt</option>
+              <option value="gas">Gas &amp; CK</option>
+              <option value="electric">Điện &amp; Board</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="tfTitle">Tiêu đề mẹo / kinh nghiệm *</label>
+            <input type="text" id="tfTitle" class="form-control" placeholder="VD: Cách xử lý nhanh máy lạnh kêu tít rồi tắt" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="tfSummary">Mô tả ngắn</label>
+            <input type="text" id="tfSummary" class="form-control" placeholder="VD: Khoanh vùng nhanh nguồn cấp và cảm biến phòng" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="tfSteps">Các bước thực hiện (mỗi dòng 1 bước) *</label>
+            <textarea id="tfSteps" class="form-control" placeholder="VD: Đo nguồn 220V vào dàn lạnh&#10;Kiểm tra đầu dò nhiệt độ phòng&#10;Quan sát đèn báo lỗi trên mặt lạnh" required></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="tfNote">Lưu ý / Cảnh báo (tuỳ chọn)</label>
+            <textarea id="tfNote" class="form-control" style="min-height:60px;" placeholder="VD: Ngắt CB trước khi tháo giắc cảm biến..."></textarea>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="tfTags">Từ khoá tìm kiếm (cách nhau dấu phẩy)</label>
+            <input type="text" id="tfTags" class="form-control" placeholder="VD: cảm biến, kêu tít, không chạy" />
+          </div>
+          <div style="display:flex;gap:8px;margin-top:12px;">
+            <button type="submit" class="btn btn-primary btn-block"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Lưu mẹo hay</span></button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="pickerModal">
     <div class="modal-sheet picker-sheet">
       <div class="sheet-handle"></div>
@@ -1090,11 +1144,11 @@
           <strong id="pickerTitle" style="font-size:16px;">Chọn mục</strong>
           <div id="pickerSubtitle" style="font-size:11.5px;color:var(--text-secondary);"></div>
         </div>
-        <button class="icon-btn" id="btnClosePicker" aria-label="Đóng">✕</button>
+        <button class="icon-btn" id="btnClosePicker" aria-label="Đóng"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="picker-search-wrap" id="pickerSearchWrap" style="display:none;">
         <div class="search-input-box">
-          <span class="search-icon">🔍</span>
+          <span class="search-icon"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
           <input type="search" id="pickerSearchInput" class="search-input" placeholder="Tìm nhanh..." autocomplete="off" />
         </div>
       </div>
@@ -1198,10 +1252,7 @@
           </div>
           <div class="feedback-hero-content">
             <strong>Đồng hành cùng kỹ thuật viên</strong>
-            <p>Mọi góp ý về mã lỗi còn thiếu, thông số cảm biến hoặc nâng cấp tính năng sẽ được gửi trực tiếp tới nhà phát triển.</p>
-            <button type="button" class="feedback-email-chip" id="btnCopyDevEmail">
-              <span>duyhien94k@gmail.com</span>
-            </button>
+            <p>Mọi góp ý về mã lỗi còn thiếu, thông số cảm biến hoặc nâng cấp tính năng sẽ được gửi trực tiếp tới nhà phát triển: <button type="button" class="feedback-email-inline" id="btnCopyDevEmail">duyhien94k@gmail.com</button></p>
           </div>
         </div>
         <form id="feedbackForm">
@@ -1273,7 +1324,7 @@
         <div class="guide-step-card">
           <div class="guide-step-title">3. Công cụ thợ điện lạnh</div>
           <div class="guide-step-desc">
-            • <strong>Áp suất Gas (PT Chart):</strong> Kéo thanh nhiệt độ bão hoà để quy đổi PSIG / Bar / MPa và tính nhanh độ quá nhiệt <strong>Superheat</strong> cho R22, R410A, R32, R134a, R600a, R290.<br/>
+            • <strong>Áp suất Gas (PT Chart):</strong> Tra cứu <strong>24 môi chất lạnh</strong> chuẩn CoolProp / NIST (Điều hoà/Chiller, Tủ lạnh/Ô tô, Kho lạnh/Công nghiệp). Hỗ trợ chuyển đổi <strong>Dew / Bubble</strong> cho gas hỗn hợp trượt nhiệt, hiển thị chân không (<strong>inHg</strong>) khi áp âm và tính nhanh <strong>Superheat</strong>.<br/>
             • <strong>Công suất lạnh:</strong> Quy đổi BTU ↔ HP ↔ kW ↔ RT và ước lượng công suất máy theo thể tích phòng.<br/>
             • <strong>Cảm biến NTC:</strong> Tra trị số đầu dò Điều hoà, Tủ lạnh, bảng NTC (-15°C → 50°C) và bấm <strong>+ Thêm trị số</strong> để lưu thêm đầu dò của từng hãng &amp; loại thiết bị.
           </div>
@@ -1370,7 +1421,7 @@
         </div>
 
         <div class="app-credit-watermark settings-credit-watermark">
-          <span>© thiết kế bởi Đoàn Duy Hiển</span>
+          <span>© Thiết kế bởi Đoàn Duy Hiển</span>
           <strong>Điện Máy Nhật Duy</strong>
         </div>
       </div>
@@ -1385,7 +1436,7 @@
           <div class="detail-code-badge" id="updBadge">UPDATE</div>
           <h3 id="updModalTitle">Kiểm tra cập nhật</h3>
         </div>
-        <button class="icon-btn" id="btnCloseUpdate" aria-label="Đóng">✕</button>
+        <button class="icon-btn" id="btnCloseUpdate" aria-label="Đóng"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="modal-body">
         <div class="upd-ver-banner">
@@ -1419,7 +1470,7 @@
               <div class="upd-road-fill" id="updProgressFill" style="width:0%;"></div>
             </div>
             <div class="upd-car" id="updProgressCar" style="left:0%;">
-              <span class="upd-car-smoke">💨</span><span class="upd-car-icon">🚗</span>
+              <span class="upd-car-icon"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></span>
             </div>
           </div>
           <div class="upd-progress-bytes" id="updProgressBytes">Đang kết nối máy chủ...</div>
@@ -1449,6 +1500,7 @@
   <script src="data/codes_fridge.js"></script>
   <script src="data/toolsData.js"></script>
   <script src="data/remoteCodes.js"></script>
+  <script src="data/tipsData.js"></script>
   <script src="version.js"></script>
   <script src="qr.js"></script>
   <script src="app.js"></script>

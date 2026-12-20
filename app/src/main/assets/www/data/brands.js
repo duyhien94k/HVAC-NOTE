@@ -13,7 +13,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Hướng remote vào dàn lạnh, nhấn giữ nút CANCEL 5 giây đến khi màn hình hiện "00". Nhấn nhả từng lần nút CANCEL để dò mã; tiếng bíp dài liên tục là mã lỗi đang xảy ra. Với bo dàn nóng Inverter, đếm số lần nháy đèn LED xanh (HAP) để xác định tình trạng chạy/lỗi.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh (Gọi mã bằng Remote)',
         color: '#3B76B8',
         steps: [
@@ -23,7 +23,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '💡',
+        icon: 'lightbulb',
         title: 'Bo dàn nóng Inverter',
         color: '#D4871C',
         steps: [
@@ -42,7 +42,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Máy lạnh: nhấn giữ nút CHECK 5 giây rồi bấm TIMER ▲/▼, tiếng bíp dài 4 giây là mã lỗi (hoặc đếm nháy đèn TIMER). Máy giặt: hiển thị mã U/H trực tiếp (U11, U12, H01...). Tủ lạnh Inverter: đếm số lần nháy đèn LED đỏ trên bo công suất hoặc kiểm tra mã Hxx trên màn hình.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh',
         color: '#3B76B8',
         steps: [
@@ -52,7 +52,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🫧',
+        icon: 'washer',
         title: 'Máy giặt',
         color: '#C95B2B',
         steps: [
@@ -60,7 +60,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🧊',
+        icon: 'fridge',
         title: 'Tủ lạnh Inverter',
         color: '#2E8B57',
         steps: [
@@ -80,7 +80,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Máy lạnh Mitsubishi Electric: đếm tổ hợp số lần nháy đèn RUN và TIMER (mỗi chu kỳ lặp lại sau 2–3 giây). Dòng Mr.Slim / City Multi: xem mã 4 số trên remote dây PAR. Tủ lạnh Mitsubishi: kiểm tra đèn nháy trên bảng điều khiển cánh cửa hoặc bo Inverter.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh treo tường',
         color: '#3B76B8',
         steps: [
@@ -89,7 +89,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🏢',
+        icon: 'factory',
         title: 'Dòng Mr.Slim / City Multi',
         color: '#546E7A',
         steps: [
@@ -97,7 +97,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🧊',
+        icon: 'fridge',
         title: 'Tủ lạnh Mitsubishi',
         color: '#2E8B57',
         steps: [
@@ -116,7 +116,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Máy lạnh không màn hình: đếm nhịp nháy LED (nháy chậm = hàng chục, nháy nhanh = hàng đơn vị). Máy giặt: hiển thị trực tiếp IE, OE, UE, dE, LE... Tủ lạnh Inverter: xem mã Er xx trên màn hình cánh tủ hoặc đếm số lần nháy đèn LED đỏ trên bo mạch chính/Inverter.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh',
         color: '#3B76B8',
         steps: [
@@ -125,7 +125,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🫧',
+        icon: 'washer',
         title: 'Máy giặt',
         color: '#C95B2B',
         steps: [
@@ -133,7 +133,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🧊',
+        icon: 'fridge',
         title: 'Tủ lạnh Inverter',
         color: '#2E8B57',
         steps: [
@@ -153,7 +153,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Máy lạnh không màn hình: quan sát tổ hợp 3 đèn Operation, Timer, Turbo nhấp nháy. Máy giặt: hiển thị trực tiếp 4E/4C, 5E/5C, UE, dE, 3E. Tủ lạnh Inverter: đếm số lần nháy đèn LED đỏ trên bo Inverter dàn nóng (1–10 lần) hoặc xem mã trên màn hình cửa.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh',
         color: '#3B76B8',
         steps: [
@@ -162,7 +162,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🫧',
+        icon: 'washer',
         title: 'Máy giặt',
         color: '#C95B2B',
         steps: [
@@ -170,7 +170,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🧊',
+        icon: 'fridge',
         title: 'Tủ lạnh Inverter',
         color: '#2E8B57',
         steps: [
@@ -190,7 +190,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Máy lạnh: bấm nút CHECK rồi TIMER ▲/▼ tìm tiếng bíp dài 10 giây, hoặc đếm nháy đèn Operation/Timer/Pre-defrost. Máy giặt: hiển thị E1–E9, E7-x, Eb. Tủ lạnh: nhấn giữ phím kiểm tra hoặc đọc mã H1C–H7C / đèn nháy bo.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh',
         color: '#3B76B8',
         steps: [
@@ -199,7 +199,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🫧',
+        icon: 'washer',
         title: 'Máy giặt',
         color: '#C95B2B',
         steps: [
@@ -207,7 +207,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🧊',
+        icon: 'fridge',
         title: 'Tủ lạnh',
         color: '#2E8B57',
         steps: [
@@ -226,7 +226,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Máy giặt có màn hình: nhấn giữ đồng thời nút Start/Pause và nút bên cạnh (thường Extra Rinse/Delay) 3–5 giây để gọi mã Exx. Máy không màn hình: đếm số lần đèn Start/Pause nháy ĐỎ (hàng chục) và nháy XANH/VÀNG (hàng đơn vị).',
     checkSections: [
       {
-        icon: '🫧',
+        icon: 'washer',
         title: 'Máy giặt có màn hình',
         color: '#C95B2B',
         steps: [
@@ -235,7 +235,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '💡',
+        icon: 'lightbulb',
         title: 'Máy giặt không màn hình',
         color: '#D4871C',
         steps: [
@@ -244,7 +244,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🔧',
+        icon: 'wrench',
         title: 'Dòng bo EWX11 / EWX13 / EWX14 (Diagnostic)',
         color: '#546E7A',
         steps: [
@@ -265,7 +265,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Máy lạnh: xem mã số 01–39, EE, b1–b5 trên màn hình/remote hoặc đếm nhịp nháy LED mặt lạnh. Tủ lạnh Hitachi Inverter nổi tiếng với mã đèn nháy: đếm số lần nháy đèn hình chiếc khóa (Key/Lock) hoặc LED đỏ LD301 trên bo mạch (chu kỳ nháy cách nhau 2–3 giây), hoặc đọc mã F0-xx / F1-xx / F3-xx trên màn hình cảm ứng.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh',
         color: '#3B76B8',
         steps: [
@@ -274,7 +274,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🧊',
+        icon: 'fridge',
         title: 'Tủ lạnh Inverter',
         color: '#2E8B57',
         steps: [
@@ -294,7 +294,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Máy lạnh: hiển thị mã E1/E2/E4/E7/F1 hoặc đếm nhịp nháy đèn Power/Timer. Máy giặt: hiển thị E1, E2, E4, FC. Tủ lạnh Inverter: đếm số lần nháy LED trên bo Inverter hoặc mã E0/E1/F1/F3.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh',
         color: '#3B76B8',
         steps: [
@@ -303,7 +303,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🫧',
+        icon: 'washer',
         title: 'Máy giặt',
         color: '#C95B2B',
         steps: [
@@ -311,7 +311,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🧊',
+        icon: 'fridge',
         title: 'Tủ lạnh Inverter',
         color: '#2E8B57',
         steps: [
@@ -330,7 +330,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Máy lạnh không màn hình: đếm số lần nháy đèn vàng Timer (1, 2, 3, 5, 14 lần; nghỉ 3 giây giữa các chu kỳ). Tủ lạnh: đọc U04/E01 hoặc đếm nhịp nháy đèn. Máy giặt: hiển thị E1, E2, E3, E12, C2.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh',
         color: '#3B76B8',
         steps: [
@@ -338,7 +338,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🫧',
+        icon: 'washer',
         title: 'Máy giặt',
         color: '#C95B2B',
         steps: [
@@ -346,7 +346,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🧊',
+        icon: 'fridge',
         title: 'Tủ lạnh',
         color: '#2E8B57',
         steps: [
@@ -365,7 +365,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Dòng RTV-B/RTV-DM hiển thị trực tiếp E0–E6, P0–P4, F0–F6 trên LED mặt lạnh. Dòng RT-BM/BN đọc theo đèn nháy Timer/Defrost/Operation.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Dòng RTV-B / RTV-DM',
         color: '#3B76B8',
         steps: [
@@ -373,7 +373,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '💡',
+        icon: 'lightbulb',
         title: 'Dòng RT-BM / BN',
         color: '#D4871C',
         steps: [
@@ -392,7 +392,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Hiển thị trực tiếp mã E0–E8, F6–F8, EL, ED, EC, H1–H9, P4 trên LED dàn lạnh hoặc mặt nạ Cassette. Dòng không màn hình đếm nhịp nháy đèn báo.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Dòng có màn hình / Cassette',
         color: '#3B76B8',
         steps: [
@@ -400,7 +400,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '💡',
+        icon: 'lightbulb',
         title: 'Dòng không màn hình',
         color: '#D4871C',
         steps: [
@@ -419,7 +419,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Hiển thị trực tiếp mã E1–E6, EC, EE, F1–F9 trên màn hình LED dàn lạnh. Ngắt CB 3 phút bật lại để kiểm tra lỗi tái phát.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh',
         color: '#3B76B8',
         steps: [
@@ -439,7 +439,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Hiển thị trực tiếp E1–E7, EA, EC, EE trên màn hình LED. Dòng không màn hình đếm số lần nháy đèn Power/Timer.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Dòng có màn hình',
         color: '#3B76B8',
         steps: [
@@ -447,7 +447,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '💡',
+        icon: 'lightbulb',
         title: 'Dòng không màn hình',
         color: '#D4871C',
         steps: [
@@ -466,7 +466,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Hiển thị trực tiếp mã E1–E8, F0–F9, H1–H6 trên mặt lạnh. Dòng không màn hình: đếm số lần nháy của 3 đèn Run (nháy Xanh), Cooling (nháy Vàng/Cam), Heating (nháy Đỏ) theo chu kỳ 3 giây.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Dòng có màn hình',
         color: '#3B76B8',
         steps: [
@@ -474,7 +474,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '💡',
+        icon: 'lightbulb',
         title: 'Dòng không màn hình',
         color: '#D4871C',
         steps: [
@@ -493,7 +493,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Máy lạnh không màn hình: quan sát đèn Operation & Timer nháy luân phiên/đồng thời (E1–E7, EC, P0–P4). Máy giặt hiển thị E10, E20, E30, E60 trực tiếp.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh',
         color: '#3B76B8',
         steps: [
@@ -502,7 +502,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🫧',
+        icon: 'washer',
         title: 'Máy giặt',
         color: '#C95B2B',
         steps: [
@@ -521,7 +521,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Máy lạnh & Máy giặt Casper hiển thị trực tiếp mã lỗi (E1–E5, F0, EL01, E10, E21, E30) trên màn hình LED. Dòng không LED: đếm số lần nháy đèn Power/Timer trên mặt nạ.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh & Máy giặt có LED',
         color: '#3B76B8',
         steps: [
@@ -529,7 +529,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '💡',
+        icon: 'lightbulb',
         title: 'Dòng không màn hình LED',
         color: '#D4871C',
         steps: [
@@ -548,7 +548,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Máy lạnh: hiển thị trực tiếp E0–E5, EC, EL01, P0–P4 trên LED dàn lạnh. Máy giặt Beko hiển thị mã H1–H7, H11 hoặc E01–E18 trong chế độ Test (nhấn giữ Start/Pause khi vặn núm sang Cotton). Tủ lạnh hiển thị E0–E4 hoặc dấu chấm than đỏ.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh',
         color: '#3B76B8',
         steps: [
@@ -556,7 +556,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🫧',
+        icon: 'washer',
         title: 'Máy giặt',
         color: '#C95B2B',
         steps: [
@@ -565,7 +565,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🧊',
+        icon: 'fridge',
         title: 'Tủ lạnh',
         color: '#2E8B57',
         steps: [
@@ -584,7 +584,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Dân dụng: hiển thị trực tiếp E1–E9, EC, P0–P4 hoặc đếm nháy đèn Run/Timer. Chiller 30XA/30XW: nhấn nút Alarm (chuông) trên Pro-Dialog+ / Touch Pilot.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh dân dụng',
         color: '#3B76B8',
         steps: [
@@ -593,7 +593,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '🏭',
+        icon: 'factory',
         title: 'Chiller 30XA / 30XW',
         color: '#546E7A',
         steps: [
@@ -612,7 +612,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Xem trực tiếp trên màn hình Tracer CH530 / Symbio 800 trong mục "Active Diagnostics" hoặc "Historic Diagnostics".',
     checkSections: [
       {
-        icon: '🏭',
+        icon: 'factory',
         title: 'Chiller / Rooftop',
         color: '#546E7A',
         steps: [
@@ -632,7 +632,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Xem trên bảng điều khiển OptiView Control Center (History / Faults) hoặc MicroComputer Control Center.',
     checkSections: [
       {
-        icon: '🏭',
+        icon: 'factory',
         title: 'Chiller / AHU',
         color: '#546E7A',
         steps: [
@@ -652,7 +652,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Đếm số lần nháy đèn Operation (hàng chục) và đèn Timer (hàng đơn vị), hoặc đọc mã 2 ký tự (11–99, A1–A5) trên remote dây.',
     checkSections: [
       {
-        icon: '💡',
+        icon: 'lightbulb',
         title: 'Đọc đèn nháy mặt lạnh',
         color: '#D4871C',
         steps: [
@@ -661,7 +661,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Remote dây',
         color: '#3B76B8',
         steps: [
@@ -680,7 +680,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Hiển thị mã E1–E63 trên điều khiển có dây hoặc đếm nhịp nháy đèn RUN và TIMER trên mặt lạnh (dân dụng SRK/SCM).',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Điều khiển có dây',
         color: '#3B76B8',
         steps: [
@@ -688,7 +688,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '💡',
+        icon: 'lightbulb',
         title: 'Dân dụng SRK / SCM',
         color: '#D4871C',
         steps: [
@@ -707,7 +707,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Hiển thị trực tiếp mã ELxx, EHxx, ECxx, PCxx trên màn hình LED dàn lạnh (dòng Climate 3000i/5000i/6000i/8000i).',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh Climate 3000i–8000i',
         color: '#3B76B8',
         steps: [
@@ -726,7 +726,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Hiển thị trực tiếp mã E1–E7, F1–F9 trên LED mặt lạnh hoặc đếm số lần nháy đèn LED dàn lạnh / dàn nóng.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Dòng có màn hình',
         color: '#3B76B8',
         steps: [
@@ -734,7 +734,7 @@ window.HVAC_BRANDS = [
         ]
       },
       {
-        icon: '💡',
+        icon: 'lightbulb',
         title: 'Dòng không màn hình',
         color: '#D4871C',
         steps: [
@@ -753,7 +753,7 @@ window.HVAC_BRANDS = [
     checkMethod: 'Hiển thị trực tiếp mã E0–E6, EC, F1–F8, P0–P4 trên màn hình LED mặt lạnh hoặc kiểm tra đèn báo chế độ trên bo mạch.',
     checkSections: [
       {
-        icon: '❄️',
+        icon: 'snowflake',
         title: 'Máy lạnh',
         color: '#3B76B8',
         steps: [
@@ -766,9 +766,9 @@ window.HVAC_BRANDS = [
 ];
 
 window.DEVICE_TYPES = {
-  ac: { label: 'Điều Hoà', icon: '❄️', color: '#3B76B8' },
-  washer: { label: 'Máy giặt', icon: '🫧', color: '#C95B2B' },
-  fridge: { label: 'Tủ lạnh', icon: '🧊', color: '#2E8B57' }
+  ac: { label: 'Điều Hoà', icon: 'snowflake', color: '#3B76B8' },
+  washer: { label: 'Máy giặt', icon: 'washer', color: '#C95B2B' },
+  fridge: { label: 'Tủ lạnh', icon: 'fridge', color: '#2E8B57' }
 };
 
 window.HVAC_SYSTEM_TYPES = {

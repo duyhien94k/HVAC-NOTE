@@ -1,4 +1,4 @@
-const CACHE_NAME = 'so-tay-hvac-v2.0.2';
+const CACHE_NAME = 'so-tay-hvac-v2.0.7';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -22,6 +22,7 @@ const CORE_ASSETS = [
   './data/codes_fridge.js',
   './data/toolsData.js',
   './data/remoteCodes.js',
+  './data/tipsData.js',
   './logos/daikin.svg',
   './logos/panasonic.svg',
   './logos/mitsubishi.svg',
