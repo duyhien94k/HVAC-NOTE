@@ -1,4 +1,4 @@
-const CACHE_NAME = 'so-tay-hvac-v1.8.0';
+const CACHE_NAME = 'so-tay-hvac-v1.9.2';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const CORE_ASSETS = [
   './version.js',
   './qr.js',
   './manifest.webmanifest',
+  './icons/app-logo.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-512-maskable.png',
@@ -66,6 +67,29 @@ self.addEventListener('fetch', (event) => {
   if (reqUrl.origin !== self.location.origin || reqUrl.pathname.endsWith('/version.json') || reqUrl.pathname.endsWith('/ota-www.zip')) {
     return;
   }
+
+  const isAppShell =
+    event.request.mode === 'navigate' ||
+    reqUrl.pathname === '/' ||
+    reqUrl.pathname.endsWith('.html') ||
+    reqUrl.pathname.endsWith('.css') ||
+    reqUrl.pathname.endsWith('.js');
+
+  if (isAppShell) {
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;

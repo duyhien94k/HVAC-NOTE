@@ -80,7 +80,7 @@ jobs:
 
           RUN_NUM="${{ github.run_number }}"
           python3 - "$RUN_NUM" "${INPUT_VER:-}" <<'PY' > build/ver.env
-          import re, sys
+          import re, subprocess, sys
           run_num = int(sys.argv[1])
           input_ver = sys.argv[2].strip()
           manifest = open("app/src/main/AndroidManifest.xml", encoding="utf-8").read()
@@ -89,7 +89,9 @@ jobs:
           parts = base_name.split(".")
           major_minor = ".".join(parts[:2]) if len(parts) >= 2 else base_name
           ver_code = base_code + run_num
-          ver_name = input_ver if input_ver else f"{major_minor}.{run_num}"
+          commit_full = subprocess.check_output(["git", "log", "-n", "1", "--no-merges", "--pretty=format:%s%n%b"], text=True)
+          m_rel = re.search(r'(?im)^Release:\s*v?(\d+\.\d+\.\d+)\s*$', commit_full)
+          ver_name = input_ver if input_ver else (m_rel.group(1) if m_rel else f"{major_minor}.{run_num}")
           patched = re.sub(r'android:versionCode="\d+"', f'android:versionCode="{ver_code}"', manifest, count=1)
           patched = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{ver_name}"', patched, count=1)
           with open("build/AndroidManifest.xml", "w", encoding="utf-8") as f:

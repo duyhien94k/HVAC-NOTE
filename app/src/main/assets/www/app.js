@@ -225,30 +225,99 @@
     nativeCopy(text, 'Đã sao chép nội dung để gửi chia sẻ');
   }
 
-  // ==================== THEME ====================
-  const THEME_ICON_SUN = '<svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
-  const THEME_ICON_MOON = '<svg class="ui-svg" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  // ==================== THEME (AUTO / LIGHT / DARK) ====================
+  function getSystemDarkMode() {
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.isSystemDarkMode === 'function') {
+        return !!window.AndroidBridge.isSystemDarkMode();
+      }
+      if (window.matchMedia) {
+        return window.matchMedia('(prefers-color-scheme: dark)').matches;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function getSavedThemeMode() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+      if (saved === 'light' || saved === 'dark' || saved === 'auto') return saved;
+    } catch (_) {}
+    return 'auto';
+  }
+
+  let currentThemeMode = 'auto';
+
+  function applyThemeMode(mode, persist = true, forcedSystemDark = null) {
+    currentThemeMode = (mode === 'light' || mode === 'dark' || mode === 'auto') ? mode : 'auto';
+    if (persist) {
+      try { localStorage.setItem(STORAGE_KEYS.THEME, currentThemeMode); } catch (_) {}
+    }
+    const sysDark = forcedSystemDark !== null ? !!forcedSystemDark : getSystemDarkMode();
+    const isLight = currentThemeMode === 'light' || (currentThemeMode === 'auto' && !sysDark);
+
+    document.documentElement.classList.toggle('light-mode', isLight);
+    document.body.classList.toggle('light-mode', isLight);
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', isLight ? '#F3F7FC' : '#071324');
+
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.setSystemBarsTheme === 'function') {
+        window.AndroidBridge.setSystemBarsTheme(isLight);
+      }
+    } catch (_) {}
+
+    document.querySelectorAll('[data-theme-mode]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.themeMode === currentThemeMode);
+    });
+
+    const activeLabel = isLight ? 'Sáng' : 'Tối';
+    const modeLabel = currentThemeMode === 'auto' ? `Tự động (${activeLabel})` : activeLabel;
+    const badgeEl = document.getElementById('settingsThemeBadge');
+    const drawerStatusEl = document.getElementById('drawerThemeStatus');
+    const descEl = document.getElementById('settingsThemeStatus');
+    if (badgeEl) badgeEl.textContent = modeLabel;
+    if (drawerStatusEl) drawerStatusEl.textContent = modeLabel;
+    if (descEl) {
+      if (currentThemeMode === 'auto') {
+        descEl.textContent = `Đang tự động theo hệ thống thiết bị (hiện tại: ${activeLabel}).`;
+      } else {
+        descEl.textContent = `Đang cố định chế độ ${activeLabel} (bỏ qua cài đặt hệ thống).`;
+      }
+    }
+  }
 
   function initTheme() {
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    const toggleBtn = document.getElementById('btnToggleTheme');
-    const syncThemeUI = (isLight) => {
-      if (metaTheme) metaTheme.setAttribute('content', isLight ? '#F6F7F9' : '#141619');
-      if (toggleBtn) toggleBtn.innerHTML = isLight ? THEME_ICON_MOON : THEME_ICON_SUN;
-    };
-    const saved = localStorage.getItem(STORAGE_KEYS.THEME);
-    if (saved === 'light') {
-      document.body.classList.add('light-mode');
-      syncThemeUI(true);
-    } else {
-      syncThemeUI(false);
-    }
-    toggleBtn.addEventListener('click', () => {
-      const isLight = document.body.classList.toggle('light-mode');
-      localStorage.setItem(STORAGE_KEYS.THEME, isLight ? 'light' : 'dark');
-      syncThemeUI(isLight);
-      nativeVibrate();
+    applyThemeMode(getSavedThemeMode(), false);
+
+    document.querySelectorAll('[data-theme-mode]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyThemeMode(btn.dataset.themeMode, true);
+        nativeVibrate();
+      });
     });
+
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      const onMqChange = (e) => {
+        if (currentThemeMode === 'auto') {
+          applyThemeMode('auto', false, e.matches);
+        }
+      };
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onMqChange);
+      } else if (typeof mq.addListener === 'function') {
+        mq.addListener(onMqChange);
+      }
+    }
+
+    // Hook cho Android MainActivity.onConfigurationChanged()
+    window.__onSystemThemeChanged = function (isDark) {
+      if (currentThemeMode === 'auto') {
+        applyThemeMode('auto', false, !!isDark);
+      }
+    };
   }
 
   // ==================== LEFT SLIDE-OUT DRAWER ====================
@@ -262,26 +331,39 @@
     document.getElementById('sideDrawer').classList.remove('open');
   }
 
+  function formatViNumber(n) {
+    try {
+      return Number(n || 0).toLocaleString('vi-VN');
+    } catch (_) {
+      return String(n || 0);
+    }
+  }
+
   function updateDrawerCounts() {
     const all = getAllCodes();
     const acCount = all.filter(c => c.deviceType === 'ac').length;
     const washerCount = all.filter(c => c.deviceType === 'washer').length;
     const fridgeCount = all.filter(c => c.deviceType === 'fridge').length;
     const blinkCount = all.filter(c => c.isBlink || c.blinkPattern).length;
+    const remoteCount = (window.HVAC_REMOTE_BRANDS || []).length;
+    const brandsCount = getAllBrands().length;
 
     const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
     setEl('drawerCountAc', acCount);
     setEl('drawerCountWasher', washerCount);
     setEl('drawerCountFridge', fridgeCount);
     setEl('drawerCountBlink', blinkCount);
-    setEl('drawerCountRemote', (window.HVAC_REMOTE_BRANDS || []).length);
+    setEl('drawerCountRemote', remoteCount);
 
-    setEl('homeCountAc', `${acCount} mã`);
-    setEl('homeCountWasher', `${washerCount} mã`);
-    setEl('homeCountFridge', `${fridgeCount} mã`);
+    setEl('homeCountAc', `${formatViNumber(acCount)} mã lỗi`);
+    setEl('homeCountWasher', `${formatViNumber(washerCount)} mã lỗi`);
+    setEl('homeCountFridge', `${formatViNumber(fridgeCount)} mã lỗi`);
+    setEl('homeUtilBlinkSub', `${formatViNumber(blinkCount)} mã • Nháy LED`);
+    setEl('homeUtilRemoteSub', `${formatViNumber(remoteCount)} hãng • Điều khiển`);
+    setEl('homeBrandsCount', brandsCount);
 
-    document.getElementById('headerSubtitle').textContent =
-      `Offline • ${all.length} Mã lỗi`;
+    const sub = document.getElementById('headerSubtitle');
+    if (sub) sub.textContent = `Offline • ${formatViNumber(all.length)} Mã lỗi`;
   }
 
   function updateDrawerActiveUI() {
@@ -346,7 +428,7 @@
   }
 
   function closeTopModal() {
-    const stack = ['pickerModal', 'updateModal', 'brandModal', 'deviceModal', 'feedbackModal', 'guideModal', 'backupModal', 'sensorModal', 'customModal', 'brandTipModal', 'detailModal'];
+    const stack = ['pickerModal', 'updateModal', 'settingsModal', 'brandModal', 'deviceModal', 'feedbackModal', 'guideModal', 'backupModal', 'sensorModal', 'customModal', 'brandTipModal', 'detailModal'];
     for (let i = 0; i < stack.length; i++) {
       const el = document.getElementById(stack[i]);
       if (el && el.classList.contains('open')) {
@@ -373,8 +455,48 @@
   };
 
   // ==================== TAB 0: HOME DASHBOARD ====================
+  function renderHomeBrandsStrip() {
+    const strip = document.getElementById('homeBrandsStrip');
+    if (!strip) return;
+    const allCodes = getAllCodes();
+    const brands = getAllBrands();
+    const countEl = document.getElementById('homeBrandsCount');
+    if (countEl) countEl.textContent = brands.length;
+
+    strip.innerHTML = brands.map(b => {
+      const count = allCodes.filter(c => c.brand === b.id).length;
+      const logoFile = BRAND_LOGO_FILES[b.id];
+      const logoHtml = logoFile
+        ? `<img src="${logoFile}" alt="${escapeHtml(b.name)}" loading="lazy" />`
+        : `<span class="home-brand-logo-text" style="color:${escapeHtml(b.color || '#1877F2')};">${escapeHtml(b.name || 'HVAC')}</span>`;
+      return `
+        <button type="button" class="home-brand-tile" data-home-brand="${escapeHtml(b.id)}">
+          <div class="home-brand-logo-box">${logoHtml}</div>
+          <span class="home-brand-count">${formatViNumber(count)} mã</span>
+        </button>
+      `;
+    }).join('');
+
+    strip.querySelectorAll('[data-home-brand]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.selectedDevice = 'all';
+        state.selectedBrand = btn.dataset.homeBrand;
+        state.selectedSystem = 'all';
+        state.selectedModel = 'all';
+        state.blinkOnly = false;
+        updateDevicePillsUI();
+        renderBrandChips();
+        renderSystemFilters();
+        renderModelFilters();
+        renderCodeList();
+        switchTab('search');
+      });
+    });
+  }
+
   function renderHomeRecent() {
     updateDrawerCounts();
+    renderHomeBrandsStrip();
     const wrap = document.getElementById('homeRecentWrap');
     const list = document.getElementById('homeRecentList');
     const recentItems = state.history.slice(0, 5).map(findCodeById).filter(Boolean);
@@ -909,6 +1031,7 @@
   }
 
   function renderBrandsGrid() {
+    renderHomeBrandsStrip();
     const grid = document.getElementById('brandsGrid');
     const allCodes = getAllCodes();
     const brands = getAllBrands();
@@ -2535,16 +2658,50 @@
     }
 
     // Home dashboard cards & quick actions
+    const openToolSubTab = (toolName) => {
+      state.activeTool = toolName;
+      document.querySelectorAll('.tool-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === toolName));
+      document.querySelectorAll('.tool-section').forEach(s => s.classList.toggle('active', s.id === 'tool-' + toolName));
+      switchTab('tools');
+    };
+
     document.querySelectorAll('.home-cat-card[data-go-device]').forEach(card => {
       card.addEventListener('click', () => goToDeviceCategory(card.dataset.goDevice, false));
     });
-    document.getElementById('btnHomeBlink').addEventListener('click', () => goToDeviceCategory('all', true));
-    document.getElementById('btnHomeTools').addEventListener('click', () => switchTab('tools'));
-    document.getElementById('btnHomeAdd').addEventListener('click', () => openCustomCodeModal(null));
-    document.getElementById('btnHomeSeeAllHistory').addEventListener('click', () => {
+    const bindClick = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
+    bindClick('btnHomeBlink', () => goToDeviceCategory('all', true));
+    bindClick('btnHomeRemote', () => switchTab('remote'));
+    bindClick('btnHomePtChart', () => openToolSubTab('pt'));
+    bindClick('btnHomeTools', () => openToolSubTab('btu'));
+    bindClick('btnHomeAddBrand', () => openBrandModal(null));
+    bindClick('btnHomeScanQr', () => openBackupModal('import'));
+    bindClick('btnHomeQuickBlinkIcon', () => goToDeviceCategory('all', true));
+    bindClick('btnHomeSeeAllHistory', () => {
       state.activeNotebookSub = 'history';
       document.querySelectorAll('.sub-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === 'history'));
       switchTab('notebook');
+    });
+
+    // Settings Modal
+    bindClick('btnOpenSettings', () => openModal('settingsModal'));
+    bindClick('btnCloseSettings', () => closeModal('settingsModal'));
+    const settingsModal = document.getElementById('settingsModal');
+    if (settingsModal) {
+      settingsModal.addEventListener('click', (e) => {
+        if (e.target === settingsModal) closeModal('settingsModal');
+      });
+    }
+    bindClick('btnSettingsBackup', () => {
+      closeModal('settingsModal');
+      openBackupModal('export');
+    });
+    bindClick('btnSettingsGuide', () => {
+      closeModal('settingsModal');
+      openModal('guideModal');
+    });
+    bindClick('btnSettingsFeedback', () => {
+      closeModal('settingsModal');
+      openModal('feedbackModal');
     });
 
     // Home search box jumps cleanly into search tab with synced query
@@ -3416,6 +3573,16 @@
         updateState.releaseUrl = remote.releaseUrl || RELEASES_PAGE;
 
         if (btn) btn.classList.toggle('has-update', isNewer);
+        const headerVerBtn = document.getElementById('btnHeaderUpdate');
+        const headerVerPill = document.getElementById('headerVersionPill');
+        const headerUpdateDot = document.getElementById('headerUpdateDot');
+        if (headerVerBtn) headerVerBtn.classList.toggle('has-update', isNewer);
+        if (headerUpdateDot) headerUpdateDot.style.display = isNewer ? 'block' : 'none';
+        if (headerVerPill) {
+          headerVerPill.textContent = isNewer
+            ? `v${remote.latestVer} • Bản mới`
+            : `v${currentVer} • Cập nhật`;
+        }
 
         if (isNewer) {
           const dismissedVer = localStorage.getItem(STORAGE_KEYS.UPDATE_DISMISSED_VER) || '';
@@ -3467,15 +3634,36 @@
       }
     }
 
+    const curVerText = 'v' + getCurrentAppVersion();
     const drawerVerEl = document.getElementById('drawerVersionText');
-    if (drawerVerEl) {
-      drawerVerEl.textContent = 'v' + getCurrentAppVersion();
-    }
+    if (drawerVerEl) drawerVerEl.textContent = curVerText;
+    const headerVerPillEl = document.getElementById('headerVersionPill');
+    if (headerVerPillEl) headerVerPillEl.textContent = `${curVerText} • Cập nhật`;
+    const settingsVerTagEl = document.getElementById('settingsVersionTag');
+    if (settingsVerTagEl) settingsVerTagEl.textContent = curVerText;
 
     document.getElementById('btnCheckUpdate').addEventListener('click', () => {
       closeDrawer();
       checkForAppUpdate(true);
     });
+    const headerUpdateBtn = document.getElementById('btnHeaderUpdate');
+    if (headerUpdateBtn) {
+      headerUpdateBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        checkForAppUpdate(true);
+      });
+    }
+    const updateBellBtn = document.getElementById('btnUpdateBell');
+    if (updateBellBtn) {
+      updateBellBtn.addEventListener('click', () => checkForAppUpdate(true));
+    }
+    const settingsUpdateBtn = document.getElementById('btnSettingsUpdate');
+    if (settingsUpdateBtn) {
+      settingsUpdateBtn.addEventListener('click', () => {
+        closeModal('settingsModal');
+        checkForAppUpdate(true);
+      });
+    }
 
     document.getElementById('btnSkipUpdate').addEventListener('click', () => {
       closeModal('updateModal');

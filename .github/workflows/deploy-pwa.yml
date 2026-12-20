@@ -54,7 +54,9 @@ jobs:
           base_name = re.search(r'android:versionName="([^"]+)"', manifest).group(1)
           parts = base_name.split(".")
           major_minor = ".".join(parts[:2]) if len(parts) >= 2 else base_name
-          ver_name = f"{major_minor}.{run_num}"
+          commit_full = subprocess.check_output(["git", "log", "-n", "1", "--no-merges", "--pretty=format:%s%n%b"], text=True)
+          m_rel = re.search(r'(?im)^Release:\s*v?(\d+\.\d+\.\d+)\s*$', commit_full)
+          ver_name = m_rel.group(1) if m_rel else f"{major_minor}.{run_num}"
           notes = subprocess.check_output(["git", "log", "-n", "1", "--no-merges", "--pretty=format:%s"], text=True)
           subprocess.run(["python3", "scripts/generate_version.py", "--version", ver_name, "--code", str(base_code + run_num), "--notes", notes, "--build-ota"], check=True)
           print("PWA CACHE_NAME:", tag, "VERSION:", ver_name)

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#141619" />
+  <meta name="theme-color" content="#071324" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -12,27 +12,57 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <script>
+    (function () {
+      try {
+        var mode = localStorage.getItem('hvac_theme_v1') || 'auto';
+        var sysDark = false;
+        if (window.AndroidBridge && typeof window.AndroidBridge.isSystemDarkMode === 'function') {
+          sysDark = !!window.AndroidBridge.isSystemDarkMode();
+        } else if (window.matchMedia) {
+          sysDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        }
+        var isLight = mode === 'light' || (mode === 'auto' && !sysDark);
+        if (isLight) {
+          document.documentElement.classList.add('light-mode');
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', '#F3F7FC');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <!-- ==================== TOP APP BAR ==================== -->
   <header class="app-header">
-    <button class="brand-logo" id="btnOpenDrawer" aria-label="Mở menu danh mục">
-      <div class="logo-badge logo-badge-img">
-        <img src="icons/icon-192.png" alt="Sổ Tay HVAC" class="app-logo-img" />
-        <span class="logo-menu-dot" aria-hidden="true">☰</span>
-      </div>
-      <div class="brand-title">
-        <h1>Sổ Tay HVAC</h1>
-        <span class="header-sub-row"><span class="offline-dot" aria-hidden="true"></span><span id="headerSubtitle">Offline • 1151 Mã lỗi</span></span>
-      </div>
-    </button>
+    <div class="brand-header-left">
+      <button type="button" class="brand-logo" id="btnOpenDrawer" aria-label="Mở menu danh mục">
+        <div class="logo-badge logo-badge-hex">
+          <img src="icons/app-logo.png" alt="Sổ Tay HVAC" class="app-logo-hex-img" />
+        </div>
+        <div class="brand-title">
+          <h1>Sổ Tay HVAC</h1>
+          <span class="header-sub-row">
+            <span class="offline-dot" aria-hidden="true"></span>
+            <span id="headerSubtitle">Offline • 1.151 Mã lỗi</span>
+          </span>
+        </div>
+      </button>
+      <button type="button" class="header-ver-pill" id="btnHeaderUpdate" aria-label="Kiểm tra cập nhật">
+        <span id="headerVersionPill">v2.0.0 • Cập nhật</span>
+      </button>
+    </div>
     <div class="header-actions">
-      <button class="icon-btn icon-btn-circle" id="btnAddCustomQuick" title="Thêm mã lỗi riêng" aria-label="Thêm mã lỗi riêng">
+      <button type="button" class="icon-btn icon-btn-box" id="btnAddCustomQuick" title="Thêm mã lỗi riêng" aria-label="Thêm mã lỗi riêng">
         <svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       </button>
-      <button class="icon-btn icon-btn-circle" id="btnToggleTheme" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng / Tối">
-        <svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      <button type="button" class="icon-btn icon-btn-ghost" id="btnUpdateBell" title="Thông báo &amp; Cập nhật" aria-label="Thông báo và cập nhật">
+        <svg class="ui-svg" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="header-notif-dot" id="headerUpdateDot" style="display:none;" aria-hidden="true"></span>
+      </button>
+      <button type="button" class="icon-btn icon-btn-ghost" id="btnOpenSettings" title="Cài đặt &amp; Giao diện" aria-label="Cài đặt và giao diện">
+        <svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </div>
   </header>
@@ -43,8 +73,8 @@
       <div class="drawer-header">
         <div class="drawer-brand">
           <button type="button" class="drawer-home-icon-btn" id="btnDrawerGoHome" aria-label="Về Trang chủ">
-            <div class="logo-badge logo-badge-img">
-              <img src="icons/icon-192.png" alt="Sổ Tay HVAC" class="app-logo-img" />
+            <div class="logo-badge logo-badge-hex drawer-logo-hex">
+              <img src="icons/app-logo.png" alt="Tra Cứu Mã Lỗi" class="app-logo-hex-img" />
             </div>
           </button>
           <div>
@@ -52,7 +82,7 @@
               <strong>Sổ Tay HVAC</strong>
             </button>
             <div class="drawer-ver-row">
-              <span class="drawer-ver-text" id="drawerVersionText">v1.8.0</span>
+              <span class="drawer-ver-text" id="drawerVersionText">v2.0.0</span>
               <button type="button" class="drawer-update-btn" id="btnCheckUpdate" aria-label="Kiểm tra cập nhật">
                 <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
                 <span>Update</span>
@@ -60,24 +90,46 @@
             </div>
           </div>
         </div>
-        <button class="icon-btn icon-btn-circle" id="btnCloseDrawer" aria-label="Đóng menu">
+        <button type="button" class="icon-btn icon-btn-circle" id="btnCloseDrawer" aria-label="Đóng menu">
           <svg class="ui-svg" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
 
       <nav class="drawer-menu">
+        <div class="drawer-theme-card">
+          <div class="drawer-theme-head">
+            <span>Giao diện hiển thị</span>
+            <small id="drawerThemeStatus">Tự động</small>
+          </div>
+          <div class="theme-segmented" role="group" aria-label="Chọn chế độ giao diện">
+            <button type="button" class="theme-seg-btn" data-theme-mode="auto">
+              <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+              <span>Tự động</span>
+            </button>
+            <button type="button" class="theme-seg-btn" data-theme-mode="light">
+              <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+              <span>Sáng</span>
+            </button>
+            <button type="button" class="theme-seg-btn" data-theme-mode="dark">
+              <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              <span>Tối</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="drawer-section-label">Danh mục tra cứu</div>
         <div class="drawer-group">
-          <button class="drawer-item" data-drawer-nav="ac">
+          <button type="button" class="drawer-item" data-drawer-nav="ac">
             <span class="drawer-item-left">
               <span class="drawer-item-icon">
-                <svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07M9 4l3 3 3-3M9 20l3-3 3 3M4 9l3 3-3 3M20 9l-3 3 3 3"/></svg>
+                <svg class="ui-svg" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="9" rx="2"/><path d="M6 12h12M7 18c0 1.2-.8 2-.8 2M12 18c0 1.2-.8 2-.8 2M17 18c0 1.2-.8 2-.8 2"/></svg>
               </span>
               <span>Mã Lỗi Điều Hoà</span>
             </span>
             <span class="drawer-count" id="drawerCountAc">0</span>
           </button>
 
-          <button class="drawer-item" data-drawer-nav="washer">
+          <button type="button" class="drawer-item" data-drawer-nav="washer">
             <span class="drawer-item-left">
               <span class="drawer-item-icon">
                 <svg class="ui-svg" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M4 7h16"/><circle cx="12" cy="14" r="4"/><path d="M9.5 14.5c.8-.8 1.7-.8 2.5 0s1.7.8 2.5 0"/><circle cx="7.5" cy="4.5" r=".7" fill="currentColor" stroke="none"/><circle cx="10.5" cy="4.5" r=".7" fill="currentColor" stroke="none"/></svg>
@@ -87,10 +139,10 @@
             <span class="drawer-count" id="drawerCountWasher">0</span>
           </button>
 
-          <button class="drawer-item" data-drawer-nav="fridge">
+          <button type="button" class="drawer-item" data-drawer-nav="fridge">
             <span class="drawer-item-left">
               <span class="drawer-item-icon">
-                <svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M12 12 20 7.5M12 12 4 7.5M12 12v9"/></svg>
+                <svg class="ui-svg" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M5 10h14M12 2v8M9 5v2M9 13v4"/></svg>
               </span>
               <span>Mã Lỗi Tủ Lạnh</span>
             </span>
@@ -101,7 +153,7 @@
         <div class="drawer-section-label">Tiện ích kỹ thuật viên</div>
 
         <div class="drawer-group">
-          <button class="drawer-item" data-drawer-action="blink">
+          <button type="button" class="drawer-item" data-drawer-action="blink">
             <span class="drawer-item-left">
               <span class="drawer-item-icon">
                 <svg class="ui-svg" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2Z"/></svg>
@@ -111,17 +163,17 @@
             <span class="drawer-count" id="drawerCountBlink">0</span>
           </button>
 
-          <button class="drawer-item" data-drawer-action="remote">
+          <button type="button" class="drawer-item" data-drawer-action="remote">
             <span class="drawer-item-left">
               <span class="drawer-item-icon">
-                <svg class="ui-svg" viewBox="0 0 24 24"><path d="M4 10a7.31 7.31 0 0 0 10 10Z"/><path d="m9 15 3-3"/><path d="M17 13a6 6 0 0 0-6-6"/><path d="M21 13A10 10 0 0 0 11 3"/><path d="M7 20l-2 2M11 20l2 2"/></svg>
+                <svg class="ui-svg" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="3"/><circle cx="12" cy="8" r="2"/><path d="M10 14h.01M14 14h.01M10 18h.01M14 18h.01"/></svg>
               </span>
               <span>Tra cứu mã remote</span>
             </span>
             <span class="drawer-count" id="drawerCountRemote">0</span>
           </button>
 
-          <button class="drawer-item" data-drawer-action="tools">
+          <button type="button" class="drawer-item" data-drawer-action="tools">
             <span class="drawer-item-left">
               <span class="drawer-item-icon">
                 <svg class="ui-svg" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M9 12v2M15 12v2"/></svg>
@@ -130,7 +182,7 @@
             </span>
           </button>
 
-          <button class="drawer-item" data-drawer-action="notebook">
+          <button type="button" class="drawer-item" data-drawer-action="notebook">
             <span class="drawer-item-left">
               <span class="drawer-item-icon">
                 <svg class="ui-svg" viewBox="0 0 24 24"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M3 7h2M3 12h2M3 17h2M9 8h7M9 12h7M9 16h5"/></svg>
@@ -139,7 +191,7 @@
             </span>
           </button>
 
-          <button class="drawer-item" data-drawer-action="backup">
+          <button type="button" class="drawer-item" data-drawer-action="backup">
             <span class="drawer-item-left">
               <span class="drawer-item-icon">
                 <svg class="ui-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="14" y="8" width="7" height="12" rx="1.5"/><path d="M14 5h4a2 2 0 0 1 2 2M16 3l-2 2 2 2"/></svg>
@@ -167,91 +219,202 @@
 
     <!-- ===== TAB 0: TRANG CHỦ ===== -->
     <section class="tab-panel active" id="tab-home">
-      <div class="home-hero">
-        <h2>Tra cứu kỹ thuật HVAC</h2>
-        <p>Mã lỗi LED, nháy đèn bo mạch Điều hoà, Máy giặt, Tủ lạnh hoạt động 100% offline.</p>
-        <div class="search-input-box">
-          <span class="search-icon"><svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+      <!-- Glowing Search Pill -->
+      <div class="home-search-wrap">
+        <div class="home-search-pill">
+          <span class="home-search-icon" aria-hidden="true">
+            <svg class="ui-svg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          </span>
           <input
             type="search"
             id="homeSearchInput"
-            class="search-input"
-            placeholder="Tìm nhanh mã lỗi (U4, E10, F0-04, nháy 5 lần...)"
+            class="home-search-input"
+            placeholder="Nhập mã lỗi cần tìm... (ví dụ: E1, H11, PE, F3)"
             autocomplete="off"
           />
+          <button type="button" class="home-search-action" id="btnHomeScanQr" title="Quét QR phục hồi" aria-label="Quét QR phục hồi">
+            <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+          <button type="button" class="home-search-action" id="btnHomeQuickBlinkIcon" title="Lọc theo đèn nháy LED" aria-label="Lọc theo đèn nháy LED">
+            <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2Z"/></svg>
+          </button>
         </div>
       </div>
 
-      <div class="section-heading">
-        <span>Chọn thiết bị cần tra cứu</span>
+      <!-- Section 1: Danh mục tra cứu -->
+      <div class="section-heading accent-heading">
+        <span>DANH MỤC TRA CỨU</span>
       </div>
 
       <div class="home-cat-grid">
-        <div class="home-cat-card" data-go-device="ac">
+        <button type="button" class="home-cat-card" data-go-device="ac">
           <div class="home-cat-left">
-            <div class="home-cat-icon cat-ac">
-              <svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07M9 4l3 3 3-3M9 20l3-3 3 3M4 9l3 3-3 3M20 9l-3 3 3 3"/></svg>
+            <div class="home-cat-illus" aria-hidden="true">
+              <svg viewBox="0 0 64 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="4" y="6" width="56" height="26" rx="5" fill="#EAF4FF" stroke="#1E6FD9" stroke-width="2.2"/>
+                <rect x="6" y="25" width="52" height="6" rx="2.5" fill="#B8DCFF"/>
+                <rect x="11" y="27" width="42" height="2.4" rx="1.2" fill="#0F4C81"/>
+                <rect x="12" y="14" width="12" height="2.6" rx="1.3" fill="#4BA3F7"/>
+                <circle cx="48" cy="15.5" r="5" fill="#D4ECFF"/>
+                <path d="M48 11.2v8.6M43.7 15.5h8.6M45 12.5l6 6M51 12.5l-6 6" stroke="#1565D8" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M18 35c-2 3.5 2 6.5 0 10M27 35c-2 3.5 2 6.5 0 10M36 35c-2 3.5 2 6.5 0 10M45 35c-2 3.5 2 6.5 0 10" stroke="#38BDF8" stroke-width="2.2" stroke-linecap="round"/>
+              </svg>
             </div>
-            <div>
+            <div class="home-cat-text">
               <div class="home-cat-title">Mã Lỗi Điều Hoà</div>
-              <div class="home-cat-sub">Dân dụng, Âm trần, VRV/VRF, Chiller &amp; Đèn nháy</div>
+              <div class="home-cat-sub">Daikin, Panasonic, LG, Toshiba, Casper...</div>
             </div>
           </div>
           <div class="home-cat-right">
-            <span class="home-cat-badge" id="homeCountAc">0 mã</span>
+            <span class="home-cat-badge" id="homeCountAc">0 mã lỗi</span>
+            <svg class="ui-svg ui-svg-sm cat-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
           </div>
-        </div>
+        </button>
 
-        <div class="home-cat-card" data-go-device="washer">
+        <button type="button" class="home-cat-card" data-go-device="washer">
           <div class="home-cat-left">
-            <div class="home-cat-icon cat-washer">
-              <svg class="ui-svg" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M4 7h16"/><circle cx="12" cy="14" r="4"/><path d="M9.5 14.5c.8-.8 1.7-.8 2.5 0s1.7.8 2.5 0"/></svg>
+            <div class="home-cat-illus" aria-hidden="true">
+              <svg viewBox="0 0 64 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="12" y="4" width="40" height="48" rx="5" fill="#EAF4FF" stroke="#1E6FD9" stroke-width="2.2"/>
+                <path d="M12 15h40" stroke="#1E6FD9" stroke-width="2"/>
+                <rect x="16" y="8" width="11" height="3.5" rx="1.2" fill="#9AC7F5"/>
+                <circle cx="32" cy="9.5" r="2.6" fill="#2584F5"/>
+                <rect x="39" y="8" width="8" height="3.5" rx="1" fill="#0F355D"/>
+                <circle cx="32" cy="33" r="13.5" fill="#FFFFFF" stroke="#1E6FD9" stroke-width="2.4"/>
+                <circle cx="32" cy="33" r="9.6" fill="#1D7CEB"/>
+                <path d="M23.5 34.5c2.2-2.2 4.8-2.2 7.2 0 2.4 2.2 5.4 2.2 8.2-.4 1 3.6-1.8 8.2-6.9 8.2-5 0-8.1-3.5-8.5-7.8Z" fill="#5BC8FF"/>
+                <path d="M26 28.5c1.6-2 3.8-3 6-3" stroke="#D9F1FF" stroke-width="2" stroke-linecap="round"/>
+                <rect x="40" y="45" width="7" height="4" rx="1" fill="#A9CFF6"/>
+              </svg>
             </div>
-            <div>
+            <div class="home-cat-text">
               <div class="home-cat-title">Mã Lỗi Máy Giặt</div>
-              <div class="home-cat-sub">Electrolux, LG, Samsung, Toshiba, Pana, Aqua...</div>
+              <div class="home-cat-sub">Cửa ngang, cửa đứng, máy giặt sấy...</div>
             </div>
           </div>
           <div class="home-cat-right">
-            <span class="home-cat-badge" id="homeCountWasher">0 mã</span>
+            <span class="home-cat-badge" id="homeCountWasher">0 mã lỗi</span>
+            <svg class="ui-svg ui-svg-sm cat-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
           </div>
-        </div>
+        </button>
 
-        <div class="home-cat-card" data-go-device="fridge">
+        <button type="button" class="home-cat-card" data-go-device="fridge">
           <div class="home-cat-left">
-            <div class="home-cat-icon cat-fridge">
-              <svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M12 12 20 7.5M12 12 4 7.5M12 12v9"/></svg>
+            <div class="home-cat-illus" aria-hidden="true">
+              <svg viewBox="0 0 64 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="14" y="4" width="32" height="48" rx="4.5" fill="#EAF4FF" stroke="#1E6FD9" stroke-width="2.2"/>
+                <path d="M14 34h32M30 4v30" stroke="#1E6FD9" stroke-width="2"/>
+                <rect x="18" y="16" width="8" height="11" rx="1.6" fill="#3B9DF8" stroke="#165AB5" stroke-width="1.3"/>
+                <rect x="20" y="18.5" width="4" height="3.2" rx="0.8" fill="#CBEBFF"/>
+                <path d="M27.5 14v9M32.5 14v9M24 38h12" stroke="#165AB5" stroke-width="2" stroke-linecap="round"/>
+                <path d="M48 15c2.5-1.5 4.5 1.5 7 0M48 21c2.5-1.5 4.5 1.5 7 0M48 27c2.5-1.5 4.5 1.5 7 0" stroke="#38BDF8" stroke-width="2.1" stroke-linecap="round"/>
+                <rect x="18" y="51" width="5" height="2.4" rx="1" fill="#165AB5"/>
+                <rect x="37" y="51" width="5" height="2.4" rx="1" fill="#165AB5"/>
+              </svg>
             </div>
-            <div>
+            <div class="home-cat-text">
               <div class="home-cat-title">Mã Lỗi Tủ Lạnh</div>
-              <div class="home-cat-sub">Hitachi, LG, Samsung, Pana, Toshiba &amp; Nháy LED board</div>
+              <div class="home-cat-sub">Inverter, Side-by-side, tủ đông, tủ mát...</div>
             </div>
           </div>
           <div class="home-cat-right">
-            <span class="home-cat-badge" id="homeCountFridge">0 mã</span>
+            <span class="home-cat-badge" id="homeCountFridge">0 mã lỗi</span>
+            <svg class="ui-svg ui-svg-sm cat-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
           </div>
-        </div>
-      </div>
-
-      <div class="home-quick-row">
-        <button class="home-quick-btn" id="btnHomeBlink">
-          <span class="quick-svg-wrap"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2Z"/></svg></span>
-          Mã đèn nháy
-        </button>
-        <button class="home-quick-btn" id="btnHomeTools">
-          <span class="quick-svg-wrap"><svg class="ui-svg" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg></span>
-          Áp suất Gas
-        </button>
-        <button class="home-quick-btn" id="btnHomeAdd">
-          <span class="quick-svg-wrap"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
-          Thêm mã mới
         </button>
       </div>
 
-      <div id="homeRecentWrap" style="display:none;">
-        <div class="section-heading">
-          <span>Tra cứu gần đây</span>
-          <button class="quick-reset" id="btnHomeSeeAllHistory" style="color:var(--primary-strong);background:none;border:none;font-size:12.5px;font-weight:700;">Xem tất cả</button>
+      <!-- Section 2: Tiện ích kỹ thuật viên -->
+      <div class="section-heading accent-heading">
+        <span>TIỆN ÍCH KỸ THUẬT VIÊN</span>
+      </div>
+
+      <div class="home-util-grid">
+        <button type="button" class="home-util-card" id="btnHomeBlink">
+          <div class="home-util-illus util-bulb" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <circle cx="20" cy="18" r="14" fill="#FACC15" fill-opacity="0.18"/>
+              <path d="M20 7a9 9 0 0 0-5.4 16.2c.9.7 1.4 1.8 1.4 2.9V27h8v-.9c0-1.1.5-2.2 1.4-2.9A9 9 0 0 0 20 7Z" fill="#FFD83D" stroke="#E09F00" stroke-width="1.5"/>
+              <path d="M16 28.5h8M17 31.5h6" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"/>
+              <path d="M20 3v2M6 16h2.2M31.8 16H34M10 7.5l1.5 1.5M28.5 9L30 7.5" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="home-util-text">
+            <strong>Tra theo đèn nháy</strong>
+            <span id="homeUtilBlinkSub">0 mã • Nháy LED</span>
+          </div>
+        </button>
+
+        <button type="button" class="home-util-card" id="btnHomeRemote">
+          <div class="home-util-illus" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <g transform="rotate(-32 20 20)">
+                <rect x="13" y="4" width="14" height="32" rx="4.5" fill="#DCEBFB" stroke="#60A5FA" stroke-width="1.5"/>
+                <rect x="15.8" y="8" width="8.4" height="8" rx="1.5" fill="#38BDF8"/>
+                <circle cx="20" cy="20.5" r="2.2" fill="#F26522"/>
+                <circle cx="17" cy="26" r="1.4" fill="#1E5CA8"/>
+                <circle cx="23" cy="26" r="1.4" fill="#1E5CA8"/>
+                <circle cx="17" cy="30.5" r="1.4" fill="#1E5CA8"/>
+                <circle cx="23" cy="30.5" r="1.4" fill="#1E5CA8"/>
+              </g>
+            </svg>
+          </div>
+          <div class="home-util-text">
+            <strong>Tra cứu mã remote</strong>
+            <span id="homeUtilRemoteSub">0 hãng • Điều khiển</span>
+          </div>
+        </button>
+
+        <button type="button" class="home-util-card" id="btnHomePtChart">
+          <div class="home-util-illus" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <circle cx="20" cy="20" r="14.5" fill="#1E88E5"/>
+              <circle cx="20" cy="20" r="11.2" fill="#F0F7FF"/>
+              <path d="M12.5 23.5a8.5 8.5 0 1 1 15 0" stroke="#93C5FD" stroke-width="2" stroke-linecap="round"/>
+              <path d="M23.5 14.5a8.5 8.5 0 0 1 4 9" stroke="#F26522" stroke-width="2.2" stroke-linecap="round"/>
+              <path d="M20 20l6.5-5" stroke="#0F2942" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="20" cy="20" r="2.2" fill="#1E88E5"/>
+            </svg>
+          </div>
+          <div class="home-util-text">
+            <strong>Áp suất Gas (PT Chart)</strong>
+            <span>R32, R410A, R22, R134a</span>
+          </div>
+        </button>
+
+        <button type="button" class="home-util-card" id="btnHomeTools">
+          <div class="home-util-illus" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <path d="M15 13V9.5A2.5 2.5 0 0 1 17.5 7h5A2.5 2.5 0 0 1 25 9.5V13" stroke="#C2410C" stroke-width="2.4" stroke-linecap="round"/>
+              <rect x="6" y="13" width="28" height="19" rx="3.5" fill="#F97316"/>
+              <rect x="6" y="19" width="28" height="2.4" fill="#C2410C" fill-opacity="0.45"/>
+              <rect x="11.5" y="17.5" width="4" height="5" rx="1" fill="#FED7AA"/>
+              <rect x="24.5" y="17.5" width="4" height="5" rx="1" fill="#FED7AA"/>
+              <path d="M6 16.5a3.5 3.5 0 0 1 3.5-3.5h21a3.5 3.5 0 0 1 3.5 3.5V19H6v-2.5Z" fill="#FB923C"/>
+            </svg>
+          </div>
+          <div class="home-util-text">
+            <strong>Công cụ điện lạnh</strong>
+            <span>Tính Gas &amp; Công suất BTU</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Section 3: Danh sách hãng -->
+      <div class="section-heading accent-heading home-brands-head">
+        <span>DANH SÁCH HÃNG (<span id="homeBrandsCount">0</span>)</span>
+        <button type="button" class="home-add-brand-link" id="btnHomeAddBrand">
+          <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Thêm hãng</span>
+        </button>
+      </div>
+      <div class="home-brands-strip" id="homeBrandsStrip"></div>
+
+      <!-- Recent History -->
+      <div id="homeRecentWrap" style="display:none;margin-top:16px;">
+        <div class="section-heading accent-heading">
+          <span>TRA CỨU GẦN ĐÂY</span>
+          <button type="button" class="home-add-brand-link" id="btnHomeSeeAllHistory">Xem tất cả</button>
         </div>
         <div class="code-list" id="homeRecentList"></div>
       </div>
@@ -607,24 +770,27 @@
 
   <!-- ==================== BOTTOM NAVIGATION ==================== -->
   <nav class="bottom-nav">
-    <button class="nav-item active" data-tab="home">
-      <span class="nav-icon"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9 21v-6h6v6"/></svg></span>
+    <button type="button" class="nav-item active" data-tab="home">
+      <span class="nav-icon nav-icon-wrap">
+        <svg class="ui-svg nav-svg-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+        <span class="nav-active-dot" aria-hidden="true"></span>
+      </span>
       <span>Trang chủ</span>
     </button>
-    <button class="nav-item" data-tab="search">
+    <button type="button" class="nav-item" data-tab="search">
       <span class="nav-icon"><svg class="ui-svg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
       <span>Tra cứu</span>
     </button>
-    <button class="nav-item" data-tab="brands">
-      <span class="nav-icon"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M3 21h18M4 21V9l5 3V9l5 3V5h6v16"/><path d="M16 10h2M16 14h2M16 18h2"/></svg></span>
+    <button type="button" class="nav-item" data-tab="brands">
+      <span class="nav-icon"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></span>
       <span>Hãng</span>
     </button>
-    <button class="nav-item" data-tab="tools">
+    <button type="button" class="nav-item" data-tab="tools">
       <span class="nav-icon"><svg class="ui-svg" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M9 12v2M15 12v2"/></svg></span>
       <span>Công cụ</span>
     </button>
-    <button class="nav-item" data-tab="notebook">
-      <span class="nav-icon"><svg class="ui-svg" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18"/></svg></span>
+    <button type="button" class="nav-item" data-tab="notebook">
+      <span class="nav-icon"><svg class="ui-svg" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h8M8 11h6"/></svg></span>
       <span>Sổ tay</span>
     </button>
   </nav>
@@ -1119,11 +1285,78 @@
         </div>
 
         <div class="guide-step-card" style="margin-bottom:4px;">
-          <div class="guide-step-title">☀️ 6. Giao diện ngoài nắng &amp; Cài offline</div>
+          <div class="guide-step-title">🌓 6. Giao diện Tự động / Sáng / Tối &amp; Offline</div>
           <div class="guide-step-desc">
-            • Bấm nút <strong>☀️ / 🌙</strong> ở góc trên bên phải để chuyển giữa giao diện Tối và Sáng khi làm việc ngoài trời.<br/>
+            • Bấm nút <strong>⚙️ Cài đặt</strong> (góc trên phải) hoặc mở menu trái để chọn <strong>Tự động (theo hệ thống)</strong>, <strong>Sáng</strong> (dễ nhìn ngoài nắng) hoặc <strong>Tối</strong> (dịu mắt ban đêm).<br/>
             • Hoạt động 100% Offline trên cả <strong>Android APK</strong> và <strong>iPhone PWA</strong> (mở link web bằng Safari → Chia sẻ → Thêm vào Màn hình chính).
           </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL CÀI ĐẶT & GIAO DIỆN ==================== -->
+  <div class="modal-overlay" id="settingsModal" aria-hidden="true">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <strong style="font-size:16px;">⚙️ Cài đặt &amp; Giao diện</strong>
+        <button type="button" class="icon-btn" id="btnCloseSettings" aria-label="Đóng">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-card">
+          <div class="settings-card-title">
+            <span>Chế độ giao diện</span>
+            <span class="settings-status-badge" id="settingsThemeBadge">Tự động</span>
+          </div>
+          <div class="settings-card-desc" id="settingsThemeStatus">
+            Tự động chuyển Sáng / Tối theo cài đặt hệ thống thiết bị.
+          </div>
+          <div class="theme-segmented theme-segmented-lg" role="group" aria-label="Chọn chế độ giao diện">
+            <button type="button" class="theme-seg-btn" data-theme-mode="auto">
+              <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+              <span>Tự động</span>
+            </button>
+            <button type="button" class="theme-seg-btn" data-theme-mode="light">
+              <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+              <span>Sáng</span>
+            </button>
+            <button type="button" class="theme-seg-btn" data-theme-mode="dark">
+              <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              <span>Tối</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="settings-menu-group">
+          <button type="button" class="settings-menu-item" id="btnSettingsUpdate">
+            <span class="settings-menu-left">
+              <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+              <span>Kiểm tra cập nhật</span>
+            </span>
+            <span class="drawer-count" id="settingsVersionTag">v2.0.0</span>
+          </button>
+          <button type="button" class="settings-menu-item" id="btnSettingsBackup">
+            <span class="settings-menu-left">
+              <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="14" y="8" width="7" height="12" rx="1.5"/><path d="M14 5h4a2 2 0 0 1 2 2M16 3l-2 2 2 2"/></svg>
+              <span>Sao lưu / Phục hồi dữ liệu (QR)</span>
+            </span>
+            <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <button type="button" class="settings-menu-item" id="btnSettingsGuide">
+            <span class="settings-menu-left">
+              <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><circle cx="12" cy="17.5" r=".8" fill="currentColor" stroke="none"/></svg>
+              <span>Hướng dẫn sử dụng</span>
+            </span>
+            <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+          <button type="button" class="settings-menu-item" id="btnSettingsFeedback">
+            <span class="settings-menu-left">
+              <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+              <span>Liên hệ &amp; Góp ý</span>
+            </span>
+            <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
         </div>
       </div>
     </div>
@@ -1143,7 +1376,7 @@
         <div class="upd-ver-banner">
           <div class="upd-ver-box">
             <small>Phiên bản hiện tại</small>
-            <strong id="updCurrentVer">v1.8.0</strong>
+            <strong id="updCurrentVer">v2.0.0</strong>
           </div>
           <div class="upd-ver-arrow">→</div>
           <div class="upd-ver-box latest">
@@ -1155,7 +1388,7 @@
         <div class="upd-changelog-box">
           <div class="upd-changelog-title">
             <span>📋 Bảng log thay đổi phiên bản</span>
-            <span class="upd-log-badge" id="updLogVerTag">v1.8.0</span>
+            <span class="upd-log-badge" id="updLogVerTag">v2.0.0</span>
           </div>
           <div class="upd-changelog-scroll">
             <ul class="upd-changelog-list" id="updChangelogList"></ul>

@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WWW_DIR = ROOT / "app" / "src" / "main" / "assets" / "www"
 OTA_BASE_URL = "https://duyhien94k.github.io/HVAC-NOTE/ota-www.zip"
 # Tăng số này CHỈ KHI có thay đổi mã Java / AndroidManifest / icon cần cài lại APK mới
-DEFAULT_MIN_NATIVE_CODE = 32
+DEFAULT_MIN_NATIVE_CODE = 100
 
 
 def clean_notes(raw_notes: str) -> list[str]:

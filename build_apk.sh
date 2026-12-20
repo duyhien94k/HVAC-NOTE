@@ -21,7 +21,7 @@ python3 "$PROJECT_DIR/scripts/excel_sync.py" --build
 echo "==> [3/8] Generating launcher & PWA icons & version metadata..."
 python3 "$PROJECT_DIR/scripts/generate_icons.py"
 LOCAL_NOTES="$(git -C "$PROJECT_DIR" log -n 4 --no-merges --pretty=format:"- %s" 2>/dev/null || echo "- Build nội bộ Sổ Tay HVAC")"
-python3 "$PROJECT_DIR/scripts/generate_version.py" --version "1.8.0" --code 18 --notes "$LOCAL_NOTES"
+python3 "$PROJECT_DIR/scripts/generate_version.py" --version "2.0.0" --code 100 --notes "$LOCAL_NOTES"
 
 echo "==> [4/8] Compiling Android resources (aapt2)..."
 aapt2 compile --dir "$PROJECT_DIR/app/src/main/res" -o "$BUILD_DIR/res_compiled/resources.zip"
@@ -65,7 +65,7 @@ PY
 zipalign -p -f 4 "$BUILD_DIR/unaligned.apk" "$BUILD_DIR/aligned.apk"
 
 echo "==> [8/8] Signing APK with APK Signature Scheme v2..."
-FINAL_APK="$DIST_DIR/SoTayHVAC-v1.8.0.apk"
+FINAL_APK="$DIST_DIR/SoTayHVAC-v2.0.0.apk"
 python3 "$PROJECT_DIR/scripts/sign_apk_v2.py" "$BUILD_DIR/aligned.apk" "$FINAL_APK" "$KEY_FILE"
 
 echo ""

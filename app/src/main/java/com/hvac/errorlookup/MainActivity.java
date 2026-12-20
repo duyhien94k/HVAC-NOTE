@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -55,17 +56,14 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        Window window = getWindow();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            window.setStatusBarColor(Color.parseColor("#141619"));
-            window.setNavigationBarColor(Color.parseColor("#141619"));
-        }
+        boolean initialDark = isDeviceInDarkMode(getResources().getConfiguration());
+        applySystemBarsTheme(!initialDark);
 
         // Dọn các file APK tạm cũ trong cache
         clearUpdateCacheDir();
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#141619"));
+        webView.setBackgroundColor(Color.parseColor(initialDark ? "#071324" : "#F3F7FC"));
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         WebSettings settings = webView.getSettings();
@@ -158,6 +156,54 @@ public class MainActivity extends Activity {
                 launchApkInstaller();
             }
         }
+    }
+
+    private boolean isDeviceInDarkMode(Configuration config) {
+        if (config == null) return false;
+        int nightModeFlags = config.uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return nightModeFlags == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void applySystemBarsTheme(final boolean isLight) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                Window window = getWindow();
+                if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    window.setStatusBarColor(Color.parseColor(isLight ? "#F3F7FC" : "#071324"));
+                    window.setNavigationBarColor(Color.parseColor(isLight ? "#FFFFFF" : "#061121"));
+                    View decor = window.getDecorView();
+                    if (decor != null) {
+                        int flags = decor.getSystemUiVisibility();
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            if (isLight) {
+                                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                            } else {
+                                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                            }
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            if (isLight) {
+                                flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                            } else {
+                                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                            }
+                        }
+                        decor.setSystemUiVisibility(flags);
+                    }
+                }
+                if (webView != null) {
+                    webView.setBackgroundColor(Color.parseColor(isLight ? "#F3F7FC" : "#071324"));
+                }
+            }
+        });
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        boolean isDark = isDeviceInDarkMode(newConfig);
+        evalJs("window.__onSystemThemeChanged && window.__onSystemThemeChanged(" + isDark + ");");
     }
 
     private void clearUpdateCacheDir() {
@@ -673,6 +719,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void showToast(String msg) {
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show();
+        }
+
+        @JavascriptInterface
+        public boolean isSystemDarkMode() {
+            return isDeviceInDarkMode(context.getResources().getConfiguration());
+        }
+
+        @JavascriptInterface
+        public void setSystemBarsTheme(final boolean isLight) {
+            applySystemBarsTheme(isLight);
         }
     }
 }

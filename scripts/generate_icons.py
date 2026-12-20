@@ -12,6 +12,7 @@ BASE_RES = os.path.join(BASE_DIR, "app", "src", "main", "res")
 PWA_ICONS_DIR = os.path.join(BASE_DIR, "app", "src", "main", "assets", "www", "icons")
 
 MASTER_ICON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app_icon.png")
+MASTER_LOGO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app_logo.png")
 
 SIZES = {
     "mipmap-mdpi": 48,
@@ -29,7 +30,7 @@ ADAPTIVE_SIZES = {
     "mipmap-xxxhdpi": 432,
 }
 
-BG_RGB = (17, 45, 75)  # #112D4B matching @color/ic_launcher_background
+BG_RGB = (15, 79, 131)  # #0F4F83 matching @color/ic_launcher_background
 
 
 def paeth(a, b, c):
@@ -215,6 +216,10 @@ def downsample_rgba(src_w, src_h, src_rgba, dst_sz, opaque_square=False, content
 
 if __name__ == "__main__":
     src_w, src_h, src_rgba = read_png_rgba(MASTER_ICON)
+    if os.path.exists(MASTER_LOGO):
+        logo_w, logo_h, logo_rgba = read_png_rgba(MASTER_LOGO)
+    else:
+        logo_w, logo_h, logo_rgba = src_w, src_h, src_rgba
 
     for folder, sz in SIZES.items():
         out = os.path.join(BASE_RES, folder, "ic_launcher.png")
@@ -223,16 +228,21 @@ if __name__ == "__main__":
 
     for folder, sz in ADAPTIVE_SIZES.items():
         out = os.path.join(BASE_RES, folder, "ic_launcher_foreground.png")
-        write_png(out, sz, sz, downsample_rgba(src_w, src_h, src_rgba, sz, opaque_square=False, content_scale=0.68))
+        write_png(out, sz, sz, downsample_rgba(logo_w, logo_h, logo_rgba, sz, opaque_square=False, content_scale=0.66))
         print(f"Generated {out} ({sz}x{sz})")
 
     pwa_targets = [
         ("icon-192.png", 192, True, 1.0),
         ("icon-512.png", 512, True, 1.0),
-        ("icon-512-maskable.png", 512, True, 0.76),
+        ("icon-512-maskable.png", 512, True, 0.78),
         ("apple-touch-icon.png", 180, True, 1.0),
     ]
     for fname, sz, sq, sc in pwa_targets:
         out = os.path.join(PWA_ICONS_DIR, fname)
         write_png(out, sz, sz, downsample_rgba(src_w, src_h, src_rgba, sz, opaque_square=sq, content_scale=sc))
         print(f"Generated {out} ({sz}x{sz})")
+
+    if os.path.exists(MASTER_LOGO):
+        out_logo = os.path.join(PWA_ICONS_DIR, "app-logo.png")
+        write_png(out_logo, 256, 256, downsample_rgba(logo_w, logo_h, logo_rgba, 256, opaque_square=False, content_scale=1.0))
+        print(f"Generated {out_logo} (256x256)")

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.hvac.errorlookup"
-    android:versionCode="10"
-    android:versionName="1.8.0">
+    android:versionCode="100"
+    android:versionName="2.0.0">
 
     <uses-sdk
         android:minSdkVersion="24"
