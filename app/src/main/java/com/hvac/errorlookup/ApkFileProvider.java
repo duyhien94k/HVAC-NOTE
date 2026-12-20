@@ -20,15 +20,31 @@ public class ApkFileProvider extends ContentProvider {
         return true;
     }
 
-    private File getTargetApkFile() {
+    private String extractSafeApkName(Uri uri) {
+        if (uri == null) return null;
+        String path = uri.getPath();
+        if (path == null) return null;
+        if (path.startsWith("/")) path = path.substring(1);
+        if (path.length() == 0 || path.contains("/") || path.contains("\\") || path.contains("..")) {
+            return null;
+        }
+        if (!path.toLowerCase().endsWith(".apk")) {
+            return null;
+        }
+        return path;
+    }
+
+    private File getTargetApkFile(Uri uri) {
         if (getContext() == null) return null;
-        return new File(new File(getContext().getCacheDir(), "updates"), "update.apk");
+        String name = extractSafeApkName(uri);
+        if (name == null) return null;
+        return new File(new File(getContext().getCacheDir(), "updates"), name);
     }
 
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
-        File file = getTargetApkFile();
-        if (file == null || !file.exists() || !"/update.apk".equals(uri.getPath())) {
+        File file = getTargetApkFile(uri);
+        if (file == null || !file.exists()) {
             throw new FileNotFoundException("APK file not found: " + uri);
         }
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
@@ -40,11 +56,12 @@ public class ApkFileProvider extends ContentProvider {
                 ? projection
                 : new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
         MatrixCursor cursor = new MatrixCursor(cols, 1);
-        File file = getTargetApkFile();
+        File file = getTargetApkFile(uri);
+        String name = extractSafeApkName(uri);
         Object[] row = new Object[cols.length];
         for (int i = 0; i < cols.length; i++) {
             if (OpenableColumns.DISPLAY_NAME.equals(cols[i])) {
-                row[i] = "SoTayHVAC-update.apk";
+                row[i] = (name != null) ? name : "SoTayHVAC-update.apk";
             } else if (OpenableColumns.SIZE.equals(cols[i])) {
                 row[i] = (file != null && file.exists()) ? file.length() : 0L;
             }

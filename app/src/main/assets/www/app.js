@@ -3066,7 +3066,11 @@
           if (ctrl) ctrl.abort();
           reject(new Error('timeout'));
         }, ms);
-        fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined })
+        fetch(url, {
+          cache: 'no-store',
+          headers: { 'Accept': 'application/vnd.github+json, application/json' },
+          signal: ctrl ? ctrl.signal : undefined
+        })
           .then(r => {
             if (!r.ok) throw new Error('HTTP ' + r.status);
             return r.json();
@@ -3189,28 +3193,70 @@
     }
 
     async function fetchRemoteReleaseInfo(localFallback) {
+      const isNative = !!(window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function');
+      let nativeTagVer = '';
+      if (isNative && typeof window.AndroidBridge.resolveLatestReleaseTag === 'function') {
+        try {
+          nativeTagVer = normalizeVer(window.AndroidBridge.resolveLatestReleaseTag());
+        } catch (e) {}
+      }
+
+      let apiInfo = null;
       try {
-        const data = await fetchJsonTimeout(RELEASES_API, 5500);
-        const latestVer = normalizeVer(data.tag_name);
-        if (latestVer) {
+        const sep = RELEASES_API.includes('?') ? '&' : '?';
+        const data = await fetchJsonTimeout(RELEASES_API + sep + 't=' + Date.now(), 6000);
+        const apiVer = normalizeVer(data.tag_name);
+        if (apiVer) {
           const assets = Array.isArray(data.assets) ? data.assets : [];
           const apkAsset = assets.find(a => a && a.name && a.name.toLowerCase().endsWith('.apk'));
-          return {
-            latestVer,
+          apiInfo = {
+            latestVer: apiVer,
             changelog: parseChangelogLines(data.body, localFallback),
-            downloadUrl: (apkAsset && apkAsset.browser_download_url) ? apkAsset.browser_download_url : (data.html_url || RELEASES_PAGE),
+            downloadUrl: (apkAsset && apkAsset.browser_download_url)
+              ? apkAsset.browser_download_url
+              : `https://github.com/duyhien94k/HVAC-NOTE/releases/download/v${apiVer}/SoTayHVAC-v${apiVer}.apk`,
             releaseUrl: data.html_url || RELEASES_PAGE
           };
         }
       } catch (e) {}
 
+      // Trên Android native: ưu tiên tag thực tế mới hơn từ /releases/latest (không bị giới hạn API 4G hay cache)
+      if (nativeTagVer && (!apiInfo || compareSemVer(nativeTagVer, apiInfo.latestVer) > 0)) {
+        let changelog = apiInfo ? apiInfo.changelog : localFallback;
+        try {
+          const pwaJson = await fetchJsonTimeout(PWA_VERSION_JSON + '?t=' + Date.now(), 4500);
+          if (pwaJson && Array.isArray(pwaJson.changelog) && pwaJson.changelog.length) {
+            changelog = parseChangelogLines('', pwaJson.changelog);
+          }
+        } catch (e) {}
+        return {
+          latestVer: nativeTagVer,
+          changelog,
+          downloadUrl: `https://github.com/duyhien94k/HVAC-NOTE/releases/download/v${nativeTagVer}/SoTayHVAC-v${nativeTagVer}.apk`,
+          releaseUrl: `https://github.com/duyhien94k/HVAC-NOTE/releases/tag/v${nativeTagVer}`
+        };
+      }
+
+      if (apiInfo) return apiInfo;
+
+      // Trên web PWA (hoặc nếu native không lấy được từ GitHub): dùng version.json
       const pwaJson = await fetchJsonTimeout(PWA_VERSION_JSON + '?t=' + Date.now(), 5500);
+      const pwaVer = normalizeVer(pwaJson.version);
       return {
-        latestVer: normalizeVer(pwaJson.version),
+        latestVer: pwaVer,
         changelog: parseChangelogLines('', pwaJson.changelog || localFallback),
-        downloadUrl: RELEASES_PAGE,
+        downloadUrl: (isNative && pwaVer)
+          ? `https://github.com/duyhien94k/HVAC-NOTE/releases/download/v${pwaVer}/SoTayHVAC-v${pwaVer}.apk`
+          : RELEASES_PAGE,
         releaseUrl: RELEASES_PAGE
       };
+    }
+
+    function setUpdateBtnLabel(btn, text) {
+      if (!btn) return;
+      const sp = btn.querySelector('span');
+      if (sp) sp.textContent = text;
+      else btn.textContent = text;
     }
 
     async function checkForAppUpdate(manual) {
@@ -3238,15 +3284,19 @@
 
       const btn = document.getElementById('btnCheckUpdate');
       updateState.checking = true;
-      if (manual && btn) btn.textContent = '↻ ...';
+      if (manual && btn) setUpdateBtnLabel(btn, '...');
 
       try {
         const remote = await fetchRemoteReleaseInfo(localChangelog);
         const isNewer = Boolean(remote.latestVer && compareSemVer(remote.latestVer, currentVer) > 0);
+        const newUrl = remote.downloadUrl || RELEASES_PAGE;
+        if (updateState.downloadUrl !== newUrl || updateState.latestVer !== (remote.latestVer || currentVer)) {
+          updateState.downloadedReady = false;
+        }
 
         updateState.hasUpdate = isNewer;
         updateState.latestVer = remote.latestVer || currentVer;
-        updateState.downloadUrl = remote.downloadUrl || RELEASES_PAGE;
+        updateState.downloadUrl = newUrl;
         updateState.releaseUrl = remote.releaseUrl || RELEASES_PAGE;
 
         if (btn) btn.classList.toggle('has-update', isNewer);
@@ -3295,7 +3345,7 @@
         }
       } finally {
         updateState.checking = false;
-        if (btn) btn.textContent = updateState.hasUpdate ? '↻ Mới' : '↻ Update';
+        if (btn) setUpdateBtnLabel(btn, updateState.hasUpdate ? 'Mới' : 'Update');
       }
     }
 
