@@ -379,5 +379,70 @@ class DualUpdateOptionsTest(unittest.TestCase):
         self.assertIn("SoTayHVAC-v${ver}.apk", js)
 
 
+class NativeBehindUpdateTest(unittest.TestCase):
+    """Regression: old APK (native v2.0.2) after OTA web is latest must
+    still offer Cập nhật APK; OTA button disabled as already applied."""
+
+    def _extract(self, js: str, name: str) -> str:
+        start = js.index(f"function {name}(")
+        nxt = js.index("\n    function ", start + 10)
+        return js[start:nxt]
+
+    def test_compute_update_availability(self):
+        js = (ROOT / "app/src/main/assets/www/app.js").read_text(encoding="utf-8")
+        snippet = "\n".join(
+            self._extract(js, n)
+            for n in ("normalizeVer", "compareSemVer",
+                      "computeUpdateAvailability", "deriveLatestCode")
+        )
+        script = snippet + """
+const cases = [
+  // web latest, native ancient -> nativeOnly, hasUpdate
+  [{isNative:true, nativeCode:112, latestCode:143, currentVer:'2.0.33', latestVer:'2.0.33'},
+   {webNewer:false, nativeBehind:true, nativeOnly:true, hasUpdate:true}],
+  // web newer + native behind -> both
+  [{isNative:true, nativeCode:112, latestCode:143, currentVer:'2.0.2', latestVer:'2.0.33'},
+   {webNewer:true, nativeBehind:true, nativeOnly:false, hasUpdate:true}],
+  // everything latest -> no update
+  [{isNative:true, nativeCode:143, latestCode:143, currentVer:'2.0.33', latestVer:'2.0.33'},
+   {webNewer:false, nativeBehind:false, nativeOnly:false, hasUpdate:false}],
+  // PWA never native-behind
+  [{isNative:false, nativeCode:0, latestCode:143, currentVer:'2.0.33', latestVer:'2.0.33'},
+   {webNewer:false, nativeBehind:false, nativeOnly:false, hasUpdate:false}],
+  // preview native code ahead -> no false prompt
+  [{isNative:true, nativeCode:217, latestCode:143, currentVer:'2.0.33', latestVer:'2.0.33'},
+   {webNewer:false, nativeBehind:false, nativeOnly:false, hasUpdate:false}],
+];
+for (const [input, want] of cases) {
+  const got = computeUpdateAvailability(input);
+  for (const k of Object.keys(want)) {
+    if (got[k] !== want[k]) throw new Error(k + ' ' + JSON.stringify({input, got, want}));
+  }
+}
+if (deriveLatestCode('2.0.33', 0) !== 143) throw new Error('derive 2.0.33');
+if (deriveLatestCode('2.0.33', 999) !== 999) throw new Error('derive keeps code');
+console.log('native-behind ok');
+"""
+        result = subprocess.run(
+            ["node", "-e", script], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("native-behind ok", result.stdout)
+
+    def test_native_behind_wiring(self):
+        js = (ROOT / "app/src/main/assets/www/app.js").read_text(encoding="utf-8")
+        # separate dismissal key so OTA prompt cannot suppress APK prompt
+        self.assertIn("`${remote.latestVer}:apk`", js)
+        self.assertIn("avail.nativeOnly", js)
+        self.assertIn("Cần cập nhật APK", js)
+        self.assertIn("đã áp dụng xong", js)
+        self.assertIn("otaBlockedReason === 'applied'", js)
+        # early-return path must give direct APK url, not releases page
+        self.assertIn(
+            "downloadUrl: `https://github.com/duyhien94k/HVAC-NOTE/releases/download/v${pwaVer}/SoTayHVAC-v${pwaVer}.apk`",
+            js)
+        # indicators reflect native-behind
+        self.assertIn("Cần APK", js)
+
+
 if __name__ == "__main__":
     unittest.main()

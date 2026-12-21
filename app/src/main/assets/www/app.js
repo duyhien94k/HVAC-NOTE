@@ -3693,6 +3693,8 @@
       activeMode: '',
       otaAvailable: false,
       otaBlockedReason: '',
+      nativeBehind: false,
+      webNewer: false,
       otaUrl: '',
       otaSha256: '',
       downloadUrl: RELEASES_PAGE,
@@ -3732,16 +3734,24 @@
       }
     }
 
-    function getCurrentAppVersion() {
-      let nativeVer = '';
+    function getNativeVersion() {
       try {
         if (window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function') {
-          nativeVer = normalizeVer(window.AndroidBridge.getAppVersion());
+          return normalizeVer(window.AndroidBridge.getAppVersion());
         }
       } catch (e) {}
-      const webVer = (window.HVAC_APP_VERSION && window.HVAC_APP_VERSION.version)
+      return '';
+    }
+
+    function getWebVersion() {
+      return (window.HVAC_APP_VERSION && window.HVAC_APP_VERSION.version)
         ? normalizeVer(window.HVAC_APP_VERSION.version)
         : '';
+    }
+
+    function getCurrentAppVersion() {
+      const nativeVer = getNativeVersion();
+      const webVer = getWebVersion();
       if (nativeVer && webVer) {
         return compareSemVer(webVer, nativeVer) > 0 ? webVer : nativeVer;
       }
@@ -3759,6 +3769,32 @@
         if (va < vb) return -1;
       }
       return 0;
+    }
+
+    // App cũ: web (OTA) có thể đã mới nhất trong khi APK native vẫn rất cũ.
+    // Khi đó vẫn phải coi là có cập nhật để hiện nút Cập nhật APK.
+    function computeUpdateAvailability(opts) {
+      const o = opts || {};
+      const webNewer = Boolean(o.latestVer && o.currentVer
+        && compareSemVer(o.latestVer, o.currentVer) > 0);
+      const nativeBehind = Boolean(o.isNative
+        && Number(o.nativeCode) > 0
+        && Number(o.latestCode) > Number(o.nativeCode));
+      return {
+        webNewer,
+        nativeBehind,
+        nativeOnly: nativeBehind && !webNewer,
+        hasUpdate: webNewer || nativeBehind
+      };
+    }
+
+    // versionCode = 110 + patch (xem scripts/resolve_version.py); dùng khi
+    // version.json tải lỗi để vẫn biết APK mới nhất có code bao nhiêu.
+    function deriveLatestCode(latestVer, latestCode) {
+      const code = Number(latestCode) || 0;
+      if (code > 0) return code;
+      const parts = normalizeVer(latestVer).split('-')[0].split('.').map(n => parseInt(n, 10) || 0);
+      return (parts[0] === 2 && parts[1] === 0 && parts[2] > 0) ? 110 + parts[2] : 0;
     }
 
     function parseChangelogLines(rawBody, fallbackList) {
@@ -3918,7 +3954,9 @@
 
       if (hasUpdate) {
         badge.textContent = 'MỚI';
-        title.textContent = 'Có bản cập nhật mới!';
+        title.textContent = updateState.nativeBehind && !updateState.webNewer
+          ? 'Cần cập nhật APK'
+          : 'Có bản cập nhật mới!';
         skipBtn.style.display = '';
         skipBtn.textContent = 'Để sau';
         confirmBtn.style.display = '';
@@ -3936,6 +3974,8 @@
             otaNote = '<strong>Cập nhật nhanh</strong>: chỉ tải gói giao diện/dữ liệu, không cài lại APK và không sửa phần native.';
           } else if (updateState.otaBlockedReason === 'native') {
             otaNote = '<strong>Cập nhật nhanh</strong> không dùng được cho bản này vì cần nâng cấp phần native của ứng dụng.';
+          } else if (updateState.otaBlockedReason === 'applied') {
+            otaNote = '<strong>Cập nhật nhanh</strong> đã áp dụng xong — phần còn lại chỉ cập nhật được bằng APK.';
           } else if (updateState.otaBlockedReason === 'unsupported') {
             otaNote = '<strong>Cập nhật nhanh</strong> không dùng được vì bản APK đang cài chưa hỗ trợ OTA.';
           } else {
@@ -3979,8 +4019,20 @@
       } catch (e) {}
 
       const minNativeCode = Number((pwaJson && pwaJson.minNativeCode) || 0);
-      const otaBlockedReason = !isNative ? ''
-        : (!canOta ? 'unsupported' : (minNativeCode > nativeCode ? 'native' : ''));
+      const pwaCode = Number((pwaJson && pwaJson.versionCode) || 0);
+      const pwaBundle = String((pwaJson && pwaJson.otaBundle) || '').trim();
+      const pwaSha256 = String((pwaJson && pwaJson.otaSha256) || '').trim().toLowerCase();
+      const pwaHashOk = !supportsVerifiedOta() || /^[0-9a-f]{64}$/.test(pwaSha256);
+      // OTA chỉ dùng được khi gói web thật sự mới hơn web đang chạy;
+      // web đã mới nhất mà native cũ thì chỉ còn đường APK.
+      const otaUsable = Boolean(canOta && pwaJson && pwaVer && pwaBundle && pwaHashOk
+        && minNativeCode <= nativeCode && compareSemVer(pwaVer, currentVer) > 0);
+      const nativeBehindNow = Boolean(isNative && nativeCode > 0 && pwaCode > nativeCode);
+      const otaBlockedReason = otaUsable ? ''
+        : (!isNative ? ''
+          : (!canOta ? 'unsupported'
+            : (minNativeCode > nativeCode ? 'native'
+              : (nativeBehindNow && compareSemVer(pwaVer, currentVer) <= 0 ? 'applied' : ''))));
 
       // Trên Android hỗ trợ OTA: ưu tiên cập nhật trực tiếp gói web/dữ liệu (~400 KB) không cần cài lại APK
       if (canOta && pwaJson && pwaVer) {
@@ -4024,9 +4076,10 @@
               otaAvailable: false,
               otaBlockedReason,
               otaUrl: otaBundle,
+              otaSha256,
               changelog: otaChangelog,
-              downloadUrl: RELEASES_PAGE,
-              releaseUrl: RELEASES_PAGE
+              downloadUrl: `https://github.com/duyhien94k/HVAC-NOTE/releases/download/v${pwaVer}/SoTayHVAC-v${pwaVer}.apk`,
+              releaseUrl: `https://github.com/duyhien94k/HVAC-NOTE/releases/tag/v${pwaVer}`
             };
           }
         }
@@ -4052,9 +4105,10 @@
             latestVer: apiVer,
             latestCode: Number((pwaJson && pwaJson.versionCode) || 0),
             updateMode: isNative ? 'apk' : 'pwa',
-            otaAvailable: false,
+            otaAvailable: otaUsable,
             otaBlockedReason,
-            otaUrl: '',
+            otaUrl: otaUsable ? pwaBundle : '',
+            otaSha256: otaUsable ? pwaSha256 : '',
             changelog: parseChangelogLines(data.body, localFallback),
             downloadUrl: (apkAsset && apkAsset.browser_download_url)
               ? apkAsset.browser_download_url
@@ -4073,9 +4127,10 @@
           latestVer: nativeTagVer,
           latestCode: Number((pwaJson && pwaJson.versionCode) || 0),
           updateMode: 'apk',
-          otaAvailable: false,
+          otaAvailable: otaUsable,
           otaBlockedReason,
-          otaUrl: '',
+          otaUrl: otaUsable ? pwaBundle : '',
+          otaSha256: otaUsable ? pwaSha256 : '',
           changelog,
           downloadUrl: `https://github.com/duyhien94k/HVAC-NOTE/releases/download/v${nativeTagVer}/SoTayHVAC-v${nativeTagVer}.apk`,
           releaseUrl: `https://github.com/duyhien94k/HVAC-NOTE/releases/tag/v${nativeTagVer}`
@@ -4089,10 +4144,10 @@
           latestVer: pwaVer,
           latestCode: Number(pwaJson.versionCode || 0),
           updateMode: isNative ? 'apk' : 'pwa',
-          otaAvailable: false,
+          otaAvailable: otaUsable,
           otaBlockedReason,
-          otaUrl: String(pwaJson.otaBundle || ''),
-          otaSha256: String(pwaJson.otaSha256 || '').trim().toLowerCase(),
+          otaUrl: otaUsable ? pwaBundle : '',
+          otaSha256: otaUsable ? pwaSha256 : '',
           changelog: parseChangelogLines('', pwaJson.changelog || localFallback),
           downloadUrl: (isNative && pwaVer)
             ? `https://github.com/duyhien94k/HVAC-NOTE/releases/download/v${pwaVer}/SoTayHVAC-v${pwaVer}.apk`
@@ -4121,6 +4176,8 @@
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         if (manual) {
           updateState.hasUpdate = false;
+          updateState.nativeBehind = false;
+          updateState.webNewer = false;
           renderUpdateModalContent({
             currentVer,
             latestVer: '',
@@ -4140,7 +4197,16 @@
 
       try {
         const remote = await fetchRemoteReleaseInfo(localChangelog);
-        const isNewer = Boolean(remote.latestVer && compareSemVer(remote.latestVer, currentVer) > 0);
+        const isNative = !!(window.AndroidBridge && typeof window.AndroidBridge.getAppVersion === 'function');
+        const nativeVer = getNativeVersion();
+        const avail = computeUpdateAvailability({
+          isNative,
+          nativeCode: getNativeVersionCode(),
+          latestCode: deriveLatestCode(remote.latestVer, remote.latestCode),
+          currentVer,
+          latestVer: remote.latestVer
+        });
+        const isNewer = avail.hasUpdate;
         const newUrl = remote.downloadUrl || RELEASES_PAGE;
         const newMode = remote.updateMode || 'pwa';
         if (updateState.downloadUrl !== newUrl
@@ -4151,8 +4217,10 @@
         }
 
         updateState.hasUpdate = isNewer;
+        updateState.nativeBehind = avail.nativeBehind;
+        updateState.webNewer = avail.webNewer;
         updateState.latestVer = remote.latestVer || currentVer;
-        updateState.latestCode = Number(remote.latestCode || 0);
+        updateState.latestCode = deriveLatestCode(remote.latestVer, remote.latestCode);
         updateState.updateMode = newMode;
         updateState.otaAvailable = !!remote.otaAvailable;
         updateState.otaBlockedReason = remote.otaBlockedReason || '';
@@ -4168,26 +4236,39 @@
         if (headerVerBtn) headerVerBtn.classList.toggle('has-update', isNewer);
         if (headerUpdateDot) headerUpdateDot.style.display = isNewer ? 'block' : 'none';
         if (headerVerPill) {
-          headerVerPill.textContent = isNewer
-            ? `v${remote.latestVer} • Bản mới`
-            : `v${currentVer} • Cập nhật`;
+          headerVerPill.textContent = avail.nativeOnly
+            ? `v${remote.latestVer} • Cần APK`
+            : (isNewer
+              ? `v${remote.latestVer} • Bản mới`
+              : `v${currentVer} • Cập nhật`);
         }
 
         if (isNewer) {
+          // Native tụt hậu dùng khoá bỏ qua riêng (':apk') để lần nhắc OTA
+          // trước đó không chặn mất lời nhắc cài APK cho cùng phiên bản.
+          const promptKey = avail.nativeOnly ? `${remote.latestVer}:apk` : remote.latestVer;
           const dismissedVer = localStorage.getItem(STORAGE_KEYS.UPDATE_DISMISSED_VER) || '';
-          const shouldAutoPrompt = !dismissedVer || compareSemVer(remote.latestVer, dismissedVer) > 0;
+          const dismissedBase = dismissedVer.replace(/:apk$/, '');
+          const shouldAutoPrompt = dismissedVer !== promptKey
+            && (avail.nativeOnly || !dismissedBase
+              || compareSemVer(remote.latestVer, dismissedBase) > 0);
           if (manual || shouldAutoPrompt) {
             // Đánh dấu ngay để chỉ hỏi 1 lần duy nhất cho phiên bản này cho tới khi có bản kế tiếp
             try {
-              localStorage.setItem(STORAGE_KEYS.UPDATE_DISMISSED_VER, remote.latestVer);
+              localStorage.setItem(STORAGE_KEYS.UPDATE_DISMISSED_VER, promptKey);
             } catch (err) {}
+            const statusText = avail.nativeOnly
+              ? `Giao diện đã ở bản mới nhất v${remote.latestVer}, nhưng APK đang cài là bản cũ${nativeVer ? ` v${nativeVer}` : ''}. Hãy chọn Cập nhật APK để cập nhật phần native.`
+              : (avail.nativeBehind
+                ? `Phát hiện phiên bản mới v${remote.latestVer} (hiện tại v${currentVer}, APK đang cài${nativeVer ? ` v${nativeVer}` : ' bản cũ'}).`
+                : `Phát hiện phiên bản mới v${remote.latestVer} (hiện tại v${currentVer}).`);
             renderUpdateModalContent({
-              currentVer,
+              currentVer: avail.nativeOnly && nativeVer ? nativeVer : currentVer,
               latestVer: remote.latestVer,
               hasUpdate: true,
               isOfflineOrError: false,
               updateMode: newMode,
-              statusText: `Phát hiện phiên bản mới v${remote.latestVer} (hiện tại v${currentVer}).`,
+              statusText,
               changelog: remote.changelog
             });
             openModal('updateModal');
@@ -4207,6 +4288,8 @@
       } catch (err) {
         if (manual) {
           updateState.hasUpdate = false;
+          updateState.nativeBehind = false;
+          updateState.webNewer = false;
           renderUpdateModalContent({
             currentVer,
             latestVer: '',
