@@ -359,5 +359,25 @@ class SystemBarsThemeTest(unittest.TestCase):
         self.assertIn("#0B1B33", night)
 
 
+class DualUpdateOptionsTest(unittest.TestCase):
+    """Regression: native update modal must offer both OTA-only and APK
+    options; OTA disabled when native upgrade is required."""
+
+    def test_two_update_buttons_and_handlers(self):
+        html = (ROOT / "app/src/main/assets/www/index.html").read_text(encoding="utf-8")
+        js = (ROOT / "app/src/main/assets/www/app.js").read_text(encoding="utf-8")
+        self.assertIn('id="btnOtaUpdate"', html)
+        self.assertIn(">Cập nhật nhanh</button>", html)
+        self.assertNotIn("Cập nhật nhanh (OTA)", html + js)
+        self.assertIn("function startOtaUpdate()", js)
+        self.assertIn("function startApkUpdate()", js)
+        self.assertIn("updateState.activeMode = 'ota'", js)
+        self.assertIn("updateState.activeMode = 'apk'", js)
+        self.assertIn("otaBtn.disabled = !updateState.otaAvailable", js)
+        self.assertIn("minNativeCode > nativeCode ? 'native'", js)
+        self.assertIn("downloadAndInstallApk(apkUrl)", js)
+        self.assertIn("SoTayHVAC-v${ver}.apk", js)
+
+
 if __name__ == "__main__":
     unittest.main()

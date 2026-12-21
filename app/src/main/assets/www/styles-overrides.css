@@ -746,6 +746,32 @@ body.light-mode .upd-road-track {
   padding: 10px 14px;
 }
 
+/* Native update: OTA + APK side by side, "Để sau" full width below */
+.upd-actions-dual {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.upd-actions-dual #btnOtaUpdate,
+.upd-actions-dual #btnConfirmUpdate {
+  flex: 1 1 0;
+  max-width: none;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.upd-actions-dual #btnSkipUpdate {
+  order: 3;
+  flex: 1 1 100%;
+  max-width: none;
+}
+
+.upd-actions .btn-secondary:disabled,
+.upd-actions .btn-primary:disabled {
+  opacity: 0.45;
+}
+
 /* ==================== BRAND LOGOS ==================== */
 .brand-logo-banner {
   width: 100%;
