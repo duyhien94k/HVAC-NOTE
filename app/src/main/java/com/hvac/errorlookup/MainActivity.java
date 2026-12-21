@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     private static final int REQUEST_CAMERA_PERMISSION = 1002;
 
     private WebView webView;
+    private android.widget.FrameLayout rootView;
     private long lastBackPressTime = 0L;
     private volatile boolean isDownloadingApk = false;
     private volatile boolean pendingInstallAfterPermission = false;
@@ -171,7 +172,14 @@ public class MainActivity extends Activity {
         // system bar insets. getSystemWindowInset*() returns 0 under
         // enforced edge-to-edge, so use WindowInsets.Type on API 30+.
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
-        root.setBackgroundColor(android.graphics.Color.parseColor("#EEF4FA"));
+        rootView = root;
+        // The inset padding above/below the WebView exposes this root
+        // background as the status/navigation bar strips (edge-to-edge,
+        // targetSdk 35), so it must follow the app theme and match the
+        // header/bottom-nav colour (--bg-elevated in styles.css).
+        // applySystemBarsTheme() recolours it whenever JS applies a theme;
+        // seed it from the device mode for the first frame.
+        root.setBackgroundColor(Color.parseColor(initialDark ? "#0B1B33" : "#FFFFFF"));
         root.addView(webView, new android.widget.FrameLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT));
@@ -305,12 +313,21 @@ public class MainActivity extends Activity {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                // Root background shows through the status/navigation bar
+                // inset strips; match header/bottom-nav (--bg-elevated).
+                int barColor = Color.parseColor(isLight ? "#FFFFFF" : "#0B1B33");
+                if (rootView != null) {
+                    rootView.setBackgroundColor(barColor);
+                }
                 Window window = getWindow();
                 if (window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    window.setStatusBarColor(Color.parseColor(isLight ? "#F3F7FC" : "#071324"));
-                    window.setNavigationBarColor(Color.parseColor(isLight ? "#FFFFFF" : "#061121"));
+                    // No-ops under enforced edge-to-edge (targetSdk 35) but
+                    // still effective on older Android versions.
+                    window.setStatusBarColor(barColor);
+                    window.setNavigationBarColor(barColor);
                     View decor = window.getDecorView();
                     if (decor != null) {
+                        decor.setBackgroundColor(barColor);
                         int flags = decor.getSystemUiVisibility();
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                             if (isLight) {
@@ -327,6 +344,19 @@ public class MainActivity extends Activity {
                             }
                         }
                         decor.setSystemUiVisibility(flags);
+                    }
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        android.view.WindowInsetsController controller =
+                                window.getInsetsController();
+                        if (controller != null) {
+                            int appearance = isLight
+                                    ? android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                            | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                                    : 0;
+                            controller.setSystemBarsAppearance(appearance,
+                                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                            | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+                        }
                     }
                 }
                 if (webView != null) {

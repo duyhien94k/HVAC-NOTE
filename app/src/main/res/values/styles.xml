@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- First-frame colours follow the device mode (values-night = dark);
+         the saved in-app theme recolours the bars via AndroidBridge once
+         the page loads. Bar colour matches header/bottom-nav. -->
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#071324</item>
-        <item name="android:navigationBarColor">#071324</item>
-        <item name="android:windowBackground">#071324</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowBackground">#F3F7FC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>

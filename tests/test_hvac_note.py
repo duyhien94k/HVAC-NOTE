@@ -342,5 +342,22 @@ class ExcelTipsRefrigerantsTest(unittest.TestCase):
                 es.load_refrigerants_excel(str(gas_dir))
 
 
+class SystemBarsThemeTest(unittest.TestCase):
+    """Regression: dark mode showed a light strip behind the status bar
+    because the root container background was hardcoded light and
+    applySystemBarsTheme never recoloured it."""
+
+    def test_root_background_follows_theme(self):
+        src = (ROOT / "app/src/main/java/com/hvac/errorlookup/MainActivity.java").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("#EEF4FA", src)
+        self.assertIn("rootView.setBackgroundColor(barColor)", src)
+        self.assertIn('initialDark ? "#0B1B33" : "#FFFFFF"', src)
+        self.assertIn("APPEARANCE_LIGHT_STATUS_BARS", src)
+        night = (ROOT / "app/src/main/res/values-night/styles.xml").read_text(encoding="utf-8")
+        self.assertIn("#0B1B33", night)
+
+
 if __name__ == "__main__":
     unittest.main()
