@@ -2,6 +2,7 @@
 """Generate www/version.js, www/version.json and optional ota-www.zip for in-app OTA updates."""
 import argparse
 import datetime
+import hashlib
 import json
 import zipfile
 from pathlib import Path
@@ -65,21 +66,30 @@ def main() -> None:
         "changelog": changelog,
     }
 
-    (WWW_DIR / "version.json").write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    (WWW_DIR / "version.js").write_text(
-        f"window.HVAC_APP_VERSION = {json.dumps(payload, ensure_ascii=False, indent=2)};\n",
-        encoding="utf-8",
-    )
+    def write_version_files() -> None:
+        (WWW_DIR / "version.json").write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        (WWW_DIR / "version.js").write_text(
+            f"window.HVAC_APP_VERSION = {json.dumps(payload, ensure_ascii=False, indent=2)};\n",
+            encoding="utf-8",
+        )
+
+    write_version_files()
     print(f"Generated version.js & version.json: v{payload['version']} (code {payload['versionCode']}, minNative {payload['minNativeCode']})")
 
     if args.build_ota:
         ota_path = WWW_DIR / "ota-www.zip"
         cnt = build_ota_zip(ota_path)
+        # Publish the bundle hash so the Android app can verify the OTA zip
+        # before applying it. The copy of version.json inside the zip cannot
+        # contain its own hash; the remote version.json on Pages is the one
+        # the app reads before downloading.
+        payload["otaSha256"] = hashlib.sha256(ota_path.read_bytes()).hexdigest()
+        write_version_files()
         size_kb = ota_path.stat().st_size / 1024.0
-        print(f"Generated {ota_path.name}: {cnt} files ({size_kb:.1f} KB)")
+        print(f"Generated {ota_path.name}: {cnt} files ({size_kb:.1f} KB), sha256 {payload['otaSha256'][:16]}...")
 
 
 if __name__ == "__main__":

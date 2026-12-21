@@ -1,72 +1,90 @@
 #!/usr/bin/env bash
+# Build the Sổ Tay HVAC release APK locally (Linux/macOS/CI-like environments).
+#
+# Requirements:
+#   - JDK 17 (javac on PATH or JAVA_HOME set)
+#   - Android SDK with platform 35 + build-tools 35.0.0
+#     (ANDROID_HOME or ANDROID_SDK_ROOT pointing at the SDK)
+#   - python3
+#
+# The signing key is read from keystore/hvac_release_rsa2048.json. If it is
+# missing a NEW key is generated for local testing only -- such an APK has a
+# different signature and cannot update the published app. Release builds in
+# CI require the existing key (see .github/workflows/build-apk.yml).
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_DIR="$PROJECT_DIR/build"
 DIST_DIR="$PROJECT_DIR/dist"
 KEY_FILE="$PROJECT_DIR/keystore/hvac_release_rsa2048.json"
-ANDROID_JAR="${PREFIX:-/data/user/0/com.agy/files/usr}/share/java/android.jar"
-FRAMEWORK_RES="/system/framework/framework-res.apk"
-if [ ! -f "$FRAMEWORK_RES" ]; then
-  FRAMEWORK_RES="$ANDROID_JAR"
-fi
 
-echo "==> [1/8] Cleaning build directory..."
+SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+if [ -z "$SDK_ROOT" ]; then
+  echo "ERROR: set ANDROID_HOME (or ANDROID_SDK_ROOT) to your Android SDK." >&2
+  exit 1
+fi
+BT="$SDK_ROOT/build-tools/35.0.0"
+ANDROID_JAR="$SDK_ROOT/platforms/android-35/android.jar"
+for tool in "$BT/aapt2" "$BT/d8" "$BT/zipalign" "$ANDROID_JAR"; do
+  if [ ! -e "$tool" ]; then
+    echo "ERROR: missing $tool (install platform 35 + build-tools 35.0.0)." >&2
+    exit 1
+  fi
+done
+JAVAC="${JAVA_HOME:+$JAVA_HOME/bin/}javac"
+command -v "$JAVAC" >/dev/null || { echo "ERROR: javac not found (install JDK 17)." >&2; exit 1; }
+
+echo "==> [1/7] Cleaning build directory..."
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/res_compiled" "$BUILD_DIR/gen" "$BUILD_DIR/classes" "$DIST_DIR"
 
-echo "==> [2/8] Syncing data from Excel tree (data_excel/)..."
+echo "==> [2/7] Syncing data from Excel tree (data_excel/)..."
 python3 "$PROJECT_DIR/scripts/excel_sync.py" --build
 
-echo "==> [3/8] Generating launcher & PWA icons & version metadata..."
+echo "==> [3/7] Generating icons & version metadata..."
 python3 "$PROJECT_DIR/scripts/generate_icons.py"
 LOCAL_NOTES="$(git -C "$PROJECT_DIR" log -n 4 --no-merges --pretty=format:"- %s" 2>/dev/null || echo "- Build nội bộ Sổ Tay HVAC")"
-python3 "$PROJECT_DIR/scripts/generate_version.py" --version "2.0.1" --code 110 --notes "$LOCAL_NOTES"
+eval "$(python3 "$PROJECT_DIR/scripts/resolve_version.py")"
+python3 "$PROJECT_DIR/scripts/generate_version.py" --version "$VERSION_NAME" --code "$VERSION_CODE" --notes "$LOCAL_NOTES"
+python3 - "$VERSION_NAME" "$VERSION_CODE" <<'PY'
+import re, sys
+ver_name, ver_code = sys.argv[1], sys.argv[2]
+manifest = open("app/src/main/AndroidManifest.xml", encoding="utf-8").read()
+patched = re.sub(r'android:versionCode="\d+"', f'android:versionCode="{ver_code}"', manifest, count=1)
+patched = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{ver_name}"', patched, count=1)
+with open("build/AndroidManifest.xml", "w", encoding="utf-8") as f:
+    f.write(patched)
+PY
 
-echo "==> [4/8] Compiling Android resources (aapt2)..."
-aapt2 compile --dir "$PROJECT_DIR/app/src/main/res" -o "$BUILD_DIR/res_compiled/resources.zip"
-
-echo "==> [5/8] Linking APK & bundling WebView assets..."
-aapt2 link \
-  -I "$FRAMEWORK_RES" \
-  --manifest "$PROJECT_DIR/app/src/main/AndroidManifest.xml" \
+echo "==> [4/7] Compiling & linking resources/assets (aapt2)..."
+"$BT/aapt2" compile --dir "$PROJECT_DIR/app/src/main/res" -o "$BUILD_DIR/res_compiled/resources.zip"
+"$BT/aapt2" link \
+  -I "$ANDROID_JAR" \
+  --manifest "$BUILD_DIR/AndroidManifest.xml" \
   -A "$PROJECT_DIR/app/src/main/assets" \
   --java "$BUILD_DIR/gen" \
   -o "$BUILD_DIR/unaligned.apk" \
   "$BUILD_DIR/res_compiled/resources.zip"
 
-echo "==> [6/8] Compiling Java sources (ecj) & converting to DEX (dx)..."
-DEX_DIR="${PREFIX:-/data/user/0/com.agy/files/usr}/share/dex"
-chmod 0444 "$DEX_DIR/ecj.jar" "$DEX_DIR/dx.jar" 2>/dev/null || true
-
-env -u LD_LIBRARY_PATH -u LD_PRELOAD -u JAVA_HOME dalvikvm -Xmx256m \
-  -cp "$DEX_DIR/ecj.jar" \
-  org.eclipse.jdt.internal.compiler.batch.Main \
-  -proc:none -7 \
-  -d "$BUILD_DIR/classes" \
-  -cp "$ANDROID_JAR" \
+echo "==> [5/7] Compiling Java & converting to DEX (d8)..."
+"$JAVAC" --release 8 -encoding UTF-8 -d "$BUILD_DIR/classes" -cp "$ANDROID_JAR" \
   "$BUILD_DIR/gen/com/hvac/errorlookup/R.java" \
-  "$PROJECT_DIR/app/src/main/java/com/hvac/errorlookup/ApkFileProvider.java" \
-  "$PROJECT_DIR/app/src/main/java/com/hvac/errorlookup/MainActivity.java"
-
-env -u LD_LIBRARY_PATH -u LD_PRELOAD -u JAVA_HOME dalvikvm -Xmx256m \
-  -cp "$DEX_DIR/dx.jar" \
-  dx.dx.command.Main \
-  --dex --output="$BUILD_DIR/classes.dex" "$BUILD_DIR/classes"
-
-echo "==> [7/8] Packing classes.dex & running zipalign..."
-python3 - "$BUILD_DIR/unaligned.apk" "$BUILD_DIR/classes.dex" <<'PY'
-import sys, zipfile
-apk_path, dex_path = sys.argv[1], sys.argv[2]
-with zipfile.ZipFile(apk_path, "a", compression=zipfile.ZIP_DEFLATED) as zf:
-    zf.write(dex_path, "classes.dex")
+  "$PROJECT_DIR"/app/src/main/java/com/hvac/errorlookup/*.java
+"$BT/d8" --min-api 24 --lib "$ANDROID_JAR" --output "$BUILD_DIR" \
+  "$BUILD_DIR"/classes/com/hvac/errorlookup/*.class
+python3 - <<'PY'
+import zipfile
+with zipfile.ZipFile("build/unaligned.apk", "a", compression=zipfile.ZIP_DEFLATED) as zf:
+    zf.write("build/classes.dex", "classes.dex")
 PY
 
-zipalign -p -f 4 "$BUILD_DIR/unaligned.apk" "$BUILD_DIR/aligned.apk"
+echo "==> [6/7] Zipalign..."
+"$BT/zipalign" -p -f 4 "$BUILD_DIR/unaligned.apk" "$BUILD_DIR/aligned.apk"
 
-echo "==> [8/8] Signing APK with APK Signature Scheme v2..."
-FINAL_APK="$DIST_DIR/SoTayHVAC-v2.0.1.apk"
+echo "==> [7/7] Signing APK (Signature Scheme v2)..."
+FINAL_APK="$DIST_DIR/SoTayHVAC-v${VERSION_NAME}.apk"
 python3 "$PROJECT_DIR/scripts/sign_apk_v2.py" "$BUILD_DIR/aligned.apk" "$FINAL_APK" "$KEY_FILE"
+"$BT/zipalign" -c 4 "$FINAL_APK"
 
 echo ""
 echo "BUILD SUCCESS: $FINAL_APK"

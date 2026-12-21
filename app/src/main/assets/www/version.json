@@ -1,10 +1,10 @@
 {
-  "version": "2.0.1",
-  "versionCode": 110,
+  "version": "2.0.27",
+  "versionCode": 137,
   "minNativeCode": 130,
   "otaBundle": "https://duyhien94k.github.io/HVAC-NOTE/ota-www.zip",
-  "buildDate": "2026-12-20",
+  "buildDate": "2026-12-21",
   "changelog": [
-    "Đồng bộ icon SVG, tối ưu giao diện Góp ý/Cài đặt, sửa quyền Sao lưu/Phục hồi & icon PWA"
+    "Đồng bộ phiên bản APK/PWA, xác thực SHA-256 gói OTA và thu hẹp quyền WebView"
   ]
 }

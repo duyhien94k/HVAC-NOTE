@@ -57,75 +57,8 @@
     '#0EA5E9', '#005BAC', '#D91E2A', '#10B981', '#8B5CF6',
     '#F59E0B', '#EC4899', '#06B6D4', '#E11D48', '#14B8A6'
   ];
-  const SVG_ICON_PATHS = {
-    wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
-    snowflake: '<path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93 4.93 19.07"/>',
-    wind: '<path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/>',
-    fridge: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M5 10h14M9 6v2M9 14v3"/>',
-    washer: '<rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="13" r="5"/><path d="M8 6h2M14 6h2"/>',
-    basket: '<path d="M5 11h14l-1.5 9h-11zM3 11h18M8 11l3-6M16 11l-3-6"/>',
-    utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3v7"/>',
-    factory: '<path d="M2 20h20M4 20V8l6 4V8l6 4V4h4v16"/>',
-    thermometer: '<path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/>',
-    zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
-    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
-    clipboard: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
-    lightbulb: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2z"/>',
-    pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
-    sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
-    alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/>',
-    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
-    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
-    edit: '<path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
-    trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
-    star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
-    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    note: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
-    share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/>',
-    save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
-    check: '<path d="M20 6 9 17l-5-5"/>',
-    checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/>',
-    chevronDown: '<path d="m6 9 6 6 6-6"/>',
-    qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2M20 14v2"/>',
-    home: '<path d="m3 9.5 9-7 9 7V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
-    book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
-    close: '<path d="M18 6 6 18M6 6l12 12"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>',
-    copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'
-  };
-
-  const EMOJI_TO_ICON = {
-    '🔧': 'wrench', '🛠️': 'wrench', '🛠': 'wrench',
-    '❄️': 'snowflake', '❄': 'snowflake',
-    '🌬️': 'wind', '🌬': 'wind',
-    '🧊': 'fridge',
-    '🫧': 'washer',
-    '🧺': 'basket',
-    '🍽️': 'utensils', '🍽': 'utensils',
-    '🏭': 'factory',
-    '🌡️': 'thermometer', '🌡': 'thermometer',
-    '⚡': 'zap',
-    '⚙️': 'gear', '⚙': 'gear',
-    '📋': 'clipboard',
-    '💡': 'lightbulb',
-    '📌': 'pin',
-    '🎛️': 'sliders', '🎛': 'sliders',
-    '⚠️': 'alert', '⚠': 'alert',
-    '✉️': 'mail', '✉': 'mail', '📧': 'mail',
-    '🔍': 'search', '🔎': 'search',
-    '✏️': 'edit', '✏': 'edit',
-    '🗑️': 'trash', '🗑': 'trash',
-    '★': 'star', '☆': 'star',
-    '🕒': 'clock',
-    '📝': 'note',
-    '📤': 'share',
-    '💾': 'save',
-    '✅': 'checkCircle', '✓': 'check',
-    '📲': 'qr',
-    '🏠': 'home',
-    '📖': 'book',
-    '✕': 'close'
-  };
+  const SVG_ICON_PATHS = window.HVAC_SVG_ICON_PATHS || {};
+  const EMOJI_TO_ICON = window.HVAC_EMOJI_TO_ICON || {};
 
   function uiSvg(name, cls = 'ui-svg ui-svg-xs') {
     const key = SVG_ICON_PATHS[name] ? name : (EMOJI_TO_ICON[name] || 'wrench');
@@ -803,7 +736,22 @@
         if (ac.startsWith(q) && !bc.startsWith(q)) return -1;
         if (bc.startsWith(q) && !ac.startsWith(q)) return 1;
       }
-      return 0;
+      // Deterministic, tidy order: brand (catalogue order), device,
+      // machine type, natural code order (E1 < E2 < E10), then common
+      // codes before model-specific ones.
+      const brandOrder = id => {
+        const idx = getAllBrands().findIndex(br => br.id === id);
+        return idx === -1 ? 999 : idx;
+      };
+      const byBrand = brandOrder(a.brand) - brandOrder(b.brand);
+      if (byBrand) return byBrand;
+      const byDevice = String(a.deviceType).localeCompare(String(b.deviceType));
+      if (byDevice) return byDevice;
+      const byMachine = String(a.machineType || '').localeCompare(String(b.machineType || ''), 'vi');
+      if (byMachine) return byMachine;
+      const byCode = String(a.code).localeCompare(String(b.code), 'vi', { numeric: true, sensitivity: 'base' });
+      if (byCode) return byCode;
+      return String(a.model || '').localeCompare(String(b.model || ''), 'vi');
     });
   }
 
@@ -3667,6 +3615,7 @@
       latestCode: 0,
       updateMode: 'pwa',
       otaUrl: '',
+      otaSha256: '',
       downloadUrl: RELEASES_PAGE,
       releaseUrl: RELEASES_PAGE
     };
@@ -3690,6 +3639,15 @@
           && typeof window.AndroidBridge.supportsOtaUpdate === 'function'
           && window.AndroidBridge.supportsOtaUpdate()
           && typeof window.AndroidBridge.downloadAndApplyOta === 'function');
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function supportsVerifiedOta() {
+      try {
+        return !!(window.AndroidBridge
+          && typeof window.AndroidBridge.downloadAndApplyOtaVerified === 'function');
       } catch (e) {
         return false;
       }
@@ -3914,15 +3872,20 @@
       if (canOta && pwaJson && pwaVer) {
         const minNative = Number(pwaJson.minNativeCode || 0);
         const otaBundle = String(pwaJson.otaBundle || '').trim();
+        const otaSha256 = String(pwaJson.otaSha256 || '').trim().toLowerCase();
         const otaChangelog = parseChangelogLines('', pwaJson.changelog || localFallback);
         const otaCode = Number(pwaJson.versionCode || 0);
 
-        if (otaBundle && minNative <= nativeCode && compareSemVer(pwaVer, currentVer) > 0) {
+        // Native builds with verified OTA must not apply a bundle without a
+        // published SHA-256; fall through to the APK route in that case.
+        const otaHashOk = !supportsVerifiedOta() || /^[0-9a-f]{64}$/.test(otaSha256);
+        if (otaBundle && otaHashOk && minNative <= nativeCode && compareSemVer(pwaVer, currentVer) > 0) {
           return {
             latestVer: pwaVer,
             latestCode: otaCode,
             updateMode: 'ota',
             otaUrl: otaBundle,
+            otaSha256,
             changelog: otaChangelog,
             downloadUrl: `https://github.com/duyhien94k/HVAC-NOTE/releases/download/v${pwaVer}/SoTayHVAC-v${pwaVer}.apk`,
             releaseUrl: `https://github.com/duyhien94k/HVAC-NOTE/releases/tag/v${pwaVer}`
@@ -4066,6 +4029,7 @@
         updateState.latestCode = Number(remote.latestCode || 0);
         updateState.updateMode = newMode;
         updateState.otaUrl = remote.otaUrl || '';
+        updateState.otaSha256 = remote.otaSha256 || '';
         updateState.downloadUrl = newUrl;
         updateState.releaseUrl = remote.releaseUrl || RELEASES_PAGE;
 
@@ -4184,11 +4148,18 @@
             confirmBtn.textContent = 'Đang cập nhật...';
           }
           setCarProgress(5, 0, 0, 'Đang kết nối máy chủ cập nhật nhanh...');
-          const started = window.AndroidBridge.downloadAndApplyOta(
-            updateState.otaUrl,
-            updateState.latestVer || '',
-            Number(updateState.latestCode || 0)
-          );
+          const started = supportsVerifiedOta()
+            ? window.AndroidBridge.downloadAndApplyOtaVerified(
+              updateState.otaUrl,
+              updateState.latestVer || '',
+              Number(updateState.latestCode || 0),
+              updateState.otaSha256 || ''
+            )
+            : window.AndroidBridge.downloadAndApplyOta(
+              updateState.otaUrl,
+              updateState.latestVer || '',
+              Number(updateState.latestCode || 0)
+            );
           if (!started) {
             window.__onApkDownloadComplete(false, 'Không khởi tạo được trình cập nhật nhanh');
           }

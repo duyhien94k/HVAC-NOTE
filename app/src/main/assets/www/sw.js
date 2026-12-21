@@ -1,8 +1,12 @@
-const CACHE_NAME = 'so-tay-hvac-v2.0.7';
+const CACHE_NAME = 'so-tay-hvac-v2.0.27';
 const CORE_ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './styles-modals.css',
+  './styles-overrides.css',
+  './styles-tools.css',
+  './icons.js',
   './app.js',
   './version.js',
   './qr.js',

@@ -48,11 +48,25 @@ def _gen_prime(bits):
             return cand
 
 
-def load_or_create_key(key_path):
+def load_or_create_key(key_path, require_existing=False):
     if os.path.exists(key_path):
         with open(key_path, "r") as f:
             data = json.load(f)
+        missing = [k for k in ("n", "e", "d") if not data.get(k)]
+        if missing:
+            raise SystemExit(
+                f"ERROR: Signing key file {key_path} is missing field(s): {', '.join(missing)}. "
+                "Refusing to sign with an incomplete key."
+            )
         return int(data["n"], 16), int(data["e"], 16), int(data["d"], 16)
+
+    if require_existing:
+        raise SystemExit(
+            f"ERROR: Signing key file not found: {key_path}. "
+            "Refusing to generate a new key because the APK signature would change "
+            "and users could not install it as an update. "
+            "Provide the existing release key (CI secret HVAC_KEYSTORE_JSON)."
+        )
 
     print("Generating persistent RSA-2048 signing keypair...")
     e = 65537
@@ -230,8 +244,8 @@ def chunked_sha256(sections) -> bytes:
     return top.digest()
 
 
-def sign_apk_v2(input_apk: str, output_apk: str, key_path: str):
-    n, e, d = load_or_create_key(key_path)
+def sign_apk_v2(input_apk: str, output_apk: str, key_path: str, require_existing_key: bool = False):
+    n, e, d = load_or_create_key(key_path, require_existing=require_existing_key)
     cert_der, spki_der = build_x509_cert_der(n, e, d)
 
     with open(input_apk, "rb") as f:
@@ -304,7 +318,9 @@ def sign_apk_v2(input_apk: str, output_apk: str, key_path: str):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
-        print("Usage: python3 sign_apk_v2.py <aligned_unsigned.apk> <signed.apk> <key.json>")
+    args = [a for a in sys.argv[1:] if a != "--require-existing-key"]
+    require_existing_key = "--require-existing-key" in sys.argv[1:]
+    if len(args) != 3:
+        print("Usage: python3 sign_apk_v2.py <aligned_unsigned.apk> <signed.apk> <key.json> [--require-existing-key]")
         sys.exit(1)
-    sign_apk_v2(sys.argv[1], sys.argv[2], sys.argv[3])
+    sign_apk_v2(args[0], args[1], args[2], require_existing_key=require_existing_key)

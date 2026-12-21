@@ -621,24 +621,24 @@ window.HVAC_NTC_TABLE = [
 
 // Bảng trị số đầu dò (cảm biến NTC @ 25°C) của ĐIỀU HÒA theo từng hãng
 window.AC_SENSOR_SPECS = [
-  {"brand": "Panasonic", "discharge": "28–45 kΩ", "suction": "4.7 kΩ", "outdoor": "10 kΩ", "indoorCoil": "14 kΩ", "room": "14 kΩ"},
-  {"brand": "Daikin R32", "discharge": "22 kΩ", "suction": "22 kΩ", "outdoor": "22 kΩ", "indoorCoil": "7.5 kΩ", "room": "7.5 kΩ"},
-  {"brand": "Daikin R410", "discharge": "14 kΩ", "suction": "14 kΩ", "outdoor": "14 kΩ", "indoorCoil": "14 kΩ", "room": "14 kΩ"},
-  {"brand": "LG", "discharge": "200–230 kΩ", "suction": "7 kΩ", "outdoor": "10 kΩ", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ"},
-  {"brand": "Samsung", "discharge": "200 kΩ", "suction": "—", "outdoor": "—", "indoorCoil": "8.5 kΩ", "room": "8.5 kΩ"},
-  {"brand": "Sumikura", "discharge": "200 kΩ", "suction": "—", "outdoor": "—", "indoorCoil": "15 kΩ", "room": "15 kΩ"},
-  {"brand": "Toshiba", "discharge": "33–40 kΩ", "suction": "7.5 kΩ", "outdoor": "7.5 kΩ", "indoorCoil": "7.5 kΩ", "room": "7.5 kΩ"},
-  {"brand": "Sharp", "discharge": "28–45 kΩ", "suction": "4.7 kΩ", "outdoor": "4.7 kΩ", "indoorCoil": "10 kΩ", "room": "7.5 kΩ"},
-  {"brand": "TCL", "discharge": "—", "suction": "—", "outdoor": "—", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ"},
-  {"brand": "Midea (Media)", "discharge": "—", "suction": "—", "outdoor": "—", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ"},
-  {"brand": "Gree", "discharge": "—", "suction": "—", "outdoor": "—", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ"},
-  {"brand": "Galanz", "discharge": "—", "suction": "—", "outdoor": "—", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ"},
-  {"brand": "Funiki (Fukini)", "discharge": "28–45 kΩ", "suction": "7.5 kΩ", "outdoor": "7.5 kΩ", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ"},
-  {"brand": "Fujitsu", "discharge": "28–45 kΩ", "suction": "7.5 kΩ", "outdoor": "7.5 kΩ", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ"},
-  {"brand": "Mitsubishi", "discharge": "28–45 kΩ", "suction": "7.5 kΩ", "outdoor": "7.5 kΩ", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ"},
-  {"brand": "Nagakawa A1226 – A188", "discharge": "—", "suction": "—", "outdoor": "—", "indoorCoil": "9 kΩ", "room": "9 kΩ"},
-  {"brand": "Nagakawa NS-C132", "discharge": "—", "suction": "—", "outdoor": "—", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ"},
-  {"brand": "Hitachi", "discharge": "28–45 kΩ", "suction": "4.7 kΩ", "outdoor": "4.7 kΩ", "indoorCoil": "7.5 kΩ", "room": "7.5 kΩ"}
+  {"brand": "Panasonic", "discharge": "28–45 kΩ", "suction": "4.7 kΩ", "outdoor": "10 kΩ", "indoorCoil": "14 kΩ", "room": "14 kΩ", "note": ""},
+  {"brand": "Daikin R32", "discharge": "22 kΩ", "suction": "22 kΩ", "outdoor": "22 kΩ", "indoorCoil": "7.5 kΩ", "room": "7.5 kΩ", "note": ""},
+  {"brand": "Daikin R410", "discharge": "14 kΩ", "suction": "14 kΩ", "outdoor": "14 kΩ", "indoorCoil": "14 kΩ", "room": "14 kΩ", "note": ""},
+  {"brand": "LG", "discharge": "200–230 kΩ", "suction": "7 kΩ", "outdoor": "10 kΩ", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ", "note": ""},
+  {"brand": "Samsung", "discharge": "200 kΩ", "suction": "—", "outdoor": "—", "indoorCoil": "8.5 kΩ", "room": "8.5 kΩ", "note": ""},
+  {"brand": "Sumikura", "discharge": "200 kΩ", "suction": "—", "outdoor": "—", "indoorCoil": "15 kΩ", "room": "15 kΩ", "note": ""},
+  {"brand": "Toshiba", "discharge": "33–40 kΩ", "suction": "7.5 kΩ", "outdoor": "7.5 kΩ", "indoorCoil": "7.5 kΩ", "room": "7.5 kΩ", "note": ""},
+  {"brand": "Sharp", "discharge": "28–45 kΩ", "suction": "4.7 kΩ", "outdoor": "4.7 kΩ", "indoorCoil": "10 kΩ", "room": "7.5 kΩ", "note": ""},
+  {"brand": "TCL", "discharge": "—", "suction": "—", "outdoor": "—", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ", "note": ""},
+  {"brand": "Midea (Media)", "discharge": "—", "suction": "—", "outdoor": "—", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ", "note": ""},
+  {"brand": "Gree", "discharge": "—", "suction": "—", "outdoor": "—", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ", "note": ""},
+  {"brand": "Galanz", "discharge": "—", "suction": "—", "outdoor": "—", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ", "note": ""},
+  {"brand": "Funiki (Fukini)", "discharge": "28–45 kΩ", "suction": "7.5 kΩ", "outdoor": "7.5 kΩ", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ", "note": ""},
+  {"brand": "Fujitsu", "discharge": "28–45 kΩ", "suction": "7.5 kΩ", "outdoor": "7.5 kΩ", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ", "note": ""},
+  {"brand": "Mitsubishi", "discharge": "28–45 kΩ", "suction": "7.5 kΩ", "outdoor": "7.5 kΩ", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ", "note": ""},
+  {"brand": "Nagakawa A1226 – A188", "discharge": "—", "suction": "—", "outdoor": "—", "indoorCoil": "9 kΩ", "room": "9 kΩ", "note": ""},
+  {"brand": "Nagakawa NS-C132", "discharge": "—", "suction": "—", "outdoor": "—", "indoorCoil": "4.7 kΩ", "room": "4.7 kΩ", "note": ""},
+  {"brand": "Hitachi", "discharge": "28–45 kΩ", "suction": "4.7 kΩ", "outdoor": "4.7 kΩ", "indoorCoil": "7.5 kΩ", "room": "7.5 kΩ", "note": ""}
 ];
 
 // Ghi chú tham khảo nhanh cảm biến NTC điều hòa theo hãng (hiển thị dưới bảng)

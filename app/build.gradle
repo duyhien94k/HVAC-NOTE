@@ -4,19 +4,19 @@ plugins {
 
 android {
     namespace 'com.hvac.errorlookup'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "com.hvac.errorlookup"
         minSdk 24
-        targetSdk 34
-        versionCode 110
-        versionName "2.0.1"
+        targetSdk 35
+        versionCode 137
+        versionName "2.0.27"
     }
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
         }
     }
 

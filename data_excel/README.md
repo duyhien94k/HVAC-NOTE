@@ -23,3 +23,9 @@ Cây thư mục chuẩn được phân cấp theo **Thiết bị → Hãng → L
    ```bash
    python3 scripts/excel_sync.py --build
    ```
+
+4. Kiểm tra tính nhất quán của dữ liệu sau khi đồng bộ (trùng mã, thiếu trường, hãng chưa khai báo, lệch số lượng):
+   ```bash
+   python3 scripts/validate_data.py
+   ```
+   Cùng một mã lỗi trong cùng hãng/loại máy chỉ được lặp lại khi gắn với dòng model khác nhau (file `<ten_model>.xlsx` riêng); mã chung nằm ở `ma_loi_chung.xlsx`.

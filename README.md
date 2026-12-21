@@ -6,7 +6,7 @@
 
 - **Link ứng dụng PWA:** **https://duyhien94k.github.io/HVAC-NOTE/**
 
-> Mở link lần đầu khi có mạng để hệ thống tự lưu toàn bộ dữ liệu (624+ mã lỗi, bảng đầu dò, công cụ Gas/BTU) vào bộ nhớ đệm. Sau đó ứng dụng hoạt động **100% Offline** không cần Internet.
+> Mở link lần đầu khi có mạng để hệ thống tự lưu toàn bộ dữ liệu (1.151 mã lỗi, bảng đầu dò, công cụ Gas/BTU) vào bộ nhớ đệm. Sau đó ứng dụng hoạt động **100% Offline** không cần Internet.
 
 ### 📱 Hướng dẫn thêm vào màn hình chính trên iOS (iPhone / iPad)
 1. Mở **Safari** và truy cập: `https://duyhien94k.github.io/HVAC-NOTE/`

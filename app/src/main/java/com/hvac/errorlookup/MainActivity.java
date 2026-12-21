@@ -82,8 +82,12 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);
-        settings.setAllowFileAccessFromFileURLs(true);
-        settings.setAllowUniversalAccessFromFileURLs(true);
+        // The bundled/OTA pages only need their own file:// assets plus CORS-enabled
+        // HTTPS JSON (GitHub Pages / GitHub API both send Access-Control-Allow-Origin: *).
+        // Keep file origins isolated from other files and from arbitrary web origins,
+        // especially because AndroidBridge exposes powerful native actions to JS.
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
@@ -162,7 +166,39 @@ public class MainActivity extends Activity {
         });
         webView.addJavascriptInterface(new AndroidBridge(this), "AndroidBridge");
 
-        setContentView(webView);
+        // targetSdk 35 enforces edge-to-edge; keep the WebView clear of the
+        // status/navigation bars by padding a root container with the
+        // system bar insets. getSystemWindowInset*() returns 0 under
+        // enforced edge-to-edge, so use WindowInsets.Type on API 30+.
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(android.graphics.Color.parseColor("#EEF4FA"));
+        root.addView(webView, new android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets insets) {
+                int top;
+                int bottom;
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Insets bars = insets.getInsets(
+                            android.view.WindowInsets.Type.systemBars());
+                    top = bars.top;
+                    bottom = bars.bottom;
+                } else {
+                    top = insets.getSystemWindowInsetTop();
+                    bottom = insets.getSystemWindowInsetBottom();
+                }
+                v.setPadding(0, top, 0, bottom);
+                // Consume the insets: otherwise the WebView also exposes
+                // them as CSS env(safe-area-inset-*) and the header/bottom
+                // nav get double padding.
+                return android.view.WindowInsets.CONSUMED;
+            }
+        });
+
+        setContentView(root);
+        root.requestApplyInsets();
         webView.loadUrl(resolveStartUrl());
     }
 
@@ -397,6 +433,9 @@ public class MainActivity extends Activity {
     }
 
     private HttpURLConnection openNoCacheConnection(String urlStr) throws Exception {
+        if (!UpdatePolicy.isAllowedUpdateRedirect(urlStr)) {
+            throw new Exception("Địa chỉ cập nhật không thuộc nguồn chính thức");
+        }
         String currentUrl = urlStr;
         for (int hops = 0; hops < 6; hops++) {
             URL u = new URL(currentUrl);
@@ -419,6 +458,10 @@ public class MainActivity extends Activity {
                     throw new Exception("Redirect location empty");
                 }
                 currentUrl = new URL(u, loc).toString();
+                if (!UpdatePolicy.isAllowedUpdateRedirect(currentUrl)) {
+                    conn.disconnect();
+                    throw new Exception("Chuyển hướng cập nhật tới nguồn không chính thức");
+                }
                 continue;
             }
             if (code < 200 || code >= 300) {
@@ -497,8 +540,26 @@ public class MainActivity extends Activity {
          */
         @JavascriptInterface
         public boolean downloadAndApplyOta(final String zipUrl, final String targetVer, final int targetCode) {
+            return startOtaDownload(zipUrl, targetVer, targetCode, null);
+        }
+
+        /**
+         * OTA with SHA-256 verification against the hash published in version.json.
+         * New web bundles must use this entry point; the hash check runs before unzip.
+         */
+        @JavascriptInterface
+        public boolean downloadAndApplyOtaVerified(final String zipUrl, final String targetVer,
+                                                   final int targetCode, final String expectedSha256) {
+            if (expectedSha256 == null || !expectedSha256.trim().matches("(?i)[0-9a-f]{64}")) {
+                return false;
+            }
+            return startOtaDownload(zipUrl, targetVer, targetCode, expectedSha256.trim().toLowerCase());
+        }
+
+        private boolean startOtaDownload(final String zipUrl, final String targetVer,
+                                         final int targetCode, final String expectedSha256) {
             if (isDownloadingApk) return false;
-            if (zipUrl == null || !zipUrl.startsWith("https://")) return false;
+            if (!UpdatePolicy.isAllowedOtaUrl(zipUrl)) return false;
             isDownloadingApk = true;
 
             new Thread(new Runnable() {
@@ -550,6 +611,10 @@ public class MainActivity extends Activity {
                         in = null;
                         conn.disconnect();
                         conn = null;
+
+                        if (expectedSha256 != null && !expectedSha256.equals(UpdatePolicy.sha256Hex(zipFile))) {
+                            throw new Exception("Gói cập nhật không khớp mã kiểm tra SHA-256, đã hủy áp dụng");
+                        }
 
                         evalJs("window.__onApkDownloadProgress && window.__onApkDownloadProgress(90,"
                                 + downloaded + "," + (totalBytes > 0 ? totalBytes : downloaded) + ");");
@@ -699,7 +764,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean downloadAndInstallApk(final String apkUrl) {
             if (isDownloadingApk) return false;
-            if (apkUrl == null || !apkUrl.startsWith("https://")) return false;
+            if (!UpdatePolicy.isAllowedApkUrl(apkUrl)) return false;
             isDownloadingApk = true;
             pendingInstallAfterPermission = false;
 
