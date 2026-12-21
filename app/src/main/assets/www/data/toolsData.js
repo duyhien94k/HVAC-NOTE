@@ -621,19 +621,24 @@ window.HVAC_NTC_TABLE = [
 
 // Bảng trị số đầu dò (cảm biến NTC @ 25°C) của ĐIỀU HÒA theo từng hãng
 window.AC_SENSOR_SPECS = [
-  {"brand": "Daikin", "room": "20 kΩ", "indoorCoil": "20 kΩ", "outdoor": "20 kΩ", "discharge": "200 kΩ", "note": "Inverter ống đẩy 200kΩ; dân dụng/VRV dàn 20kΩ"},
-  {"brand": "Panasonic", "room": "15 kΩ", "indoorCoil": "20 kΩ", "outdoor": "15–20 kΩ", "discharge": "50 kΩ", "note": "Đời Mono cũ có thể 15kΩ/20kΩ; ống đẩy 50kΩ"},
-  {"brand": "LG", "room": "10 kΩ", "indoorCoil": "5 kΩ", "outdoor": "10 kΩ", "discharge": "200 kΩ (hoặc 50k)", "note": "Phòng 10kΩ, ống đồng 5kΩ, ống đẩy Inverter thường 200kΩ"},
-  {"brand": "Samsung", "room": "10 kΩ", "indoorCoil": "10 kΩ", "outdoor": "10 kΩ", "discharge": "200 kΩ (hoặc 100k)", "note": "Đa phần dàn lạnh & ngoài trời 10kΩ; ống đẩy 200kΩ"},
-  {"brand": "Mitsubishi Heavy", "room": "5–10 kΩ", "indoorCoil": "5–10 kΩ", "outdoor": "5–10 kΩ", "discharge": "50 kΩ", "note": "Dòng Heavy dân dụng hay dùng 5kΩ hoặc 10kΩ tùy đời"},
-  {"brand": "Mitsubishi Electric", "room": "10 kΩ", "indoorCoil": "10 kΩ", "outdoor": "10 kΩ", "discharge": "100–200 kΩ", "note": "Mr.Slim / Dân dụng TH1/TH2 10kΩ @ 25°C"},
-  {"brand": "Toshiba", "room": "10 kΩ", "indoorCoil": "10 kΩ", "outdoor": "10 kΩ", "discharge": "50 kΩ", "note": "TA / TC / TCJ chuẩn 10kΩ @ 25°C; TD ống đẩy 50kΩ"},
-  {"brand": "Gree", "room": "15 kΩ", "indoorCoil": "20 kΩ", "outdoor": "15 kΩ", "discharge": "50 kΩ", "note": "Gree dân dụng rất hay dùng 15kΩ (phòng) & 20kΩ (đầu đồng)"},
-  {"brand": "Midea", "room": "10 kΩ", "indoorCoil": "10 kΩ", "outdoor": "10 kΩ", "discharge": "50 kΩ", "note": "T1/T2/T3/T4 chuẩn 10kΩ @ 25°C; T5 ống đẩy 50kΩ"},
-  {"brand": "Casper", "room": "5 / 10 kΩ", "indoorCoil": "5 / 10 kΩ", "outdoor": "10 kΩ", "discharge": "50 kΩ", "note": "Đời Mono hay dùng 5kΩ; Inverter/bo Midea dùng 10kΩ"},
-  {"brand": "Aqua / Sanyo", "room": "10 kΩ (hoặc 5k)", "indoorCoil": "10 kΩ (hoặc 5k)", "outdoor": "10 kΩ", "discharge": "50 kΩ", "note": "Đo đối chiếu trực tiếp hoặc tra theo điện áp phân áp 2.5V"},
-  {"brand": "Reetech / Nagakawa", "room": "5 / 10 kΩ", "indoorCoil": "5 / 10 kΩ", "outdoor": "10 kΩ", "discharge": "50 kΩ", "note": "Dòng OEM Midea/Gree phổ biến 10kΩ hoặc 15–20kΩ"},
-  {"brand": "Sharp / AUX / Hisense", "room": "5 / 10 kΩ", "indoorCoil": "5 / 10 kΩ", "outdoor": "10 kΩ", "discharge": "50 kΩ", "note": "Sharp/AUX/Hisense phổ biến 5kΩ hoặc 10kΩ @ 25°C"}
+  {"brand": "Panasonic", "room": "14 kΩ", "indoorCoil": "14 kΩ", "outdoor": "10 kΩ", "discharge": "28–45 kΩ", "note": "Ống hồi: 4.7 kΩ"},
+  {"brand": "Daikin R32", "room": "7.5 kΩ", "indoorCoil": "7.5 kΩ", "outdoor": "22 kΩ", "discharge": "22 kΩ", "note": "Ống hồi: 22 kΩ"},
+  {"brand": "Daikin R410", "room": "14 kΩ", "indoorCoil": "14 kΩ", "outdoor": "14 kΩ", "discharge": "14 kΩ", "note": "Ống hồi: 14 kΩ"},
+  {"brand": "LG", "room": "4.7 kΩ", "indoorCoil": "4.7 kΩ", "outdoor": "10 kΩ", "discharge": "200–230 kΩ", "note": "Ống hồi: 7 kΩ"},
+  {"brand": "Samsung", "room": "8.5 kΩ", "indoorCoil": "8.5 kΩ", "outdoor": "—", "discharge": "200 kΩ", "note": "Ống hồi: —"},
+  {"brand": "Sumikura", "room": "15 kΩ", "indoorCoil": "15 kΩ", "outdoor": "—", "discharge": "200 kΩ", "note": "Ống hồi: —"},
+  {"brand": "Toshiba", "room": "7.5 kΩ", "indoorCoil": "7.5 kΩ", "outdoor": "7.5 kΩ", "discharge": "33–40 kΩ", "note": "Ống hồi: 7.5 kΩ"},
+  {"brand": "Sharp", "room": "7.5 kΩ", "indoorCoil": "10 kΩ", "outdoor": "4.7 kΩ", "discharge": "28–45 kΩ", "note": "Ống hồi: 4.7 kΩ"},
+  {"brand": "TCL", "room": "4.7 kΩ", "indoorCoil": "4.7 kΩ", "outdoor": "—", "discharge": "—", "note": ""},
+  {"brand": "Midea (Media)", "room": "4.7 kΩ", "indoorCoil": "4.7 kΩ", "outdoor": "—", "discharge": "—", "note": ""},
+  {"brand": "Gree", "room": "4.7 kΩ", "indoorCoil": "4.7 kΩ", "outdoor": "—", "discharge": "—", "note": ""},
+  {"brand": "Galanz", "room": "4.7 kΩ", "indoorCoil": "4.7 kΩ", "outdoor": "—", "discharge": "—", "note": ""},
+  {"brand": "Funiki (Fukini)", "room": "4.7 kΩ", "indoorCoil": "4.7 kΩ", "outdoor": "7.5 kΩ", "discharge": "28–45 kΩ", "note": "Ống hồi: 7.5 kΩ"},
+  {"brand": "Fujitsu", "room": "4.7 kΩ", "indoorCoil": "4.7 kΩ", "outdoor": "7.5 kΩ", "discharge": "28–45 kΩ", "note": "Ống hồi: 7.5 kΩ"},
+  {"brand": "Mitsubishi", "room": "4.7 kΩ", "indoorCoil": "4.7 kΩ", "outdoor": "7.5 kΩ", "discharge": "28–45 kΩ", "note": "Ống hồi: 7.5 kΩ"},
+  {"brand": "Nagakawa A1226 – A188", "room": "9 kΩ", "indoorCoil": "9 kΩ", "outdoor": "—", "discharge": "—", "note": ""},
+  {"brand": "Nagakawa NS-C132", "room": "4.7 kΩ", "indoorCoil": "4.7 kΩ", "outdoor": "—", "discharge": "—", "note": ""},
+  {"brand": "Hitachi", "room": "7.5 kΩ", "indoorCoil": "7.5 kΩ", "outdoor": "4.7 kΩ", "discharge": "28–45 kΩ", "note": "Ống hồi: 4.7 kΩ"}
 ];
 
 // Bảng trị số đầu dò (cảm biến NTC @ 25°C và @ 0°C) của TỦ LẠNH theo từng hãng
