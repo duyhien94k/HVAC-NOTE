@@ -1,0 +1,62 @@
+name: CI checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+    paths:
+      - "data_excel/**"
+      - "app/**"
+      - "scripts/**"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Generated JS data must match Excel source
+        run: |
+          python3 scripts/excel_sync.py --build
+          if ! git diff --exit-code -- app/src/main/assets/www/data; then
+            echo "::error::Generated JS in app/src/main/assets/www/data does not match data_excel/. Run: python3 scripts/excel_sync.py --build and commit the result."
+            exit 1
+          fi
+
+      - name: Data consistency check
+        run: python3 scripts/validate_data.py
+
+      - name: JavaScript syntax check
+        run: |
+          for f in app/src/main/assets/www/app.js \
+                   app/src/main/assets/www/sw.js \
+                   app/src/main/assets/www/qr.js \
+                   app/src/main/assets/www/icons.js \
+                   app/src/main/assets/www/version.js \
+                   app/src/main/assets/www/data/*.js; do
+            node --check "$f"
+          done
+
+      - name: Python syntax check
+        run: python3 -m py_compile scripts/*.py
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v
