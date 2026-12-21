@@ -1790,3 +1790,7 @@ body.light-mode .brand-card:active {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Tính công suất: Cơ bản / Chuyên dụng chia đều 50/50 (sub-tabs gốc là lưới 3 cột) */
+#roomCalcModeTabs { grid-template-columns: 1fr 1fr; }
+#roomCalcModeTabs .sub-tab-btn { flex: 1; width: 100%; min-width: 0; }

@@ -478,5 +478,60 @@ class ProCalcLayoutTest(unittest.TestCase):
         self.assertNotIn("Hở nhiều / mở cửa thường xuyên", html)
 
 
+class CustomSelectTest(unittest.TestCase):
+    """Menu chọn tùy biến thay menu mặc định Android cho mọi <select>."""
+
+    WWW = ROOT / "app/src/main/assets/www"
+
+    def test_all_selects_covered(self):
+        html = (self.WWW / "index.html").read_text(encoding="utf-8")
+        quote = (self.WWW / "quote.js").read_text(encoding="utf-8")
+        # 7 select tĩnh + 2 select động trong báo giá
+        self.assertEqual(html.count("<select"), 7)
+        for sid in ("proGlassType", "proSun", "proShade", "proWallType",
+                    "proRoofType", "proInfiltration", "tfCategory"):
+            self.assertIn(f'<select id="{sid}"', html)
+        self.assertIn('<select id="qStoreProfile"', quote)
+        self.assertIn('<select id="qWarranty"', quote)
+        # module được nạp trước quote/app và có trong cache offline
+        self.assertLess(html.index("src=\"custom-select.js\""), html.index("src=\"quote.js\""))
+        self.assertIn("custom-select.css", html)
+        sw = (self.WWW / "sw.js").read_text(encoding="utf-8")
+        self.assertIn("./custom-select.js", sw)
+        self.assertIn("./custom-select.css", sw)
+
+    def test_enhancer_behavior_hooks(self):
+        js = (self.WWW / "custom-select.js").read_text(encoding="utf-8")
+        # select thật vẫn trong DOM làm nguồn dữ liệu, chỉ ẩn đi
+        self.assertIn("cs-native", js)
+        self.assertIn("aria-haspopup", js)
+        self.assertIn("'listbox'", js)
+        # chọn mục -> bắn input + change như select gốc
+        self.assertIn("new Event('input'", js)
+        self.assertIn("new Event('change'", js)
+        # gán value bằng code + option dựng lại + select tạo sau đều đồng bộ
+        self.assertIn("Object.defineProperty(select, prop", js)
+        self.assertIn("MutationObserver", js)
+        self.assertIn("window.HvacCustomSelect", js)
+        # đóng bằng chạm ngoài / Escape, một menu tại một thời điểm
+        self.assertIn("onDocPointerDown", js)
+        self.assertIn("Escape", js)
+        self.assertIn("closePanel(false)", js)
+        # mục đang chọn có dấu tích + tô sáng, option disabled bị khoá
+        self.assertIn("cs-selected", js)
+        self.assertIn("cs-check", js)
+        self.assertIn("row.disabled = !!opt.disabled", js)
+        css = (self.WWW / "custom-select.css").read_text(encoding="utf-8")
+        self.assertIn(".cs-panel", css)
+        self.assertIn("var(--surface-solid", css)  # tối navy / sáng trắng theo theme
+        self.assertIn("min-height: 48px", css)
+
+    def test_room_calc_mode_tabs_equal_width(self):
+        css = (self.WWW / "styles-tools.css").read_text(encoding="utf-8")
+        # Cơ bản / Chuyên dụng chia đều 50/50 thay lưới 3 cột gốc
+        self.assertIn("#roomCalcModeTabs { grid-template-columns: 1fr 1fr; }", css)
+        self.assertIn("#roomCalcModeTabs .sub-tab-btn { flex: 1; width: 100%;", css)
+
+
 if __name__ == "__main__":
     unittest.main()
