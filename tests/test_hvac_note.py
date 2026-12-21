@@ -444,5 +444,39 @@ console.log('native-behind ok');
         self.assertIn("Cần APK", js)
 
 
+class ProCalcLayoutTest(unittest.TestCase):
+    """Chuyên dụng: nhãn 2 dòng không lệch hàng, select không cắt chữ."""
+
+    def test_pro_panel_alignment_css(self):
+        css = (ROOT / "app/src/main/assets/www/styles-tools.css").read_text(
+            encoding="utf-8")
+        # scoped to the pro panel so other tool cards are untouched
+        self.assertIn("#roomProPanel .form-row-2 { align-items: start; }", css)
+        self.assertIn("#roomProPanel .form-row-2 > .form-group { min-width: 0; }",
+                      css)
+        # label reserves exactly two lines -> paired inputs align
+        self.assertIn("min-height: 2.7em", css)
+        # consistent control height across inputs and selects
+        self.assertIn("#roomProPanel .form-control {", css)
+        self.assertIn("height: 46px", css)
+        # custom compact chevron, text not overlapped/truncated early
+        self.assertIn("#roomProPanel select.form-control {", css)
+        self.assertIn("appearance: none", css)
+        self.assertIn("padding-right: 26px", css)
+        self.assertIn("text-overflow: ellipsis", css)
+
+    def test_pro_select_option_labels_fit(self):
+        html = (ROOT / "app/src/main/assets/www/index.html").read_text(
+            encoding="utf-8")
+        # full direction label kept (fits after CSS fix)
+        self.assertIn("Hướng Đông / Tây", html)
+        # over-long half-column options shortened, values unchanged
+        self.assertIn('<option value="none">Không nắng</option>', html)
+        self.assertIn('<option value="external">Lam che ngoài</option>', html)
+        self.assertIn('<option value="leaky">Hở nhiều</option>', html)
+        self.assertNotIn("Không nắng trực tiếp", html)
+        self.assertNotIn("Hở nhiều / mở cửa thường xuyên", html)
+
+
 if __name__ == "__main__":
     unittest.main()

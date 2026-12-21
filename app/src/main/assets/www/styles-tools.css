@@ -1760,3 +1760,33 @@ body.light-mode .brand-card:active {
   .quote-item-sub { grid-template-columns: 0.7fr 0.9fr 1.3fr; }
   .qi-total-wrap { grid-column: 1 / -1; }
 }
+
+/* ===== Tính công suất chuyên dụng: căn hàng 2 cột, select không cắt chữ ===== */
+/* Nhãn 2 dòng (vd "Nhiệt độ phòng mong muốn") không đẩy ô nhập lệch hàng:
+   chừa sẵn chiều cao 2 dòng cho mọi nhãn trong hàng 2 cột. */
+#roomProPanel .form-row-2 { align-items: start; }
+#roomProPanel .form-row-2 > .form-group { min-width: 0; }
+#roomProPanel .form-row-2 .form-label {
+  line-height: 1.35;
+  min-height: 2.7em; /* đúng 2 dòng nhãn */
+}
+#roomProPanel .form-control {
+  height: 46px;
+  min-height: 46px;
+  padding: 9px 10px;
+  font-size: 13.5px;
+}
+/* Select: bỏ chevron mặc định (ăn bề ngang + đè chữ), vẽ chevron nhỏ riêng,
+   chừa padding-right vừa đủ để "Hướng Đông / Tây" hiện trọn trong cột hẹp. */
+#roomProPanel select.form-control {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 26px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A9BB5' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 12px 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
