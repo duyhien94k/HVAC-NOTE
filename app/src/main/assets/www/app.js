@@ -1645,10 +1645,68 @@
       });
     }
 
+    let roomCalcMode = 'basic';
+    const PRO_COEFF = {
+      // U: W/m2K, shgc: he so buc xa mat troi qua kinh
+      glass: { single: { u: 5.8, shgc: 0.82 }, double: { u: 2.8, shgc: 0.65 }, lowe: { u: 1.8, shgc: 0.35 } },
+      sunWm2: { none: 50, north: 150, south: 300, eastwest: 550 },
+      shade: { none: 1, curtain: 0.55, external: 0.3 },
+      wallU: { brick100: 2.6, brick200: 1.9, concrete: 2.4, panel: 0.6, metal: 4.5 },
+      roofU: { above: 0.8, insulated: 0.6, concrete: 2.2, metal: 4.2 },
+      ach: { tight: 0.5, normal: 1, leaky: 2 }
+    };
+    function proNum(id, min, max) {
+      let v = parseFloat(document.getElementById(id).value);
+      if (isNaN(v)) v = 0;
+      return Math.min(max, Math.max(min, v));
+    }
+    function calcRoomPro(l, w, h) {
+      const area = l * w, vol = area * h;
+      const dT = Math.max(0, proNum('proTempOut', 0, 60) - proNum('proTempIn', 0, 40));
+      const g = PRO_COEFF.glass[document.getElementById('proGlassType').value] || PRO_COEFF.glass.single;
+      const glassArea = proNum('proGlassArea', 0, 500);
+      const glassW = glassArea * g.u * dT
+        + glassArea * g.shgc * (PRO_COEFF.sunWm2[document.getElementById('proSun').value] || 0)
+          * (PRO_COEFF.shade[document.getElementById('proShade').value] ?? 1);
+      const wallW = proNum('proWallArea', 0, 1000)
+        * (PRO_COEFF.wallU[document.getElementById('proWallType').value] || 1.9) * dT;
+      const roofType = document.getElementById('proRoofType').value;
+      const roofW = area * (PRO_COEFF.roofU[roofType] || 0.8) * (roofType === 'above' ? dT / 2 : dT);
+      const peopleW = proNum('proPeople', 0, 200) * 150; // nhiet hien + an moi nguoi
+      const devicesW = proNum('proDevices', 0, 100000);
+      const infiltrationW = vol * (PRO_COEFF.ach[document.getElementById('proInfiltration').value] || 1) * 0.45 * dT;
+      const parts = [
+        ['Vách kính (truyền nhiệt + bức xạ)', glassW],
+        ['Tường ngoài', wallW],
+        ['Trần / mái', roofW],
+        ['Người', peopleW],
+        ['Đèn + thiết bị', devicesW],
+        ['Gió lọt', infiltrationW]
+      ];
+      const subtotalW = parts.reduce((sum, part) => sum + part[1], 0);
+      const totalW = subtotalW * (1 + proNum('proReserve', 0, 30) / 100);
+      const neededBtu = Math.round(totalW * 3.41214);
+      const stdSizes = [9000, 12000, 18000, 24000, 28000, 36000, 48000, 60000];
+      const recommended = stdSizes.find(size => size >= neededBtu) || (Math.ceil(neededBtu / 6000) * 6000);
+      const rows = parts.map(([label, watts]) => {
+        const pct = subtotalW > 0 ? (watts / subtotalW * 100) : 0;
+        return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;margin-top:4px;"><span>${label}</span><strong>${Math.round(watts * 3.41214).toLocaleString('vi-VN')} BTU/h (${pct.toFixed(0)}%)</strong></div>`
+          + `<div style="height:5px;background:var(--border);border-radius:3px;overflow:hidden;"><div style="height:100%;width:${pct.toFixed(1)}%;background:var(--primary);"></div></div>`;
+      }).join('');
+      document.getElementById('roomResult').innerHTML = `
+        <div style="font-size:12.5px;color:var(--text-secondary);">Diện tích: <strong>${area.toFixed(1)} m²</strong> • Thể tích: <strong>${vol.toFixed(1)} m³</strong> • ΔT: <strong>${dT.toFixed(0)}°C</strong></div>
+        <div style="font-size:17px;font-weight:800;margin:6px 0;color:var(--primary-strong);">Công suất cần: ${neededBtu.toLocaleString('vi-VN')} BTU/h (${(totalW / 1000).toFixed(2)} kW lạnh)</div>
+        <div style="font-size:13px;">Khuyên dùng máy: <strong>${recommended.toLocaleString('vi-VN')} BTU (~${(recommended / 9000).toFixed(1)} HP)</strong></div>
+        <div style="margin-top:8px;">${rows}</div>
+        <div style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">Đã gồm hệ số dự phòng. Ước tính khảo sát nhanh theo hệ số U/SHGC tham khảo, không thay thiết kế chuyên nghiệp.</div>
+      `;
+    }
+
     function calcRoom() {
       const l = parseFloat(document.getElementById('roomL').value) || 0;
       const w = parseFloat(document.getElementById('roomW').value) || 0;
       const h = parseFloat(document.getElementById('roomH').value) || 0;
+      if (roomCalcMode === 'pro') { calcRoomPro(l, w, h); return; }
       const factor = parseFloat(roomInput.value) || 200;
       const area = l * w;
       const vol = area * h;
@@ -1691,6 +1749,19 @@
     });
 
     ['roomL', 'roomW', 'roomH'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calcRoom);
+      document.getElementById(id).addEventListener('change', calcRoom);
+    });
+    document.querySelectorAll('#roomCalcModeTabs .sub-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        roomCalcMode = btn.dataset.roomMode;
+        document.querySelectorAll('#roomCalcModeTabs .sub-tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.getElementById('roomBasicPanel').style.display = roomCalcMode === 'basic' ? 'block' : 'none';
+        document.getElementById('roomProPanel').style.display = roomCalcMode === 'pro' ? 'block' : 'none';
+        calcRoom();
+      });
+    });
+    ['proTempOut','proTempIn','proGlassArea','proGlassType','proSun','proShade','proWallArea','proWallType','proRoofType','proPeople','proDevices','proInfiltration','proReserve'].forEach(id => {
       document.getElementById(id).addEventListener('input', calcRoom);
       document.getElementById(id).addEventListener('change', calcRoom);
     });
@@ -2680,7 +2751,8 @@
       s: state.customSensors || [],
       t: state.customTips || [],
       n: state.notes || {},
-      f: state.favorites || []
+      f: state.favorites || [],
+      q: window.HVAC_QUOTE ? window.HVAC_QUOTE.getBackupData() : null
     };
   }
 
@@ -2693,7 +2765,8 @@
     const t = Array.isArray(raw.t) ? raw.t : (Array.isArray(raw.customTips) ? raw.customTips : []);
     const n = (raw.n && typeof raw.n === 'object') ? raw.n : ((raw.notes && typeof raw.notes === 'object') ? raw.notes : {});
     const f = Array.isArray(raw.f) ? raw.f : (Array.isArray(raw.favorites) ? raw.favorites : []);
-    return { customCodes: c, customBrands: b, customDevices: d, customSensors: s, customTips: t, notes: n, favorites: f };
+    const q = (raw.q && typeof raw.q === 'object') ? raw.q : ((raw.quote && typeof raw.quote === 'object') ? raw.quote : null);
+    return { customCodes: c, customBrands: b, customDevices: d, customSensors: s, customTips: t, notes: n, favorites: f, quote: q };
   }
 
   function uint8ToBase64Url(bytes) {
@@ -2951,6 +3024,7 @@
     saveJSON(STORAGE_KEYS.CUSTOM_TIPS, state.customTips);
     saveJSON(STORAGE_KEYS.NOTES, state.notes);
     saveJSON(STORAGE_KEYS.FAVORITES, state.favorites);
+    if (window.HVAC_QUOTE && parsed.quote) window.HVAC_QUOTE.applyBackupData(parsed.quote, mode);
 
     updateDrawerCounts();
     renderDeviceFilters();
@@ -3005,6 +3079,7 @@
     renderPTChartTool();
     initBTUConverter();
     renderNTCTable();
+    if (window.HVAC_QUOTE) window.HVAC_QUOTE.initQuoteTool({ showToast, nativeVibrate });
 
     // Left Drawer open/close & navigation
     document.getElementById('btnOpenDrawer').addEventListener('click', openDrawer);
@@ -3418,7 +3493,8 @@
         customSensors: state.customSensors,
         customTips: state.customTips || [],
         notes: state.notes,
-        favorites: state.favorites
+        favorites: state.favorites,
+        quote: window.HVAC_QUOTE ? window.HVAC_QUOTE.getBackupData() : null
       }, null, 2);
       const fname = `SoTayHVAC-Backup-${new Date().toISOString().slice(0, 10)}.json`;
       if (window.AndroidBridge && typeof window.AndroidBridge.saveBackupFile === 'function') {

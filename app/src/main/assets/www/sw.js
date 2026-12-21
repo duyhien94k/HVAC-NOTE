@@ -8,6 +8,7 @@ const CORE_ASSETS = [
   './styles-tools.css',
   './icons.js',
   './app.js',
+  './quote.js',
   './version.js',
   './qr.js',
   './manifest.webmanifest',

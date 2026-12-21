@@ -8,8 +8,12 @@ Checks (exit 1 on any error):
   may only repeat when it is scoped to a different model line
 - every brand used by a code exists in brands.js
 - taxonomy.js counts match the actual number of codes per device
+- tips (tipsData.js): unique ids, known category, required fields present
+- refrigerants (toolsData.js): required fields, numeric PT table,
+  ptBubble only for blends and only at temperatures present in pt
 """
 import collections
+import importlib.util
 import json
 import pathlib
 import re
@@ -37,6 +41,108 @@ def load_array(name):
     if not m:
         raise ValueError(f"{name}: cannot parse JSON array")
     return json.loads(m.group(1))
+
+
+def _load_excel_sync():
+    spec = importlib.util.spec_from_file_location(
+        "excel_sync", ROOT / "scripts" / "excel_sync.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def validate_tips(errors):
+    """Trả về số mẹo; ghi lỗi vào errors."""
+    es = _load_excel_sync()
+    text = (DATA / "tipsData.js").read_text(encoding="utf-8")
+    try:
+        categories = es.parse_js_var(text, "HVAC_TIP_CATEGORIES")
+        tips = es.parse_js_var(text, "HVAC_TIPS")
+    except ValueError as exc:
+        errors.append(f"tipsData.js: {exc}")
+        return 0
+
+    cat_ids = [c.get("id") for c in categories]
+    dup_cats = [k for k, v in collections.Counter(cat_ids).items() if v > 1]
+    if dup_cats:
+        errors.append(f"tip categories duplicate ids: {dup_cats}")
+    for c in categories:
+        if not c.get("id") or not c.get("label"):
+            errors.append(f"tip category missing id/label: {c!r}")
+    known = set(cat_ids) - {"all"}
+
+    dup_ids = [k for k, v in collections.Counter(t.get("id") for t in tips).items() if v > 1]
+    if dup_ids:
+        errors.append(f"tip duplicate ids: {dup_ids}")
+    for t in tips:
+        tid = t.get("id", "?")
+        if t.get("category") not in known:
+            errors.append(f"tip {tid}: unknown category {t.get('category')!r}")
+        for field in ("title", "summary"):
+            if not str(t.get(field, "")).strip():
+                errors.append(f"tip {tid}: missing {field}")
+        steps = t.get("steps")
+        if not isinstance(steps, list) or not steps or not all(
+                str(s).strip() for s in steps):
+            errors.append(f"tip {tid}: steps must be a non-empty list")
+        if not isinstance(t.get("tags"), list):
+            errors.append(f"tip {tid}: tags must be a list")
+    return len(tips)
+
+
+REFRIGERANT_REQUIRED = [
+    "name", "category", "color", "safety", "gwp", "glide", "chargeMode",
+    "suctionNormal", "dischargeNormal", "staticNormal", "superheat",
+    "subcooling", "oil",
+]
+
+
+def _is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def validate_refrigerants(errors):
+    """Trả về số gas; ghi lỗi vào errors."""
+    es = _load_excel_sync()
+    text = (DATA / "toolsData.js").read_text(encoding="utf-8")
+    try:
+        refrigerants = es.parse_js_var(text, "HVAC_REFRIGERANTS")
+    except ValueError as exc:
+        errors.append(f"toolsData.js: {exc}")
+        return 0
+
+    for gid, gas in refrigerants.items():
+        for field in REFRIGERANT_REQUIRED:
+            if not str(gas.get(field, "")).strip():
+                errors.append(f"refrigerant {gid}: missing {field}")
+        if not isinstance(gas.get("isBlend"), bool):
+            errors.append(f"refrigerant {gid}: isBlend must be true/false")
+        pt = gas.get("pt")
+        if not isinstance(pt, dict) or not pt:
+            errors.append(f"refrigerant {gid}: pt table missing/empty")
+            continue
+        for temp, psi in pt.items():
+            try:
+                float(temp)
+            except (TypeError, ValueError):
+                errors.append(f"refrigerant {gid}: pt temp {temp!r} is not numeric")
+            if not _is_number(psi):
+                errors.append(f"refrigerant {gid}: pt[{temp!r}] is not numeric")
+        bubble = gas.get("ptBubble")
+        if bubble is not None:
+            if gas.get("isBlend") is not True:
+                errors.append(f"refrigerant {gid}: ptBubble present but isBlend is not true")
+            if not isinstance(bubble, dict) or not bubble:
+                errors.append(f"refrigerant {gid}: ptBubble must be a non-empty table")
+            else:
+                for temp, psi in bubble.items():
+                    if temp not in pt:
+                        errors.append(
+                            f"refrigerant {gid}: ptBubble temp {temp!r} not in pt")
+                    if not _is_number(psi):
+                        errors.append(
+                            f"refrigerant {gid}: ptBubble[{temp!r}] is not numeric")
+    return len(refrigerants)
 
 
 def main():
@@ -81,12 +187,18 @@ def main():
         except json.JSONDecodeError:
             pass  # taxonomy format changed; count check is best-effort
 
+    tip_count = validate_tips(errors)
+    refrigerant_count = validate_refrigerants(errors)
+
     if errors:
         print("DATA VALIDATION FAILED:")
         for e in errors:
             print(" -", e)
         sys.exit(1)
-    print(f"DATA OK: {len(codes)} codes, {len(brand_ids)} brands, no duplicates")
+    print(
+        f"DATA OK: {len(codes)} codes, {len(brand_ids)} brands, "
+        f"{tip_count} tips, {refrigerant_count} refrigerants, no duplicates"
+    )
 
 
 if __name__ == "__main__":

@@ -12,7 +12,17 @@ Cấu trúc thư mục nguồn chuẩn trong data_excel/:
   │   ├── may_lanh/<ma_loi_chung.xlsx | model.xlsx>
   │   ├── tu_lanh/<ma_loi_chung.xlsx | model.xlsx>
   │   └── bang_ntc/<ma_loi_chung.xlsx>
-  └── remote/<hang_remote>/<ma_remote.xlsx | model_remote.xlsx>
+  ├── remote/<hang_remote>/<ma_remote.xlsx | model_remote.xlsx>
+  ├── meo_hay/
+  │   ├── danh_muc.xlsx           (sheet DanhMuc: nhóm mẹo + thứ tự hiển thị)
+  │   ├── may_lanh/meo_may_lanh.xlsx, tu_lanh/meo_tu_lanh.xlsx,
+  │   ├── may_giat/meo_may_giat.xlsx, gas_va_chan_khong/meo_gas.xlsx
+  │   └── dien_board/meo_dien_board.xlsx   (mỗi file 1 sheet MeoHay)
+  └── moi_chat/
+      ├── may_lanh/moi_chat_may_lanh.xlsx
+      ├── tu_lanh/moi_chat_tu_lanh.xlsx
+      └── kho_lanh_cong_nghiep/moi_chat_kho_lanh.xlsx
+          (mỗi file gồm sheet MoiChat + BangPT của riêng nhóm đó)
 
 Cách dùng:
   python3 scripts/excel_sync.py --build    # Quét cây thư mục Excel -> sinh các file JS trong www/data/
@@ -58,6 +68,45 @@ REMOTE_MODEL_ORDER = {
     "qunda_kt9018e": 2,
     "huayu_rml1107": 3,
 }
+
+# Mẹo hay: tách theo nhóm/thiết bị trong data_excel/meo_hay/
+# (danh_muc.xlsx + mỗi nhóm một thư mục/file; thư mục quyết định category).
+TIP_CATEGORY_COLUMNS = ["id", "label"]
+TIP_CATEGORY_WIDTHS = [18, 30]
+TIP_COLUMNS = ["id", "title", "summary", "steps", "note", "tags"]
+TIP_WIDTHS = [18, 46, 52, 72, 52, 40]
+TIPS_DIR = os.path.join(EXCEL_DIR, "meo_hay")
+TIPS_CATEGORY_XLSX = os.path.join(TIPS_DIR, "danh_muc.xlsx")
+TIPS_LEGACY_XLSX = os.path.join(TIPS_DIR, "meo_hay.xlsx")
+# category -> (thư mục, tên file); thứ tự hiển thị lấy từ danh_muc.xlsx.
+TIP_GROUPS = {
+    "ac": ("may_lanh", "meo_may_lanh.xlsx"),
+    "fridge": ("tu_lanh", "meo_tu_lanh.xlsx"),
+    "washer": ("may_giat", "meo_may_giat.xlsx"),
+    "gas": ("gas_va_chan_khong", "meo_gas.xlsx"),
+    "electric": ("dien_board", "meo_dien_board.xlsx"),
+}
+
+# Môi chất lạnh / gas: tách theo nhóm thiết bị trong data_excel/moi_chat/
+# (mỗi nhóm một thư mục/file gồm sheet MoiChat + BangPT; thư mục quyết định category).
+# Thứ tự trường trong JS (không gồm pt/ptBubble lấy từ sheet BangPT).
+REFRIGERANT_FIELDS = [
+    "name", "category", "color", "safety", "gwp", "glide", "isBlend",
+    "chargeMode", "suctionNormal", "dischargeNormal", "staticNormal",
+    "superheat", "subcooling", "oil",
+]
+REFRIGERANT_COLUMNS = ["id"] + [f for f in REFRIGERANT_FIELDS if f != "category"]
+REFRIGERANT_WIDTHS = [14, 24, 12, 38, 10, 12, 10, 34, 30, 32, 24, 16, 16, 30]
+PT_COLUMNS = ["id", "temp", "pt", "ptBubble"]
+PT_WIDTHS = [14, 12, 16, 16]
+REFRIGERANTS_DIR = os.path.join(EXCEL_DIR, "moi_chat")
+REFRIGERANTS_LEGACY_XLSX = os.path.join(REFRIGERANTS_DIR, "moi_chat.xlsx")
+# (category, thư mục, tên file) theo đúng thứ tự hiển thị trong app.
+REFRIGERANT_GROUPS = [
+    ("ac", "may_lanh", "moi_chat_may_lanh.xlsx"),
+    ("fridge", "tu_lanh", "moi_chat_tu_lanh.xlsx"),
+    ("cold", "kho_lanh_cong_nghiep", "moi_chat_kho_lanh.xlsx"),
+]
 
 # Ánh xạ thư mục cấp 1 <-> deviceType
 FOLDER_TO_DEVICE = {
@@ -564,6 +613,417 @@ def _sorted_xlsx_files(folder_path):
     return [os.path.join(folder_path, f) for f in files]
 
 
+# ==================== MẸO HAY & MÔI CHẤT (EXCEL <-> JS) ====================
+def _cell_str(row, col):
+    return str(row.get(col, "") or "").strip()
+
+
+def _parse_bool_strict(val, context):
+    s = str(val or "").strip().upper()
+    if s in ("TRUE", "1", "YES", "CO", "CÓ"):
+        return True
+    if s in ("FALSE", "0", "NO", "KHONG", "KHÔNG", ""):
+        return False
+    raise ValueError(f"{context}: giá trị boolean không hợp lệ {val!r} (chỉ nhận TRUE/FALSE)")
+
+
+def _parse_number(val, context):
+    s = str(val or "").strip().replace(",", ".")
+    if not s:
+        raise ValueError(f"{context}: thiếu giá trị số")
+    try:
+        fv = float(s)
+    except ValueError:
+        raise ValueError(f"{context}: {val!r} không phải số")
+    return int(fv) if fv.is_integer() else fv
+
+
+def _temp_key(val, context):
+    num = _parse_number(val, context)
+    return str(num)
+
+
+def _check_group_tree(base_dir, legacy_name, allowed_files, allowed_dirs, label):
+    """Kiểm tra cây thư mục nhóm: file cũ 1-file, mục lạ, thiếu file nhóm."""
+    legacy = os.path.join(base_dir, legacy_name)
+    if os.path.exists(legacy):
+        raise ValueError(
+            f"{label}: còn file cũ {legacy_name} (cấu trúc 1 file chung đã bỏ); "
+            "hãy xoá file này, dữ liệu nay tách theo từng thư mục thiết bị"
+        )
+    for entry in sorted(os.listdir(base_dir)):
+        if entry.startswith("."):
+            continue
+        full = os.path.join(base_dir, entry)
+        if os.path.isdir(full):
+            if entry not in allowed_dirs:
+                raise ValueError(
+                    f"{label}: thư mục lạ {entry!r} "
+                    f"(chỉ có: {', '.join(sorted(allowed_dirs))})"
+                )
+            expected = allowed_dirs[entry]
+            for sub in sorted(os.listdir(full)):
+                if sub.startswith("."):
+                    continue
+                if sub != expected or not os.path.isfile(os.path.join(full, sub)):
+                    raise ValueError(
+                        f"{label}/{entry}: mục lạ {sub!r} (chỉ chứa file {expected})"
+                    )
+            if not os.path.isfile(os.path.join(full, expected)):
+                raise ValueError(f"{label}/{entry}: thiếu file {expected}")
+        elif entry not in allowed_files:
+            raise ValueError(
+                f"{label}: file lạ {entry!r} "
+                f"(chỉ có: {', '.join(sorted(allowed_files)) or 'không file nào ở cấp này'})"
+            )
+    for folder, expected in allowed_dirs.items():
+        if not os.path.isfile(os.path.join(base_dir, folder, expected)):
+            raise ValueError(f"{label}: thiếu file nhóm {folder}/{expected}")
+
+
+def export_tips(base_dir=None):
+    """JS tipsData.js -> cây data_excel/meo_hay/ theo nhóm. Trả về (số danh mục, số mẹo)."""
+    base_dir = base_dir or TIPS_DIR
+    txt = open(os.path.join(WWW_DATA_DIR, "tipsData.js"), encoding="utf-8").read()
+    categories = parse_js_var(txt, "HVAC_TIP_CATEGORIES")
+    tips = parse_js_var(txt, "HVAC_TIPS")
+    for c in categories:
+        if c.get("id") != "all" and c.get("id") not in TIP_GROUPS:
+            raise ValueError(
+                f"export mẹo: danh mục {c.get('id')!r} chưa có thư mục nhóm tương ứng "
+                f"(các nhóm hiện có: {', '.join(TIP_GROUPS)})"
+            )
+    write_xlsx(os.path.join(base_dir, "danh_muc.xlsx"), [{
+        "name": "DanhMuc",
+        "headers": TIP_CATEGORY_COLUMNS,
+        "rows": [[c.get("id", ""), c.get("label", "")] for c in categories],
+        "widths": TIP_CATEGORY_WIDTHS,
+    }])
+    for category, (folder, fname) in TIP_GROUPS.items():
+        rows = [[
+            t.get("id", ""),
+            t.get("title", ""),
+            t.get("summary", ""),
+            "\n".join(t.get("steps") or []),
+            t.get("note", ""),
+            ", ".join(t.get("tags") or []),
+        ] for t in tips if t.get("category") == category]
+        write_xlsx(os.path.join(base_dir, folder, fname), [{
+            "name": "MeoHay",
+            "headers": TIP_COLUMNS,
+            "rows": rows,
+            "widths": TIP_WIDTHS,
+        }])
+    unknown = sorted({t.get("category") for t in tips} - set(TIP_GROUPS))
+    if unknown:
+        raise ValueError(f"export mẹo: category chưa có thư mục nhóm: {unknown}")
+    legacy = os.path.join(base_dir, "meo_hay.xlsx")
+    if os.path.exists(legacy):
+        os.remove(legacy)
+    return len(categories), len(tips)
+
+
+def load_tips_excel(base_dir=None):
+    """Đọc + kiểm tra cây data_excel/meo_hay/. Trả về (categories, tips) hoặc None nếu chưa có thư mục."""
+    base_dir = base_dir or TIPS_DIR
+    if not os.path.isdir(base_dir):
+        return None
+    _check_group_tree(
+        base_dir, "meo_hay.xlsx", {"danh_muc.xlsx"},
+        {folder: fname for folder, fname in TIP_GROUPS.values()}, "meo_hay",
+    )
+    cat_path = os.path.join(base_dir, "danh_muc.xlsx")
+    if not os.path.isfile(cat_path):
+        raise ValueError("meo_hay: thiếu file danh_muc.xlsx (sheet DanhMuc)")
+    sheets = read_xlsx(cat_path)
+    if "DanhMuc" not in sheets:
+        raise ValueError("meo_hay/danh_muc.xlsx: thiếu sheet 'DanhMuc'")
+
+    categories = []
+    cat_ids = set()
+    for i, r in enumerate(sheets["DanhMuc"], start=2):
+        cid = _cell_str(r, "id")
+        label = _cell_str(r, "label")
+        if not cid and not label:
+            continue
+        if not cid or not label:
+            raise ValueError(f"meo_hay/danh_muc.xlsx/DanhMuc dòng {i}: cần đủ cả id và label")
+        if cid in cat_ids:
+            raise ValueError(f"meo_hay/danh_muc.xlsx/DanhMuc dòng {i}: id danh mục trùng {cid!r}")
+        if cid != "all" and cid not in TIP_GROUPS:
+            raise ValueError(
+                f"meo_hay/danh_muc.xlsx/DanhMuc dòng {i}: danh mục lạ {cid!r} "
+                f"(chỉ có 'all' và: {', '.join(TIP_GROUPS)}; thêm nhóm mới cần tạo thư mục tương ứng)"
+            )
+        cat_ids.add(cid)
+        categories.append({"id": cid, "label": label})
+    if not categories:
+        raise ValueError("meo_hay/danh_muc.xlsx/DanhMuc: chưa có danh mục nào")
+    missing = [c for c in TIP_GROUPS if c not in cat_ids]
+    if missing:
+        raise ValueError(
+            "meo_hay/danh_muc.xlsx/DanhMuc: thiếu danh mục "
+            + ", ".join(missing)
+            + " (mỗi thư mục nhóm phải có một dòng danh mục)"
+        )
+
+    tips = []
+    tip_ids = set()
+    for category in [c["id"] for c in categories if c["id"] != "all"]:
+        folder, fname = TIP_GROUPS[category]
+        rel = f"meo_hay/{folder}/{fname}"
+        sheets = read_xlsx(os.path.join(base_dir, folder, fname))
+        if "MeoHay" not in sheets:
+            raise ValueError(f"{rel}: thiếu sheet 'MeoHay'")
+        for i, r in enumerate(sheets["MeoHay"], start=2):
+            tid = _cell_str(r, "id")
+            title = _cell_str(r, "title")
+            steps = _split_lines(r.get("steps"))
+            if not any([tid, title]) and not steps:
+                continue
+            ctx = f"{rel}/MeoHay dòng {i}" + (f" (id={tid})" if tid else "")
+            if not tid:
+                raise ValueError(f"{ctx}: thiếu id mẹo")
+            if tid in tip_ids:
+                raise ValueError(f"{ctx}: id mẹo trùng {tid!r}")
+            tip_ids.add(tid)
+            if not title:
+                raise ValueError(f"{ctx}: thiếu title")
+            if not steps:
+                raise ValueError(f"{ctx}: thiếu steps (mỗi bước ghi trên một dòng trong ô)")
+            tags = [t.strip() for t in str(r.get("tags", "") or "").split(",") if t.strip()]
+            tips.append({
+                "id": tid,
+                "category": category,
+                "title": title,
+                "summary": _cell_str(r, "summary"),
+                "steps": steps,
+                "note": _cell_str(r, "note"),
+                "tags": tags,
+            })
+    return categories, tips
+
+
+def write_tips_js(categories, tips, path=None):
+    path = path or os.path.join(WWW_DATA_DIR, "tipsData.js")
+    cat_labels = ", ".join(
+        f"{c['id']}: {c['label']}" for c in categories if c["id"] != "all"
+    )
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(
+            "/**\n"
+            " * Tổng hợp mẹo vặt & kinh nghiệm sửa chữa thực chiến cho thợ Điện lạnh (Offline)\n"
+            f" * Phân nhóm: {cat_labels}\n"
+            " * Tự động sinh từ cây data_excel/meo_hay/ (danh_muc.xlsx + file mẹo từng thiết bị) bởi scripts/excel_sync.py\n"
+            " * Muốn bổ sung/sửa mẹo: sửa file Excel của đúng thiết bị rồi chạy: python3 scripts/excel_sync.py --build\n"
+            " */\n"
+            f"window.HVAC_TIP_CATEGORIES = {json.dumps(categories, ensure_ascii=False, indent=2)};\n\n"
+            f"window.HVAC_TIPS = {json.dumps(tips, ensure_ascii=False, indent=2)};\n"
+        )
+
+
+def export_refrigerants(base_dir=None):
+    """JS HVAC_REFRIGERANTS -> cây data_excel/moi_chat/ theo nhóm. Trả về (số gas, số dòng PT)."""
+    base_dir = base_dir or REFRIGERANTS_DIR
+    txt = open(os.path.join(WWW_DATA_DIR, "toolsData.js"), encoding="utf-8").read()
+    refrigerants = parse_js_var(txt, "HVAC_REFRIGERANTS")
+    known = {cat for cat, _, _ in REFRIGERANT_GROUPS}
+    unknown = sorted({g.get("category") for g in refrigerants.values()} - known)
+    if unknown:
+        raise ValueError(f"export môi chất: category chưa có thư mục nhóm: {unknown}")
+    total_pt = 0
+    for category, folder, fname in REFRIGERANT_GROUPS:
+        gas_rows = []
+        pt_rows = []
+        for gid, gas in refrigerants.items():
+            if gas.get("category") != category:
+                continue
+            row = [gid]
+            for field in REFRIGERANT_FIELDS:
+                if field == "category":
+                    continue
+                val = gas.get(field, "")
+                row.append("TRUE" if val is True else "FALSE" if val is False else val)
+            gas_rows.append(row)
+            bubble = gas.get("ptBubble") or {}
+            for temp, psi in (gas.get("pt") or {}).items():
+                pt_rows.append([
+                    gid,
+                    _parse_number(temp, f"gas {gid} mốc nhiệt"),
+                    psi,
+                    bubble.get(temp, ""),
+                ])
+        total_pt += len(pt_rows)
+        write_xlsx(os.path.join(base_dir, folder, fname), [
+            {
+                "name": "MoiChat",
+                "headers": REFRIGERANT_COLUMNS,
+                "rows": gas_rows,
+                "widths": REFRIGERANT_WIDTHS,
+            },
+            {
+                "name": "BangPT",
+                "headers": PT_COLUMNS,
+                "rows": pt_rows,
+                "widths": PT_WIDTHS,
+            },
+        ])
+    legacy = os.path.join(base_dir, "moi_chat.xlsx")
+    if os.path.exists(legacy):
+        os.remove(legacy)
+    return len(refrigerants), total_pt
+
+
+def load_refrigerants_excel(base_dir=None):
+    """Đọc + kiểm tra cây data_excel/moi_chat/. Trả về dict gas theo thứ tự nhóm/dòng, hoặc None nếu chưa có thư mục."""
+    base_dir = base_dir or REFRIGERANTS_DIR
+    if not os.path.isdir(base_dir):
+        return None
+    _check_group_tree(
+        base_dir, "moi_chat.xlsx", set(),
+        {folder: fname for _, folder, fname in REFRIGERANT_GROUPS}, "moi_chat",
+    )
+    refrigerants = {}
+    for category, folder, fname in REFRIGERANT_GROUPS:
+        rel = f"moi_chat/{folder}/{fname}"
+        sheets = read_xlsx(os.path.join(base_dir, folder, fname))
+        for sheet in ("MoiChat", "BangPT"):
+            if sheet not in sheets:
+                raise ValueError(f"{rel}: thiếu sheet {sheet!r}")
+
+        group_gas = {}
+        for i, r in enumerate(sheets["MoiChat"], start=2):
+            gid = _cell_str(r, "id")
+            if not gid and not _cell_str(r, "name"):
+                continue
+            ctx = f"{rel}/MoiChat dòng {i}" + (f" (id={gid})" if gid else "")
+            if not gid:
+                raise ValueError(f"{ctx}: thiếu id gas")
+            if gid in refrigerants or gid in group_gas:
+                raise ValueError(f"{ctx}: id gas trùng {gid!r}")
+            gas = {}
+            for field in REFRIGERANT_FIELDS:
+                if field == "category":
+                    gas[field] = category
+                elif field == "isBlend":
+                    gas[field] = _parse_bool_strict(r.get(field), f"{ctx} cột isBlend")
+                elif field == "gwp":
+                    raw = _cell_str(r, field)
+                    # Excel có thể lưu 675 thành số -> đọc ra "675"/"675.0"; JS cần string "675".
+                    if re.fullmatch(r"\d+\.0+", raw):
+                        raw = raw.split(".")[0]
+                    gas[field] = raw
+                else:
+                    gas[field] = _cell_str(r, field)
+            if not gas["name"]:
+                raise ValueError(f"{ctx}: thiếu name")
+            group_gas[gid] = gas
+        if not group_gas:
+            raise ValueError(f"{rel}/MoiChat: chưa có gas nào")
+
+        pt_by_gas = {gid: {} for gid in group_gas}
+        bubble_by_gas = {gid: {} for gid in group_gas}
+        seen = set()
+        for i, r in enumerate(sheets["BangPT"], start=2):
+            gid = _cell_str(r, "id")
+            if not gid and not _cell_str(r, "temp"):
+                continue
+            ctx = f"{rel}/BangPT dòng {i}" + (f" (id={gid})" if gid else "")
+            if gid not in group_gas:
+                raise ValueError(
+                    f"{ctx}: BangPT tham chiếu gas {gid!r} không có trong sheet MoiChat "
+                    f"của file này (BangPT chỉ chứa gas thuộc nhóm {folder})"
+                )
+            temp = _temp_key(r.get("temp"), f"{ctx} cột temp")
+            if (gid, temp) in seen:
+                raise ValueError(f"{ctx}: trùng mốc nhiệt (id={gid}, temp={temp}) trong BangPT")
+            seen.add((gid, temp))
+            pt_by_gas[gid][temp] = _parse_number(r.get("pt"), f"{ctx} cột pt")
+            bubble_raw = _cell_str(r, "ptBubble")
+            if bubble_raw:
+                if not group_gas[gid]["isBlend"]:
+                    raise ValueError(
+                        f"{ctx}: gas {gid} có ptBubble nhưng isBlend=FALSE; "
+                        "ptBubble chỉ dành cho gas hỗn hợp (isBlend=TRUE)"
+                    )
+                bubble_by_gas[gid][temp] = _parse_number(bubble_raw, f"{ctx} cột ptBubble")
+
+        for gid, gas in group_gas.items():
+            if not pt_by_gas[gid]:
+                raise ValueError(
+                    f"{rel}: gas {gid} chưa có dòng nào trong sheet BangPT "
+                    "(thêm các dòng id/temp/pt cho gas này)"
+                )
+            gas["pt"] = {t: pt_by_gas[gid][t] for t in sorted(pt_by_gas[gid], key=float)}
+            if bubble_by_gas[gid]:
+                gas["ptBubble"] = {
+                    t: bubble_by_gas[gid][t] for t in sorted(bubble_by_gas[gid], key=float)
+                }
+            refrigerants[gid] = gas
+    return refrigerants
+
+
+def _render_pt_table(table, indent):
+    items = [f"{json.dumps(t)}: {json.dumps(v)}" for t, v in table.items()]
+    lines = []
+    for i in range(0, len(items), 4):
+        lines.append(indent + "  " + ", ".join(items[i:i + 4]))
+    return ",\n".join(lines)
+
+
+def render_refrigerants_js(refrigerants):
+    blocks = []
+    for gid, gas in refrigerants.items():
+        key = gid if re.fullmatch(r"[A-Za-z_$][A-Za-z0-9_$]*", gid) else json.dumps(gid)
+        lines = [f"  {key}: {{"]
+        fields = [f for f in REFRIGERANT_FIELDS]
+        for field in fields:
+            lines.append(f"    {field}: {json.dumps(gas.get(field, ''), ensure_ascii=False)},")
+        bubble = gas.get("ptBubble")
+        lines.append("    pt: {")
+        lines.append(_render_pt_table(gas.get("pt") or {}, "    "))
+        lines.append("    }" + ("," if bubble else ""))
+        if bubble:
+            lines.append("    ptBubble: {")
+            lines.append(_render_pt_table(bubble, "    "))
+            lines.append("    }")
+        lines.append("  }")
+        blocks.append("\n".join(lines))
+    return "window.HVAC_REFRIGERANTS = {\n" + ",\n".join(blocks) + "\n};"
+
+
+def replace_refrigerants_block(text, refrigerants):
+    """Thay block window.HVAC_REFRIGERANTS = {...}; giữ nguyên phần còn lại của toolsData.js."""
+    m = re.search(r"window\.HVAC_REFRIGERANTS\s*=\s*\{", text)
+    if not m:
+        raise ValueError("Không tìm thấy window.HVAC_REFRIGERANTS trong toolsData.js")
+    start = m.start()
+    i = m.end() - 1  # vị trí dấu {
+    depth = 0
+    in_str = None
+    while i < len(text):
+        c = text[i]
+        if in_str:
+            if c == "\\":
+                i += 2
+                continue
+            if c == in_str:
+                in_str = None
+        elif c in ("'", '"'):
+            in_str = c
+        elif c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
+                end = i + 1
+                if end < len(text) and text[end] == ";":
+                    end += 1
+                return text[:start] + render_refrigerants_js(refrigerants) + text[end:]
+        i += 1
+    raise ValueError("Block window.HVAC_REFRIGERANTS trong toolsData.js chưa đóng ngoặc")
+
+
 # ==================== EXPORT JS -> TREE EXCEL ====================
 def _items_to_rows(items, group_name, default_device):
     rows = []
@@ -757,11 +1217,17 @@ def export_all():
         remote_models_cnt = len(remote_models)
         remote_brands_cnt = len(remote_brands)
 
+    # 6. Mẹo hay + Môi chất lạnh
+    tip_cat_cnt, tip_cnt = export_tips()
+    gas_cnt, pt_cnt = export_refrigerants()
+
     print(
         f"EXPORT_TREE_OK: may_lanh={ac_cnt} ({ac_files} files), "
         f"may_giat={w_cnt} ({w_files} files), tu_lanh={f_cnt} ({f_files} files), "
         f"cam_bien=(AC:{len(ac_sensors)}, Fridge:{len(fr_sensors)}, NTC:{len(ntc_table)}), "
-        f"remote=(models:{remote_models_cnt}, brands:{remote_brands_cnt})"
+        f"remote=(models:{remote_models_cnt}, brands:{remote_brands_cnt}), "
+        f"meo_hay=(danh_muc:{tip_cat_cnt}, meo:{tip_cnt}), "
+        f"moi_chat=(gas:{gas_cnt}, dong_pt:{pt_cnt})"
     )
 
 
@@ -940,6 +1406,12 @@ def _read_sensor_folder(folder_path, cols, required_key):
 
 
 def build_all():
+    # Đọc + kiểm tra mẹo hay / môi chất trước khi ghi bất kỳ file JS nào,
+    # để lỗi dữ liệu Excel không để lại JS sinh dở dang.
+    # Chưa có file Excel tương ứng thì bỏ qua phần đó, giữ nguyên JS hiện tại.
+    tips_data = load_tips_excel()
+    refrigerants = load_refrigerants_excel()
+
     used_ids = set()
     taxonomy_machines = {}
     taxonomy_models = {}
@@ -992,6 +1464,8 @@ def build_all():
     tools_txt = replace_var_block(tools_txt, "HVAC_NTC_TABLE", ntc_rows)
     tools_txt = replace_var_block(tools_txt, "AC_SENSOR_SPECS", ac_sensors)
     tools_txt = replace_var_block(tools_txt, "FRIDGE_SENSOR_SPECS", fr_sensors)
+    if refrigerants is not None:
+        tools_txt = replace_refrigerants_block(tools_txt, refrigerants)
     with open(tools_path, "w", encoding="utf-8") as f:
         f.write(tools_txt)
 
@@ -1161,7 +1635,19 @@ def build_all():
                     f"window.HVAC_REMOTE_BRANDS = {json.dumps(remote_brands, ensure_ascii=False, indent=2)};\n"
                 )
 
+    # 7. Sinh tipsData.js từ cây data_excel/meo_hay/ (nếu có)
+    if tips_data is not None:
+        write_tips_js(tips_data[0], tips_data[1])
+
     total = sum(len(v) for v in buckets.values()) + len(washer_items) + len(fridge_items)
+    tips_msg = (
+        f"danh_muc:{len(tips_data[0])}, meo:{len(tips_data[1])}"
+        if tips_data is not None else "bo_qua_chua_co_excel"
+    )
+    gas_msg = (
+        f"gas:{len(refrigerants)}, dong_pt:{sum(len(g['pt']) for g in refrigerants.values())}"
+        if refrigerants is not None else "bo_qua_chua_co_excel"
+    )
     print(
         f"BUILD_FROM_EXCEL_TREE_OK: total_codes={total} "
         f"(ac_res={len(buckets['residential'])}, ac_ind={len(buckets['industrial'])}, "
@@ -1169,7 +1655,8 @@ def build_all():
         f"washer={len(washer_items)}, fridge={len(fridge_items)}), "
         f"machine_types={len(machines_list)}, models={len(models_list)}, "
         f"sensors=(AC:{len(ac_sensors)}, Fridge:{len(fr_sensors)}, NTC:{len(ntc_rows)}), "
-        f"remote=(models:{len(remote_models)}, brands:{len(remote_brands)})"
+        f"remote=(models:{len(remote_models)}, brands:{len(remote_brands)}), "
+        f"meo_hay=({tips_msg}), moi_chat=({gas_msg})"
     )
 
 
@@ -1179,7 +1666,10 @@ if __name__ == "__main__":
     group.add_argument("--export", action="store_true", help="Xuất dữ liệu JS hiện tại ra cây thư mục Excel")
     group.add_argument("--build", action="store_true", help="Quét cây thư mục Excel để sinh lại các file JS")
     args = parser.parse_args()
-    if args.export:
-        export_all()
-    else:
-        build_all()
+    try:
+        if args.export:
+            export_all()
+        else:
+            build_all()
+    except ValueError as exc:
+        raise SystemExit(f"LỖI DỮ LIỆU: {exc}")

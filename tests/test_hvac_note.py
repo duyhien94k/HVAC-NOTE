@@ -4,6 +4,7 @@ Standard library only. Run from the repo root:
 
     python3 -m unittest discover -s tests -v
 """
+import collections
 import hashlib
 import importlib.util
 import json
@@ -161,6 +162,184 @@ class TaxonomyDataTest(unittest.TestCase):
         for item in taxonomy["machineTypes"]:
             by_device[item["device"]] = by_device.get(item["device"], 0) + item["count"]
         self.assertEqual(by_device, {"ac": 780, "washer": 238, "fridge": 133})
+
+
+class ExcelTipsRefrigerantsTest(unittest.TestCase):
+    """Mẹo hay + môi chất: Excel tách theo thiết bị trong data_excel/ là nguồn."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.es = load_module("excel_sync", SCRIPTS / "excel_sync.py")
+        cls.data = ROOT / "app" / "src" / "main" / "assets" / "www" / "data"
+
+    def _write_tip_tree(self, base: Path, rows_by_category=None):
+        es = self.es
+        rows_by_category = rows_by_category or {}
+        es.write_xlsx(str(base / "danh_muc.xlsx"), [
+            {"name": "DanhMuc", "headers": es.TIP_CATEGORY_COLUMNS,
+             "rows": [["all", "Tất cả"]] + [[c, c] for c in es.TIP_GROUPS]},
+        ])
+        for category, (folder, fname) in es.TIP_GROUPS.items():
+            es.write_xlsx(str(base / folder / fname), [
+                {"name": "MeoHay", "headers": es.TIP_COLUMNS,
+                 "rows": rows_by_category.get(category, [])},
+            ])
+
+    def _write_gas_tree(self, base: Path, gas_rows=None, pt_rows=None):
+        es = self.es
+        gas_rows = gas_rows or {}
+        pt_rows = pt_rows or {}
+        for category, folder, fname in es.REFRIGERANT_GROUPS:
+            es.write_xlsx(str(base / folder / fname), [
+                {"name": "MoiChat", "headers": es.REFRIGERANT_COLUMNS,
+                 "rows": gas_rows.get(category, [])},
+                {"name": "BangPT", "headers": es.PT_COLUMNS,
+                 "rows": pt_rows.get(category, [])},
+            ])
+
+    @staticmethod
+    def _gas_row(gid="R999"):
+        # Cột MoiChat không còn category (thư mục quyết định).
+        return [gid, f"{gid} (Test)", "#FFFFFF", "A1", "100", "0 °C", "FALSE",
+                "Nạp lỏng", "1 PSI", "2 PSI", "3 PSI", "5 °C", "5 °C", "POE"]
+
+    def test_excel_sources_exist_and_match_js(self):
+        es = self.es
+        tips_dir = ROOT / "data_excel" / "meo_hay"
+        gas_dir = ROOT / "data_excel" / "moi_chat"
+        self.assertFalse((tips_dir / "meo_hay.xlsx").exists())
+        self.assertFalse((gas_dir / "moi_chat.xlsx").exists())
+        self.assertTrue((tips_dir / "danh_muc.xlsx").exists())
+        for folder, fname in es.TIP_GROUPS.values():
+            self.assertTrue((tips_dir / folder / fname).exists(), folder)
+        for _, folder, fname in es.REFRIGERANT_GROUPS:
+            self.assertTrue((gas_dir / folder / fname).exists(), folder)
+
+        categories, tips = es.load_tips_excel()
+        tips_js = (self.data / "tipsData.js").read_text(encoding="utf-8")
+        self.assertEqual(categories, es.parse_js_var(tips_js, "HVAC_TIP_CATEGORIES"))
+        self.assertEqual(tips, es.parse_js_var(tips_js, "HVAC_TIPS"))
+        self.assertEqual(len(tips), 48)
+        self.assertEqual(
+            collections.Counter(t["category"] for t in tips),
+            {"ac": 12, "fridge": 9, "washer": 10, "gas": 8, "electric": 9},
+        )
+
+        refrigerants = es.load_refrigerants_excel()
+        tools_js = (self.data / "toolsData.js").read_text(encoding="utf-8")
+        self.assertEqual(refrigerants, es.parse_js_var(tools_js, "HVAC_REFRIGERANTS"))
+        self.assertEqual(len(refrigerants), 24)
+        self.assertEqual(
+            collections.Counter(g["category"] for g in refrigerants.values()),
+            {"ac": 8, "fridge": 5, "cold": 11},
+        )
+        for gas in refrigerants.values():
+            self.assertIsInstance(gas["gwp"], str)
+            self.assertIsInstance(gas["isBlend"], bool)
+            self.assertTrue(gas["pt"])
+
+    def test_round_trip_from_temp_excel(self):
+        es = self.es
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            tips_dir = tmp_path / "meo_hay"
+            self._write_tip_tree(tips_dir, {
+                "ac": [["tip-test-01", "Mẹo thử", "Tóm tắt",
+                        "Bước 1\nBước 2", "Lưu ý", "gas, áp suất"]],
+            })
+            categories, tips = es.load_tips_excel(str(tips_dir))
+            self.assertEqual(categories[0]["id"], "all")
+            self.assertEqual(tips[0]["category"], "ac")
+            self.assertEqual(tips[0]["steps"], ["Bước 1", "Bước 2"])
+            self.assertEqual(tips[0]["tags"], ["gas", "áp suất"])
+
+            tips_js_path = tmp_path / "tipsData.js"
+            es.write_tips_js(categories, tips, str(tips_js_path))
+            generated = tips_js_path.read_text(encoding="utf-8")
+            self.assertEqual(tips, es.parse_js_var(generated, "HVAC_TIPS"))
+
+            gas_dir = tmp_path / "moi_chat"
+            self._write_gas_tree(
+                gas_dir,
+                gas_rows={
+                    "ac": [self._gas_row()],
+                    "fridge": [self._gas_row("R998")],
+                    "cold": [self._gas_row("R997")],
+                },
+                pt_rows={
+                    "ac": [["R999", -20, 10.5, ""], ["R999", 0, 20, ""]],
+                    "fridge": [["R998", 0, 15, ""]],
+                    "cold": [["R997", 0, 25, ""]],
+                },
+            )
+            refrigerants = es.load_refrigerants_excel(str(gas_dir))
+            self.assertEqual(list(refrigerants), ["R999", "R998", "R997"])
+            self.assertEqual(refrigerants["R999"]["category"], "ac")
+            self.assertEqual(refrigerants["R998"]["category"], "fridge")
+            self.assertEqual(refrigerants["R997"]["category"], "cold")
+            self.assertEqual(refrigerants["R999"]["gwp"], "100")
+            self.assertIs(refrigerants["R999"]["isBlend"], False)
+            self.assertEqual(refrigerants["R999"]["pt"], {"-20": 10.5, "0": 20})
+            self.assertNotIn("ptBubble", refrigerants["R999"])
+
+            tools_text = (
+                "/* header */\nwindow.HVAC_REFRIGERANTS = { OLD: {} };\n"
+                "window.HVAC_NTC_TABLE = [];\n"
+            )
+            replaced = es.replace_refrigerants_block(tools_text, refrigerants)
+            self.assertIn("/* header */", replaced)
+            self.assertIn("window.HVAC_NTC_TABLE", replaced)
+            self.assertEqual(
+                refrigerants, es.parse_js_var(replaced, "HVAC_REFRIGERANTS"))
+
+    def test_duplicate_tip_id_and_unknown_pt_gas_are_rejected(self):
+        es = self.es
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            tips_dir = tmp_path / "meo_hay"
+            row = ["tip-x", "Tiêu đề", "", "Bước 1", "", ""]
+            self._write_tip_tree(tips_dir, {"ac": [row, list(row)]})
+            with self.assertRaisesRegex(ValueError, "trùng"):
+                es.load_tips_excel(str(tips_dir))
+
+            gas_dir = tmp_path / "moi_chat"
+            self._write_gas_tree(
+                gas_dir,
+                gas_rows={
+                    "ac": [self._gas_row()],
+                    "fridge": [self._gas_row("R998")],
+                    "cold": [self._gas_row("R997")],
+                },
+                pt_rows={
+                    # BangPT của nhóm máy lạnh chứa gas của nhóm khác -> lỗi.
+                    "ac": [["R998", 0, 10, ""]],
+                    "fridge": [["R998", 0, 15, ""]],
+                    "cold": [["R997", 0, 25, ""]],
+                },
+            )
+            with self.assertRaisesRegex(ValueError, "không có trong sheet MoiChat"):
+                es.load_refrigerants_excel(str(gas_dir))
+
+    def test_legacy_single_file_and_missing_group_are_rejected(self):
+        es = self.es
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            tips_dir = tmp_path / "meo_hay"
+            self._write_tip_tree(tips_dir)
+            (tips_dir / "meo_hay.xlsx").write_bytes(b"legacy")
+            with self.assertRaisesRegex(ValueError, "file cũ"):
+                es.load_tips_excel(str(tips_dir))
+            (tips_dir / "meo_hay.xlsx").unlink()
+            missing = tips_dir / "may_giat" / "meo_may_giat.xlsx"
+            missing.unlink()
+            with self.assertRaisesRegex(ValueError, "thiếu file"):
+                es.load_tips_excel(str(tips_dir))
+
+            gas_dir = tmp_path / "moi_chat"
+            self._write_gas_tree(gas_dir)
+            (gas_dir / "moi_chat.xlsx").write_bytes(b"legacy")
+            with self.assertRaisesRegex(ValueError, "file cũ"):
+                es.load_refrigerants_excel(str(gas_dir))
 
 
 if __name__ == "__main__":

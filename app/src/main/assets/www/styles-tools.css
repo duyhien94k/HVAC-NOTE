@@ -1701,3 +1701,62 @@ body.light-mode .brand-card:active {
   justify-content: center;
   color: var(--primary-strong);
 }
+
+/* ===== Tính vật tư / Báo giá ===== */
+.tool-tabs { overflow-x: auto; }
+.quote-btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.quote-btn-row .btn { flex: 1 1 auto; padding: 10px 12px; font-size: 13px; }
+.quote-actions .btn { flex: 1 1 40%; }
+.quote-item {
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 10px; margin-bottom: 10px; background: var(--surface-subtle);
+}
+.quote-item-main { display: flex; gap: 8px; margin-bottom: 8px; }
+.quote-item-main .qi-name { width: 100%; font-weight: 700; }
+.quote-item-main .qi-name-wrap { flex: 1; min-width: 0; }
+.quote-saved-row .qcat-price { width: 118px; flex: none; text-align: right; }
+.quote-item-main .qi-clear { padding: 8px 12px; color: var(--danger); flex: none; }
+.quote-item-main .qi-remove { padding: 8px 10px; font-size: 12.5px; color: var(--danger); white-space: nowrap; flex: none; }
+.quote-item-sub {
+  display: grid; grid-template-columns: 0.7fr 0.9fr 1.4fr 1.2fr; gap: 8px; align-items: end;
+}
+.quote-item-sub label { font-size: 11.5px; color: var(--text-muted); display: block; }
+.quote-item-sub label .form-control { margin-top: 4px; }
+.qi-total-wrap { text-align: right; }
+.qi-total-wrap span { display: block; font-size: 11.5px; color: var(--text-muted); }
+.qi-total-wrap strong { font-size: 14.5px; color: var(--primary-strong); }
+.quote-grand {
+  font-size: 19px; font-weight: 800; color: var(--primary-strong);
+  padding: 9px 0 2px;
+}
+.quote-subtotal { font-size: 12.5px; color: var(--text-secondary); margin-top: 6px; }
+.quote-saved-row {
+  display: flex; align-items: center; gap: 8px; padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.quote-saved-row:last-child { border-bottom: none; }
+.quote-saved-info { flex: 1; min-width: 0; }
+.quote-saved-info strong { display: block; font-size: 14px; }
+.quote-saved-info span { font-size: 12px; color: var(--text-muted); }
+.quote-saved-row .btn { padding: 8px 12px; font-size: 12.5px; }
+.quote-empty { font-size: 13px; color: var(--text-muted); padding: 6px 0; }
+.quote-ac-wrap { position: relative; }
+.quote-ac-list {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 40;
+  margin-top: 4px; max-height: 264px; overflow-y: auto;
+  background: var(--surface-solid); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.quote-ac-item {
+  display: block; width: 100%; text-align: left; padding: 11px 12px;
+  background: none; border: none; border-bottom: 1px solid var(--border);
+  color: var(--text); cursor: pointer; font: inherit;
+}
+.quote-ac-item:last-child { border-bottom: none; }
+.quote-ac-item:active { background: var(--surface-hover); }
+.quote-ac-item strong { display: block; font-size: 14px; }
+.quote-ac-item span { display: block; font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+@media (max-width: 420px) {
+  .quote-item-sub { grid-template-columns: 0.7fr 0.9fr 1.3fr; }
+  .qi-total-wrap { grid-column: 1 / -1; }
+}

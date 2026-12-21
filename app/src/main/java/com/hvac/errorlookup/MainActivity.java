@@ -1003,5 +1003,66 @@ public class MainActivity extends Activity {
                 return false;
             }
         }
+        /** Lưu file nhị phân (PDF/Excel báo giá) từ JS (base64) vào Download/SoTayHVAC, tuỳ chọn mở chia sẻ. */
+        @JavascriptInterface
+        public boolean saveBase64File(String fileName, String base64Data, String mimeType, boolean shareAfter) {
+            if (fileName == null || fileName.length() == 0 || base64Data == null || base64Data.length() == 0) return false;
+            String safeName = fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+            String safeMime = (mimeType != null && mimeType.length() > 0) ? mimeType : "application/octet-stream";
+            try {
+                String clean = base64Data;
+                int comma = clean.indexOf(',');
+                if (comma >= 0) clean = clean.substring(comma + 1);
+                byte[] bytes = Base64.decode(clean, Base64.DEFAULT);
+                Uri savedUri = null;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, safeMime);
+                    values.put("relative_path", "Download/SoTayHVAC");
+                    savedUri = context.getContentResolver().insert(
+                            Uri.parse("content://media/external/downloads"), values);
+                    if (savedUri == null) return false;
+                    OutputStream os = context.getContentResolver().openOutputStream(savedUri);
+                    if (os == null) return false;
+                    try {
+                        os.write(bytes);
+                        os.flush();
+                    } finally {
+                        try { os.close(); } catch (Exception ignored) {}
+                    }
+                } else {
+                    File dir = new File(Environment.getExternalStoragePublicDirectory(
+                            Environment.DIRECTORY_DOWNLOADS), "SoTayHVAC");
+                    if (!dir.exists() && !dir.mkdirs()) {
+                        dir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                        if (dir != null && !dir.exists()) dir.mkdirs();
+                    }
+                    if (dir == null) return false;
+                    File outFile = new File(dir, safeName);
+                    FileOutputStream fos = new FileOutputStream(outFile);
+                    try {
+                        fos.write(bytes);
+                        fos.flush();
+                    } finally {
+                        try { fos.close(); } catch (Exception ignored) {}
+                    }
+                    savedUri = Uri.fromFile(outFile);
+                }
+                if (shareAfter && savedUri != null && Build.VERSION.SDK_INT >= 29) {
+                    Intent intent = new Intent(Intent.ACTION_SEND);
+                    intent.setType(safeMime);
+                    intent.putExtra(Intent.EXTRA_STREAM, savedUri);
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    Intent chooser = Intent.createChooser(intent, "Gửi file báo giá");
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(chooser);
+                }
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
     }
 }
