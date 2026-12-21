@@ -1828,7 +1828,8 @@
       room: s.col1 || '—',
       indoorCoil: s.col2 || '—',
       outdoor: s.col3 || '—',
-      discharge: s.col4 || '—'
+      discharge: s.col4 || '—',
+      suction: s.col5 || '—'
     }));
     const allAcSpecs = [...customAc, ...(window.AC_SENSOR_SPECS || [])];
 
@@ -1839,13 +1840,15 @@
             ${escapeHtml(s.displayBrand || s.brand)}
             ${s.model ? `<div style="font-size:10.5px;color:var(--text-secondary);font-weight:600;">${escapeHtml(s.model)}</div>` : ''}
           </td>
-          <td>${escapeHtml(s.room)}</td>
-          <td>${escapeHtml(s.indoorCoil)}</td>
-          <td>${escapeHtml(s.outdoor)}</td>
-          <td>${escapeHtml(s.discharge)}</td>
+          <td>${escapeHtml(s.discharge || '—')}</td>
+          <td>${escapeHtml(s.suction || '—')}</td>
+          <td>${escapeHtml(s.outdoor || '—')}</td>
+          <td>${escapeHtml(s.indoorCoil || '—')}</td>
+          <td>${escapeHtml(s.room || '—')}</td>
         </tr>
       `).join('');
-      renderSensorNotesList(acNotes, allAcSpecs);
+      const allAcNotes = [...customAc.filter(s => s.note), ...(window.AC_SENSOR_NOTES || [])];
+      renderSensorNotesList(acNotes, allAcNotes);
     }
 
     // 2. Bảng đầu dò Tủ lạnh theo hãng

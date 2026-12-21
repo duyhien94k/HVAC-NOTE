@@ -38,8 +38,8 @@ ERROR_COLUMNS = [
 ]
 ERROR_WIDTHS = [20, 14, 15, 12, 16, 15, 26, 18, 9, 32, 38, 12, 26, 28, 42, 42, 42]
 
-AC_SENSOR_COLUMNS = ["brand", "model", "room", "indoorCoil", "outdoor", "discharge", "note"]
-AC_SENSOR_WIDTHS = [22, 22, 16, 16, 16, 18, 48]
+AC_SENSOR_COLUMNS = ["brand", "model", "discharge", "suction", "outdoor", "indoorCoil", "room", "note"]
+AC_SENSOR_WIDTHS = [24, 22, 16, 16, 16, 16, 16, 48]
 
 FRIDGE_SENSOR_COLUMNS = ["brand", "model", "freezer", "fridge", "defrost", "atZero", "note"]
 FRIDGE_SENSOR_WIDTHS = [22, 22, 20, 20, 18, 22, 50]
