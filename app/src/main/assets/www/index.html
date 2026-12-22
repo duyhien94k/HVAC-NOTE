@@ -36,6 +36,9 @@
   <link rel="stylesheet" href="styles-overrides.css" />
   <link rel="stylesheet" href="styles-tools.css" />
   <link rel="stylesheet" href="custom-select.css" />
+  <link rel="stylesheet" href="confirm-dialog.css" />
+  <link rel="stylesheet" href="time-picker.css" />
+  <link rel="stylesheet" href="styles-motion.css" />
 </head>
 <body>
   <!-- ==================== TOP APP BAR ==================== -->
@@ -49,18 +52,18 @@
           <h1>Sổ Tay HVAC</h1>
           <span class="header-sub-row">
             <span class="offline-dot" aria-hidden="true"></span>
-            <span id="headerSubtitle">Offline • 1.151 Mã lỗi</span>
+            <span id="headerSubtitle">Offline • 1.176 Mã lỗi</span>
           </span>
         </div>
       </button>
     </div>
     <div class="header-actions">
-      <button type="button" class="icon-btn icon-btn-box" id="btnAddCustomQuick" title="Thêm mã lỗi riêng" aria-label="Thêm mã lỗi riêng">
+      <button type="button" class="icon-btn icon-btn-box" id="btnCreateWorkQuick" title="Tạo công việc" aria-label="Tạo công việc">
         <svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       </button>
-      <button type="button" class="icon-btn icon-btn-ghost" id="btnUpdateBell" title="Thông báo &amp; Cập nhật" aria-label="Thông báo và cập nhật">
+      <button type="button" class="icon-btn icon-btn-ghost" id="btnWorkBell" title="Thông báo công việc" aria-label="Thông báo công việc">
         <svg class="ui-svg" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-        <span class="header-notif-dot" id="headerUpdateDot" style="display:none;" aria-hidden="true"></span>
+        <span class="header-work-badge" id="headerWorkBadge" style="display:none;" aria-hidden="true"></span>
       </button>
       <button type="button" class="icon-btn icon-btn-ghost" id="btnOpenSettings" title="Cài đặt &amp; Giao diện" aria-label="Cài đặt và giao diện">
         <svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -78,17 +81,13 @@
               <img src="icons/app-logo.png" alt="Tra Cứu Mã Lỗi" class="app-logo-hex-img" />
             </div>
           </button>
-          <div>
+          <div class="drawer-brand-text">
             <button type="button" class="drawer-home-title-btn" id="btnDrawerTitleGoHome" aria-label="Về Trang chủ">
               <strong>Sổ Tay HVAC</strong>
             </button>
-            <div class="drawer-ver-row">
-              <span class="drawer-ver-text" id="drawerVersionText">v2.0.27</span>
-              <button type="button" class="drawer-update-btn" id="btnCheckUpdate" aria-label="Kiểm tra cập nhật">
-                <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-                <span>Update</span>
-              </button>
-            </div>
+            <button type="button" class="drawer-store-btn" id="btnDrawerStore" aria-label="Cửa hàng mặc định — mở Cài đặt cửa hàng">
+              <span class="drawer-store-name is-empty" id="drawerStoreName">Chưa đặt tên cửa hàng</span>
+            </button>
           </div>
         </div>
         <button type="button" class="icon-btn icon-btn-circle" id="btnCloseDrawer" aria-label="Đóng menu">
@@ -238,9 +237,6 @@
             placeholder="Nhập mã lỗi cần tìm... (ví dụ: E1, H11, PE, F3)"
             autocomplete="off"
           />
-          <button type="button" class="home-search-action" id="btnHomeScanQr" title="Quét QR phục hồi" aria-label="Quét QR phục hồi">
-            <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
-          </button>
           <button type="button" class="home-search-action" id="btnHomeQuickBlinkIcon" title="Lọc theo đèn nháy LED" aria-label="Lọc theo đèn nháy LED">
             <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2Z"/></svg>
           </button>
@@ -443,20 +439,20 @@
 
         <!-- Lọc nhanh theo loại thiết bị -->
         <div class="system-filters" id="deviceFilters" style="margin-top:8px;">
-          <button class="sys-pill active" data-device="all">Tất cả thiết bị</button>
+          <button class="sys-pill active" data-device="all">Tất cả</button>
           <button class="sys-pill" data-device="ac">Điều Hoà</button>
           <button class="sys-pill" data-device="washer">Máy giặt</button>
           <button class="sys-pill" data-device="fridge">Tủ lạnh</button>
         </div>
 
         <!-- Lọc nhanh theo hãng -->
-        <div class="chips-scroll" id="brandChips"></div>
+        <div class="chips-scroll filter-row-hidden" id="brandChips"></div>
 
         <!-- Lọc theo hệ thống / loại máy & đèn nháy -->
-        <div class="system-filters" id="systemFilters"></div>
+        <div class="system-filters filter-row-hidden" id="systemFilters"></div>
 
         <!-- Lọc theo Model máy (hiện khi có mã riêng theo dòng máy) -->
-        <div class="system-filters model-filters" id="modelFilters" style="display:none;"></div>
+        <div class="system-filters model-filters filter-row-hidden" id="modelFilters"></div>
       </div>
 
       <div class="results-meta">
@@ -489,7 +485,9 @@
         <button class="tool-tab-btn active" data-tool="pt">Áp suất Gas</button>
         <button class="tool-tab-btn" data-tool="btu">Công suất lạnh</button>
         <button class="tool-tab-btn" data-tool="ntc">Cảm biến NTC</button>
-        <button class="tool-tab-btn" data-tool="quote">Vật tư/Báo giá</button>
+        <button class="tool-tab-btn" data-tool="quote">Báo giá</button>
+        <button class="tool-tab-btn" data-tool="jobs">Công việc <span class="jobs-tab-badge" id="jobsTabBadge" style="display:none"></span></button>
+        <button class="tool-tab-btn" data-tool="history">Lịch sử</button>
       </div>
 
       <!-- Tool 1: Bảng áp suất gas PT Chart -->
@@ -499,8 +497,19 @@
             <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
             <span>Chọn môi chất lạnh (PT Chart)</span>
           </h3>
-          <div class="gas-cat-tabs" id="gasCatTabs"></div>
-          <div class="gas-pills" id="gasPills"></div>
+          <div class="gas-selector" id="gasSelector">
+            <div class="gas-bar">
+              <div class="gas-pills gas-pills-row" id="gasPills"></div>
+              <button type="button" class="gas-expand-btn" id="gasExpandBtn" aria-expanded="false" aria-controls="gasExpandPanel">
+                <span>Chọn gas</span>
+                <svg class="ui-svg ui-svg-xs gas-expand-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            </div>
+            <div class="gas-expand-panel" id="gasExpandPanel" hidden>
+              <div class="gas-cat-tabs" id="gasCatTabs"></div>
+              <div class="gas-pills gas-pills-grid" id="gasPillsGrid"></div>
+            </div>
+          </div>
           <div class="gas-selected-head" id="gasSelectedHead"></div>
           <div class="spec-grid" id="gasSpecs"></div>
 
@@ -558,6 +567,7 @@
             <tbody id="ptTableBody"></tbody>
           </table>
         </div>
+        <div id="shscHost"></div>
       </div>
 
       <!-- Tool 2: Quy đổi BTU/HP/kW/RT & Tính công suất phòng -->
@@ -776,15 +786,23 @@
 
       <!-- Tool 4: Tính vật tư / Báo giá (quote.js render) -->
       <div class="tool-section" id="tool-quote"></div>
+
+      <!-- Tool 5: Công việc (lịch 7 ngày, nhắc bảo hành/bảo trì, form ghi ca; jobs.js render) -->
+      <div class="tool-section" id="tool-jobs"></div>
+
+      <!-- Tool 6: Lịch sử (2 tab nhỏ Ca đã lưu / Báo giá đã lưu; jobs.js/quote.js render) -->
+      <div class="tool-section" id="tool-history"></div>
     </section>
 
     <!-- ===== TAB 4: SỔ TAY KỸ THUẬT VIÊN ===== -->
     <section class="tab-panel" id="tab-notebook">
-      <div class="sub-tabs sub-tabs-4" id="notebookSubTabs">
+      <div class="sub-tabs sub-tabs-6" id="notebookSubTabs">
         <button type="button" class="sub-tab-btn active btn-icon-inline" data-sub="favorites"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg><span>Yêu thích</span></button>
         <button type="button" class="sub-tab-btn btn-icon-inline" data-sub="history"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Lịch sử</span></button>
         <button type="button" class="sub-tab-btn btn-icon-inline" data-sub="custom"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span>Tự thêm</span></button>
         <button type="button" class="sub-tab-btn btn-icon-inline" data-sub="tips"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2z"/></svg><span>Mẹo hay</span></button>
+        <button type="button" class="sub-tab-btn btn-icon-inline" data-sub="customers"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Danh bạ</span></button>
+        <button type="button" class="sub-tab-btn btn-icon-inline" data-sub="materials"><svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg><span>Vật tư</span></button>
       </div>
 
       <div class="notebook-actions" id="notebookActions"></div>
@@ -1433,12 +1451,26 @@
         </div>
 
         <div class="settings-menu-group">
+          <button type="button" class="settings-menu-item" id="btnSettingsStore" aria-expanded="false">
+            <span class="settings-menu-left">
+              <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>
+              <span>Cửa hàng</span>
+            </span>
+            <span class="settings-menu-right">
+              <span class="settings-store-name" id="settingsStoreName">Chưa đặt tên cửa hàng</span>
+              <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            </span>
+          </button>
+          <div class="settings-store-panel" id="settingsStorePanel" style="display:none;"></div>
           <button type="button" class="settings-menu-item" id="btnSettingsUpdate">
             <span class="settings-menu-left">
               <svg class="ui-svg ui-svg-sm" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
               <span>Kiểm tra cập nhật</span>
             </span>
-            <span class="drawer-count" id="settingsVersionTag">v2.0.27</span>
+            <span class="settings-menu-right">
+              <span class="settings-version-text" id="settingsVersionTag">v2.0.36</span>
+              <svg class="ui-svg ui-svg-xs" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            </span>
           </button>
           <button type="button" class="settings-menu-item" id="btnSettingsBackup">
             <span class="settings-menu-left">
@@ -1549,7 +1581,13 @@
   <script src="qr.js"></script>
   <script src="icons.js"></script>
   <script src="custom-select.js"></script>
+  <script src="confirm-dialog.js"></script>
+  <script src="time-picker.js"></script>
+  <script src="address-tools.js"></script>
   <script src="quote.js"></script>
+  <script src="shsc.js"></script>
+  <script src="jobs.js"></script>
   <script src="app.js"></script>
+  <script src="motion.js"></script>
 </body>
 </html>

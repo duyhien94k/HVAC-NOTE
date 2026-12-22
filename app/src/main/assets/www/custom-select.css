@@ -1,11 +1,12 @@
 /* ===== Custom select: thay menu mặc định Android bằng menu theo giao diện app ===== */
-.cs-wrap { position: relative; display: block; width: 100%; min-width: 0; }
+.cs-wrap { position: relative; display: block; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
 .cs-wrap > select.cs-native {
   position: absolute; inset: 0; width: 100%; height: 100%;
   opacity: 0; pointer-events: none; margin: 0;
 }
 button.cs-trigger {
-  display: flex; align-items: center; gap: 6px; width: 100%;
+  display: flex; align-items: center; gap: 6px; width: 100%; max-width: 100%;
+  min-width: 0; box-sizing: border-box; overflow: hidden;
   text-align: left; cursor: pointer; appearance: none; -webkit-appearance: none;
   background-image: none;
 }

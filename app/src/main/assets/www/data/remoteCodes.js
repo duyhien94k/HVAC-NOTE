@@ -359,7 +359,7 @@ window.HVAC_REMOTE_BRANDS = [
         "code": "040 – 059, 180 – 199"
       }
     ],
-    "tip": "Beko thường dùng bo OEM Midea/AUX hoặc LG tùy dòng, nên thử dò tự động nếu 040–059 không nhận."
+    "tip": "Beko thường dùng board OEM Midea/AUX hoặc LG tùy dòng, nên thử dò tự động nếu 040–059 không nhận."
   },
   {
     "brand": "Bosch",
@@ -745,7 +745,7 @@ window.HVAC_REMOTE_BRANDS = [
         "code": "181, 201, 769, 094, 095"
       }
     ],
-    "tip": "Reetech dùng nhiều bo OEM khác nhau; thử 181, 201, 769 hoặc dải Midea/Carrier."
+    "tip": "Reetech dùng nhiều board OEM khác nhau; thử 181, 201, 769 hoặc dải Midea/Carrier."
   },
   {
     "brand": "Sharp",

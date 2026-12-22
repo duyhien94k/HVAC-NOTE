@@ -1425,7 +1425,7 @@ def build_all():
 
     _write_code_js("codes_residential.js", "HVAC_CODES_RESIDENTIAL", "Mã lỗi Điều hoà Dân dụng", buckets["residential"])
     _write_code_js("codes_industrial.js", "HVAC_CODES_INDUSTRIAL", "Mã lỗi Điều hoà Công nghiệp / VRV / Chiller", buckets["industrial"])
-    _write_code_js("codes_ac_blink.js", "AC_BLINK_CODES", "Mã lỗi Đèn nháy Bo mạch / Mặt lạnh Điều hoà", buckets["ac_blink"])
+    _write_code_js("codes_ac_blink.js", "AC_BLINK_CODES", "Mã lỗi Đèn nháy Board / Mặt lạnh Điều hoà", buckets["ac_blink"])
     _write_code_js("codes_ac_extended.js", "AC_EXTENDED_CODES", "Mã lỗi Điều hoà mở rộng đa hãng", buckets["ac_extended"])
 
     # 2. Máy giặt

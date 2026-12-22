@@ -874,6 +874,7 @@ body.light-mode .blink-preview {
 }
 
 /* ==================== SENSOR TOOLBAR & 4-COL SUBTABS ==================== */
+.sub-tabs-2 { grid-template-columns: repeat(2, 1fr); }
 .sub-tabs-4 {
   grid-template-columns: repeat(4, 1fr);
 }
@@ -972,3 +973,14 @@ body.light-mode .blink-preview {
   color: #B45309;
 }
 
+
+.sub-tabs-4 { grid-template-columns: repeat(4, 1fr); }
+.sub-tabs-4 .sub-tab-btn { font-size: 12px; padding: 8px 2px; white-space: nowrap; }
+
+/* Sổ tay 6 tab con: Danh bạ / Vật tư tách riêng, vừa màn hình điện thoại */
+.sub-tabs-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.sub-tabs-6 .sub-tab-btn {
+  font-size: 10.5px; padding: 7px 1px; min-width: 0;
+  flex-direction: column; gap: 3px; line-height: 1.15;
+}
+.sub-tabs-6 .sub-tab-btn span { overflow-wrap: anywhere; }

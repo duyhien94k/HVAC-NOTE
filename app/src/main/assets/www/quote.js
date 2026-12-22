@@ -30,6 +30,92 @@
     { name: 'Công lắp đặt', unit: 'lần', qty: 1 }
   ];
 
+  // Loại báo giá: ráp máy (lắp mới) / bảo trì / sửa chữa.
+  // Mẫu hạng mục chỉ có tên/đơn vị/số lượng gợi ý, giá luôn tự điền.
+  const QUOTE_TYPES = {
+    rap: { label: 'Ráp máy', title: 'BÁO GIÁ RÁP MÁY', items: [
+      { name: 'Máy lạnh', unit: 'bộ', qty: 1 },
+      { name: 'Ống đồng', unit: 'm', qty: 3 },
+      { name: 'Bảo ôn ống đồng', unit: 'm', qty: 3 },
+      { name: 'Dây điện', unit: 'm', qty: 5 },
+      { name: 'Giá đỡ dàn nóng', unit: 'bộ', qty: 1 },
+      { name: 'Ống thoát nước', unit: 'm', qty: 3 },
+      { name: 'CB / aptomat', unit: 'cái', qty: 1 },
+      { name: 'Gas bổ sung', unit: 'kg', qty: 0 },
+      { name: 'Công lắp đặt', unit: 'lần', qty: 1 }
+    ] },
+    baotri: { label: 'Bảo trì', title: 'BÁO GIÁ BẢO TRÌ', items: [
+      { name: 'Vệ sinh máy lạnh', unit: 'lần', qty: 1 },
+      { name: 'Vệ sinh dàn nóng', unit: 'lần', qty: 1 },
+      { name: 'Kiểm tra áp suất gas', unit: 'lần', qty: 1 },
+      { name: 'Nạp gas bổ sung', unit: 'lần', qty: 0 },
+      { name: 'Kiểm tra điện / board', unit: 'lần', qty: 1 },
+      { name: 'Thông ống thoát nước', unit: 'lần', qty: 1 },
+      { name: 'Công bảo trì', unit: 'lần', qty: 1 }
+    ] },
+    suachua: { label: 'Sửa chữa', title: 'BÁO GIÁ SỬA CHỮA', items: [
+      { name: 'Linh kiện thay thế', unit: 'cái', qty: 1 },
+      { name: 'Sửa board mạch', unit: 'lần', qty: 0 },
+      { name: 'Nạp gas', unit: 'lần', qty: 0 },
+      { name: 'Hút chân không', unit: 'lần', qty: 0 },
+      { name: 'Công sửa chữa', unit: 'lần', qty: 1 },
+      { name: 'Phí đi lại / khảo sát', unit: 'lần', qty: 0 }
+    ] }
+  };
+  // Báo giá mới không còn chọn loại (rườm rà khi đã có Hẹn việc): một form
+  // Báo giá duy nhất, tiêu đề BÁO GIÁ. Báo giá cũ giữ type trong dữ liệu,
+  // chip/tiêu đề xuất file vẫn theo loại cũ.
+  function quoteTypeOf(q) {
+    return QUOTE_TYPES[q && q.type] ? q.type : '';
+  }
+  function quoteTypeLabel(type) { return QUOTE_TYPES[type] ? QUOTE_TYPES[type].label : ''; }
+  function quoteTitle(q) {
+    const t = quoteTypeOf(q);
+    return t ? QUOTE_TYPES[t].title : 'BÁO GIÁ';
+  }
+  // Mẫu mặc định: 2 dòng trống, gõ vài ký tự chọn vật tư (giá đã nhớ tự điền).
+  function presetItemsFor(type, prices) {
+    return [
+      { name: '', unit: '', qty: 1, price: '' },
+      { name: '', unit: '', qty: 1, price: '' }
+    ];
+  }
+  // Dòng mẫu chưa bị người dùng sửa (tên thuộc mẫu của 1 loại, chưa nhập giá
+  // ngoài giá đã nhớ) thì đổi loại báo giá thay mẫu thoải mái, không mất dữ liệu.
+  function itemsAreUntouchedPresets(items, prices) {
+    const presetNames = new Set();
+    Object.values(QUOTE_TYPES).forEach(t => t.items.forEach(it => presetNames.add(normalizeName(it.name))));
+    return (items || []).every(it => {
+      const name = normalizeName(it.name);
+      if (!name) return parseMoney(it.price) === 0;
+      if (!presetNames.has(name)) return false;
+      const mem = (prices || {})[name];
+      return parseMoney(it.price) === 0 || (mem && parseMoney(it.price) === mem.price);
+    });
+  }
+
+  // Cửa hàng của báo giá: báo giá đã lưu giữ nguyên thông tin cửa hàng lúc lưu
+  // (snapshot), báo giá mới tự lấy hồ sơ mặc định trong Cài đặt. Chưa đặt
+  // cửa hàng mặc định thì để trống (xuất file kèm nhắc vào Cài đặt).
+  function storeSnapshot(src) {
+    src = src || {};
+    return {
+      name: String(src.name || '').trim(),
+      phone: String(src.phone || '').trim(),
+      address: String(src.address || '').trim()
+    };
+  }
+  function resolveQuoteStore(savedQuote, defaultProfile) {
+    const snap = savedQuote ? storeSnapshot(savedQuote.store) : null;
+    if (snap && (snap.name || snap.phone || snap.address)) {
+      return { store: snap, storeProfileId: savedQuote.storeProfileId || '' };
+    }
+    if (defaultProfile) {
+      return { store: storeSnapshot(defaultProfile), storeProfileId: defaultProfile.id || '' };
+    }
+    return { store: { name: '', phone: '', address: '' }, storeProfileId: '' };
+  }
+
   function parseMoney(v) {
     if (typeof v === 'number') return isFinite(v) ? v : 0;
     const digits = String(v == null ? '' : v).replace(/[^\d]/g, '');
@@ -226,6 +312,37 @@
     }
     return out.sort((a, b) => b.useCount - a.useCount || b.lastUsed - a.lastUsed).slice(0, 1000);
   }
+  // Lưu từ form Vật tư (thêm mới / sửa / sửa gợi ý sẵn thành đã nhớ).
+  // editingKey = tên cũ đang sửa (null khi thêm mới). Trùng tên với vật tư
+  // khác thì gộp vào vật tư đó (merged=true) thay vì tạo bản sao.
+  // Giá trong form là giá trị tuyệt đối (để trống = xoá giá đã nhớ).
+  function saveCatalogEntry(list, entry, editingKey, now) {
+    const incoming = sanitizeCatalogItem(entry);
+    const key = normalizeName(incoming.name);
+    let out = (list || []).map(sanitizeCatalogItem)
+      .filter(x => normalizeName(x.name) && !x.seed);
+    if (!key) return { list: out, merged: false, saved: false };
+    const editKey = normalizeName(editingKey || '');
+    const dup = out.find(x => normalizeName(x.name) === key
+      && normalizeName(x.name) !== editKey) || null;
+    const editing = editKey
+      ? out.find(x => normalizeName(x.name) === editKey) || null : null;
+    const base = dup || editing;
+    const item = {
+      name: incoming.name,
+      // Thêm mới mà để trống đơn vị thì giữ đơn vị của vật tư bị gộp;
+      // đang sửa thì đơn vị trong form thắng (kể cả xoá trắng).
+      unit: incoming.unit || (!editing && base ? base.unit : ''),
+      price: incoming.price,
+      useCount: (dup ? dup.useCount : 0) + (editing && editing !== dup ? editing.useCount : 0),
+      lastUsed: base ? base.lastUsed : (Number(now) || Date.now()),
+      seed: false
+    };
+    out = out.filter(x => x !== dup && x !== editing);
+    out.push(item);
+    out.sort((a, b) => b.useCount - a.useCount || b.lastUsed - a.lastUsed);
+    return { list: out.slice(0, 1000), merged: !!dup, saved: true };
+  }
   function rememberCatalogItems(list, items, now) {
     let out = (list || []).map(sanitizeCatalogItem);
     (items || []).forEach(it => {
@@ -319,7 +436,7 @@
     return t ? t.slice(0, 40) : '';
   }
   function quoteFilename(q, ext) {
-    const parts = ['BaoGia', slugPart(q.store && q.store.name), slugPart(q.customer && q.customer.name),
+    const parts = ['BaoGia', slugPart(quoteTypeLabel(quoteTypeOf(q))), slugPart(q.store && q.store.name), slugPart(q.customer && q.customer.name),
       String(q.date || '').replace(/[^0-9-]/g, '')].filter(Boolean);
     return parts.join('-') + '.' + ext;
   }
@@ -411,7 +528,7 @@
     textRow((q.store && q.store.name) || 'Cửa hàng', 2, true);
     if (q.store && q.store.phone) textRow('Điện thoại: ' + q.store.phone, 0, true);
     if (q.store && q.store.address) textRow('Địa chỉ: ' + q.store.address, 0, true);
-    textRow('BÁO GIÁ VẬT TƯ / THI CÔNG', 2, true);
+    textRow(quoteTitle(q), 2, true);
     textRow('Ngày báo giá: ' + formatDateVi(q.date), 0, true);
     textRow('Khách hàng: ' + ((q.customer && q.customer.name) || ''), 1, true);
     if (q.customer && q.customer.phone) textRow('SĐT khách: ' + q.customer.phone, 0, true);
@@ -433,6 +550,13 @@
     row([]);
     row([{ v: 'Khách hàng ký tên', s: 1 }, null, null, { v: 'Cửa hàng ký tên', s: 1 }]);
 
+    return packageXlsx(rows, merges, 'Bao gia');
+  }
+
+  // Đóng gói .xlsx dùng chung cho báo giá và phiếu công việc.
+  // style: 0 thường, 1 đậm, 2 tiêu đề lớn, 3 tiền, 4 tiền đậm, 5 header bảng, 6 wrap
+  function packageXlsx(rows, merges, sheetName) {
+    const enc = new TextEncoder();
     const sheetRows = rows.map((cells, ri) => {
       const cs = cells.map((c, ci) => {
         if (!c) return '';
@@ -456,9 +580,9 @@
     const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
       '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts>' +
-      '<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font>' +
-      '<font><b/><sz val="11"/><name val="Calibri"/></font>' +
-      '<font><b/><sz val="15"/><color rgb="FF005BAC"/><name val="Calibri"/></font></fonts>' +
+      '<fonts count="3"><font><sz val="11"/><name val="Arial"/></font>' +
+      '<font><b/><sz val="11"/><name val="Arial"/></font>' +
+      '<font><b/><sz val="15"/><color rgb="FF005BAC"/><name val="Arial"/></font></fonts>' +
       '<fills count="3"><fill><patternFill patternType="none"/></fill>' +
       '<fill><patternFill patternType="gray125"/></fill>' +
       '<fill><patternFill patternType="solid"><fgColor rgb="FFDCEEFF"/></patternFill></fill></fills>' +
@@ -487,7 +611,7 @@
       { name: 'xl/workbook.xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-        '<sheets><sheet name="Bao gia" sheetId="1" r:id="rId1"/></sheets></workbook>') },
+        '<sheets><sheet name="' + xmlEsc(sheetName || 'Sheet1') + '" sheetId="1" r:id="rId1"/></sheets></workbook>') },
       { name: 'xl/_rels/workbook.xml.rels', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
@@ -496,6 +620,164 @@
       { name: 'xl/worksheets/sheet1.xml', data: enc.encode(sheet) }
     ];
     return zipStore(files);
+  }
+
+
+  // ---------- Phiếu công việc gửi khách (PDF/Excel) ----------
+  function jobFilename(doc, ext) {
+    const parts = ['PhieuCongViec', slugPart(doc.customer && doc.customer.name),
+      String(doc.date || '').replace(/[^0-9-]/g, '')].filter(Boolean);
+    return parts.join('-') + '.' + ext;
+  }
+  function jobWarrantyLine(doc) {
+    const m = parseInt(doc.warrantyMonths, 10) || 0;
+    if (m <= 0) return 'Bảo hành: Không bảo hành';
+    return 'Bảo hành: ' + m + ' tháng' +
+      (doc.warrantyEnd ? ' (tới ngày ' + formatDateVi(doc.warrantyEnd) + ')' : '');
+  }
+  function jobMaintenanceLine(doc) {
+    return doc.nextMaintenanceDate
+      ? 'Bảo trì kế tiếp: ' + formatDateVi(doc.nextMaintenanceDate) +
+        (doc.maintenanceMonths > 0 ? ' (sau ' + doc.maintenanceMonths + ' tháng)' : '')
+      : '';
+  }
+  function buildJobXlsx(doc) {
+    const t = calcTotals(doc.items, 0);
+    const rows = [];
+    const merges = [];
+    function row(cells) { rows.push(cells); return rows.length; }
+    function textRow(text, style, merge) {
+      const r = row([{ v: text, s: style || 0 }]);
+      if (merge) merges.push('A' + r + ':F' + r);
+      return r;
+    }
+    textRow((doc.store && doc.store.name) || 'Cửa hàng', 2, true);
+    if (doc.store && doc.store.phone) textRow('Điện thoại: ' + doc.store.phone, 0, true);
+    if (doc.store && doc.store.address) textRow('Địa chỉ: ' + doc.store.address, 0, true);
+    textRow(doc.title || 'PHIẾU CÔNG VIỆC', 2, true);
+    textRow('Ngày làm: ' + formatDateVi(doc.date) + (doc.time ? ' ' + doc.time : ''), 0, true);
+    textRow('Khách hàng: ' + ((doc.customer && doc.customer.name) || ''), 1, true);
+    if (doc.customer && doc.customer.phone) textRow('SĐT khách: ' + doc.customer.phone, 0, true);
+    if (doc.customer && doc.customer.address) textRow('Địa chỉ khách: ' + doc.customer.address, 0, true);
+    if (doc.device) textRow('Thiết bị: ' + doc.device, 0, true);
+    if (doc.work) textRow('Việc đã làm: ' + doc.work, 6, true);
+    row([]);
+    row(['STT', 'Vật tư đã thay', 'ĐVT', 'Số lượng', 'Đơn giá (đ)', 'Thành tiền (đ)']
+      .map(v => ({ v, s: 5 })));
+    t.lines.forEach((l, i) => {
+      row([{ v: i + 1, n: 1 }, { v: l.name }, { v: l.unit },
+        { v: l.qty, n: 1 }, { v: l.price, n: 1, s: 3 }, { v: l.total, n: 1, s: 3 }]);
+    });
+    row([null, null, null, null, { v: 'Tổng vật tư', s: 1 }, { v: t.subtotal, n: 1, s: 3 }]);
+    row([null, null, null, null, { v: 'Tiền công', s: 1 }, { v: parseMoney(doc.labor), n: 1, s: 3 }]);
+    row([null, null, null, null, { v: 'TỔNG THU', s: 1 }, { v: parseMoney(doc.total), n: 1, s: 4 }]);
+    textRow(jobWarrantyLine(doc), 1, true);
+    if (jobMaintenanceLine(doc)) textRow(jobMaintenanceLine(doc), 1, true);
+    if (doc.note) textRow('Ghi chú: ' + doc.note, 6, true);
+    if (doc.thankYou) textRow(doc.thankYou, 1, true);
+    row([]);
+    row([{ v: 'Khách hàng ký tên', s: 1 }, null, null, { v: 'Cửa hàng ký tên', s: 1 }]);
+    return packageXlsx(rows, merges, 'Phieu cong viec');
+  }
+  function renderJobCanvases(doc) {
+    const W = 1240, H = 1754, M = 80, SCALE = 1.5;
+    const t = calcTotals(doc.items, 0);
+    const perPage = 16;
+    const pageCount = Math.max(1, Math.ceil(t.lines.length / perPage));
+    const canvases = [];
+    for (let pg = 0; pg < pageCount; pg++) {
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(W * SCALE); cv.height = Math.round(H * SCALE);
+      const ctx = cv.getContext('2d');
+      ctx.scale(SCALE, SCALE);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#0f2a44'; ctx.textBaseline = 'top';
+      let y = M;
+      const font = (size, bold) => { ctx.font = (bold ? '700 ' : '') + size + 'px Roboto, "Noto Sans", Arial, sans-serif'; };
+      const wrapped = (text, size, bold, lh) => {
+        font(size, bold);
+        wrapText(ctx, text, W - 2 * M).forEach(l => { ctx.fillText(l, M, y); y += lh; });
+      };
+      if (pg === 0) {
+        wrapped((doc.store && doc.store.name) || 'Cửa hàng', 44, true, 54);
+        if (doc.store && doc.store.phone) wrapped('Điện thoại: ' + doc.store.phone, 28, false, 38);
+        if (doc.store && doc.store.address) wrapped('Địa chỉ: ' + doc.store.address, 28, false, 38);
+        y += 16;
+        ctx.fillStyle = '#005bac'; ctx.fillRect(M, y, W - 2 * M, 4); y += 28;
+        ctx.fillStyle = '#0f2a44';
+        font(46, true);
+        const title = doc.title || 'PHIẾU CÔNG VIỆC';
+        ctx.fillText(title, (W - ctx.measureText(title).width) / 2, y); y += 66;
+        wrapped('Ngày làm: ' + formatDateVi(doc.date) + (doc.time ? ' ' + doc.time : ''), 28, false, 44);
+        wrapped('Khách hàng: ' + ((doc.customer && doc.customer.name) || ''), 30, true, 42);
+        if (doc.customer && doc.customer.phone) wrapped('SĐT khách: ' + doc.customer.phone, 28, false, 38);
+        if (doc.customer && doc.customer.address) wrapped('Địa chỉ khách: ' + doc.customer.address, 28, false, 38);
+        if (doc.device) wrapped('Thiết bị: ' + doc.device, 28, false, 38);
+        if (doc.work) wrapped('Việc đã làm: ' + doc.work, 28, false, 38);
+        y += 14;
+      }
+      const cols = [M, M + 60, M + 560, M + 650, M + 760, M + 920];
+      const right = W - M;
+      ctx.fillStyle = '#dceeff'; ctx.fillRect(M, y, right - M, 48);
+      ctx.fillStyle = '#0f2a44'; font(26, true);
+      ctx.fillText('STT', cols[0] + 6, y + 9);
+      ctx.fillText('Vật tư đã thay', cols[1] + 6, y + 9);
+      ctx.fillText('ĐVT', cols[2] + 6, y + 9);
+      ctx.fillText('SL', cols[3] + 6, y + 9);
+      ctx.fillText('Đơn giá', cols[4] + 6, y + 9);
+      ctx.fillText('Thành tiền', cols[5] + 6, y + 9);
+      y += 48;
+      font(27);
+      t.lines.slice(pg * perPage, (pg + 1) * perPage).forEach((l, i) => {
+        const nameLines = wrapText(ctx, l.name, cols[2] - cols[1] - 16);
+        const rowH = Math.max(46, nameLines.length * 34 + 12);
+        ctx.strokeStyle = '#cbd5e1'; ctx.strokeRect(M, y, right - M, rowH);
+        ctx.fillText(String(pg * perPage + i + 1), cols[0] + 8, y + 8);
+        nameLines.forEach((nl, li) => ctx.fillText(nl, cols[1] + 6, y + 8 + li * 34));
+        ctx.fillText(l.unit, cols[2] + 6, y + 8);
+        ctx.fillText(String(l.qty), cols[3] + 6, y + 8);
+        const price = formatNum(l.price);
+        ctx.fillText(price, cols[5] - ctx.measureText(price).width - 10, y + 8);
+        const total = formatNum(l.total);
+        ctx.fillText(total, right - ctx.measureText(total).width - 10, y + 8);
+        y += rowH;
+      });
+      if (pg === pageCount - 1) {
+        y += 22;
+        const moneyLine = (label, val, bold) => {
+          font(bold ? 34 : 29, bold);
+          const v = formatVND(val);
+          const vw = ctx.measureText(v).width;
+          ctx.fillText(label, right - vw - ctx.measureText(label).width - 28, y);
+          ctx.fillText(v, right - vw, y);
+          y += bold ? 52 : 42;
+        };
+        moneyLine('Tổng vật tư:', t.subtotal, false);
+        moneyLine('Tiền công:', parseMoney(doc.labor), false);
+        moneyLine('TỔNG THU:', parseMoney(doc.total), true);
+        y += 10;
+        wrapped(jobWarrantyLine(doc), 30, true, 42);
+        if (jobMaintenanceLine(doc)) wrapped(jobMaintenanceLine(doc), 30, true, 42);
+        if (doc.note) wrapped('Ghi chú: ' + doc.note, 28, false, 38);
+        if (doc.thankYou) { y += 8; wrapped(doc.thankYou, 28, true, 38); }
+        y += 62;
+        font(28, true);
+        ctx.fillText('Khách hàng ký tên', M + 60, y);
+        ctx.fillText('Cửa hàng ký tên', right - 340, y);
+      }
+      font(22);
+      ctx.fillStyle = '#64748b';
+      ctx.fillText('Trang ' + (pg + 1) + '/' + pageCount, right - 130, H - 60);
+      canvases.push(cv);
+    }
+    return canvases;
+  }
+  async function buildJobPdf(doc) {
+    const pages = [];
+    for (const cv of renderJobCanvases(doc)) {
+      pages.push({ bytes: await canvasToJpegBytes(cv), w: cv.width, h: cv.height });
+    }
+    return buildPdfFromJpegs(pages);
   }
 
   // ---------- PDF từ ảnh JPEG (canvas giữ dấu tiếng Việt) ----------
@@ -560,18 +842,20 @@
 
   function renderQuoteCanvases(q) {
     const W = 1240, H = 1754, M = 80;
+    const SCALE = 1.5; // vẽ nét hơn khi in/xem PDF (1860x2631)
     const t = calcTotals(q.items, q.discount);
     const perPage = 16;
     const pageCount = Math.max(1, Math.ceil(t.lines.length / perPage));
     const canvases = [];
     for (let pg = 0; pg < pageCount; pg++) {
       const cv = document.createElement('canvas');
-      cv.width = W; cv.height = H;
+      cv.width = Math.round(W * SCALE); cv.height = Math.round(H * SCALE);
       const ctx = cv.getContext('2d');
+      ctx.scale(SCALE, SCALE);
       ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = '#0f2a44'; ctx.textBaseline = 'top';
       let y = M;
-      const font = (size, bold) => { ctx.font = (bold ? '700 ' : '') + size + 'px Arial, sans-serif'; };
+      const font = (size, bold) => { ctx.font = (bold ? '700 ' : '') + size + 'px Roboto, "Noto Sans", Arial, sans-serif'; };
       if (pg === 0) {
         font(44, true);
         wrapText(ctx, (q.store && q.store.name) || 'Cửa hàng', W - 2 * M).forEach(l => { ctx.fillText(l, M, y); y += 54; });
@@ -584,7 +868,7 @@
         ctx.fillStyle = '#005bac'; ctx.fillRect(M, y, W - 2 * M, 4); y += 28;
         ctx.fillStyle = '#0f2a44';
         font(46, true);
-        const title = 'BÁO GIÁ VẬT TƯ / THI CÔNG';
+        const title = quoteTitle(q);
         ctx.fillText(title, (W - ctx.measureText(title).width) / 2, y); y += 66;
         font(28);
         ctx.fillText('Ngày báo giá: ' + formatDateVi(q.date), M, y); y += 44;
@@ -629,9 +913,10 @@
         y += 22;
         const moneyLine = (label, val, bold) => {
           font(bold ? 34 : 29, bold);
-          ctx.fillText(label, cols[4] - 40, y);
           const v = formatVND(val);
-          ctx.fillText(v, right - ctx.measureText(v).width, y);
+          const vw = ctx.measureText(v).width;
+          ctx.fillText(label, right - vw - ctx.measureText(label).width - 28, y);
+          ctx.fillText(v, right - vw, y);
           y += bold ? 52 : 42;
         };
         moneyLine('Tạm tính:', t.subtotal, false);
@@ -663,7 +948,7 @@
       cv.toBlob(blob => {
         if (!blob) { reject(new Error('canvas')); return; }
         blob.arrayBuffer().then(buf => resolve(new Uint8Array(buf)), reject);
-      }, 'image/jpeg', 0.92);
+      }, 'image/jpeg', 0.95);
     });
   }
 
@@ -712,6 +997,14 @@
   let editingCustomerId = null;
   let custSearch = '';
   let catalogSearch = '';
+  let openManageFn = null;
+  let openQuoteFn = null;
+  let savedQuotesExpanded = false;
+  let manageCustomerId = null;
+  let manageMaterialKey = null; // tên vật tư đang sửa (kể cả gợi ý sẵn)
+  let manageMaterialSeed = false;
+  let showAddCustomer = false; // form thêm khách ẩn, bấm nút ở đầu Danh bạ mới hiện
+  let showAddMaterial = false; // form thêm vật tư ẩn, bấm nút ở đầu Vật tư mới hiện
 
   function storeData() {
     const d = loadJSON(STORE_KEY, { profiles: [], defaultId: null });
@@ -754,20 +1047,16 @@
   }
 
   function blankQuote() {
-    const sd = storeData();
-    const def = sd.profiles.find(p => p.id === sd.defaultId) || sd.profiles[0] || null;
+    const resolved = resolveQuoteStore(null, defaultStoreProfile());
     const prices = priceMemory();
     return {
       id: null,
-      store: def ? { name: def.name, phone: def.phone, address: def.address }
-                 : { name: '', phone: '', address: '' },
-      storeProfileId: def ? def.id : '',
+      type: '',
+      store: resolved.store,
+      storeProfileId: resolved.storeProfileId,
       customer: { name: '', phone: '', address: '', note: '' },
       date: todayIso(),
-      items: PRESET_ITEMS.map(it => {
-        const mem = prices[normalizeName(it.name)];
-        return { name: it.name, unit: it.unit, qty: it.qty, price: mem ? mem.price : '' };
-      }),
+      items: presetItemsFor(null, prices),
       discount: '',
       warrantyMonths: 12,
       warrantyNote: '',
@@ -790,6 +1079,14 @@
       '<input id="' + id + '" class="form-control" value="' + esc(value) + '" ' + (attrs || '') + ' /></div>';
   }
 
+  // Ô địa chỉ kèm nút Định vị / Bản đồ (address-tools.js).
+  function addrField(label, id, value) {
+    return '<div class="form-group"><label class="form-label">' + label + '</label>' +
+      '<input id="' + id + '" class="form-control" value="' + esc(value) +
+      '" autocomplete="off" placeholder="Gõ địa chỉ hoặc bấm Định vị" />' +
+      (window.HVAC_ADDRESS ? window.HVAC_ADDRESS.buttonsHtml() : '') + '</div>';
+  }
+
   function itemRowHtml(it) {
     return '<div class="quote-item">' +
       '<div class="quote-item-main">' +
@@ -799,15 +1096,16 @@
           '<div class="quote-ac-list qi-ac" style="display:none"></div>' +
         '</div>' +
         '<button type="button" class="btn btn-secondary qi-clear" title="Xoá trắng dòng để tự điền" ' +
-          'aria-label="Xoá trắng dòng để tự điền">✕</button>' +
-        '<button type="button" class="btn btn-secondary qi-remove" title="Xoá hẳn dòng này">Xoá dòng</button>' +
+          'aria-label="Xoá trắng dòng để tự điền">' + window.hvacIcon('close') + '</button>' +
+        '<button type="button" class="btn btn-secondary qi-remove" title="Xoá hẳn dòng này" ' +
+          'aria-label="Xoá hẳn dòng này">' + window.hvacIcon('trash') + '</button>' +
       '</div>' +
       '<div class="quote-item-sub">' +
         '<label>ĐVT<input class="form-control qi-unit" value="' + esc(it.unit) + '" /></label>' +
         '<label>Số lượng<input class="form-control qi-qty" type="number" min="0" step="0.1" value="' + esc(it.qty) + '" /></label>' +
         '<label>Đơn giá (đ)<input class="form-control qi-price" inputmode="numeric" value="' +
           (it.price === '' || it.price == null ? '' : esc(formatNum(parseMoney(it.price)))) +
-          '" placeholder="Tự điền giá" /></label>' +
+          '" placeholder="Đơn giá" /></label>' +
         '<div class="qi-total-wrap"><span>Thành tiền</span><strong class="qi-total">0 đ</strong></div>' +
       '</div>' +
     '</div>';
@@ -826,84 +1124,38 @@
   function renderQuoteTool() {
     const host = document.getElementById('tool-quote');
     if (!host || !current) return;
-    const sd = storeData();
     const q = current;
-    const profileOpts = ['<option value="">— Tự điền / hồ sơ mới —</option>'].concat(
-      sd.profiles.map(p => '<option value="' + esc(p.id) + '"' +
-        (p.id === q.storeProfileId ? ' selected' : '') + '>' + esc(p.name) +
-        (p.id === sd.defaultId ? ' (mặc định)' : '') + '</option>')).join('');
     const wm = parseInt(q.warrantyMonths, 10) || 0;
-    const warrantyOpts = [[0, 'Không bảo hành'], [3, 'Bảo hành 3 tháng'], [6, 'Bảo hành 6 tháng'],
-      [12, 'Bảo hành 12 tháng'], [24, 'Bảo hành 24 tháng'], [-1, 'Tự nhập số tháng...']]
+    const warrantyOpts = [[0, 'Không bảo hành'], [3, '3 tháng'], [6, '6 tháng'],
+      [12, '12 tháng'], [24, '24 tháng'], [-1, 'Tuỳ chỉnh...']]
       .map(([v, l]) => '<option value="' + v + '"' +
         ((v === wm || (v === -1 && ![0, 3, 6, 12, 24].includes(wm))) ? ' selected' : '') + '>' + l + '</option>').join('');
     const itemRows = q.items.map(it => itemRowHtml(it)).join('');
-    const list = savedQuotes().map(sq => {
-      const t = calcTotals(sq.items, sq.discount);
-      return '<div class="quote-saved-row">' +
-        '<div class="quote-saved-info"><strong>' + esc((sq.customer && sq.customer.name) || 'Khách chưa tên') + '</strong>' +
-        '<span>' + esc(formatDateVi(sq.date)) + ' • ' + esc(formatVND(t.total)) + ' • ' +
-        esc(warrantyText(sq.warrantyMonths, '')) + '</span></div>' +
-        '<button type="button" class="btn btn-secondary qs-open" data-id="' + esc(sq.id) + '">Mở</button>' +
-        '<button type="button" class="btn btn-secondary qs-del" data-id="' + esc(sq.id) + '">Xoá</button></div>';
-    }).join('');
-
-    const custList = searchCustomers(savedCustomers(), custSearch, 50).map(c =>
-      '<div class="quote-saved-row">' +
-        '<div class="quote-saved-info"><strong>' + esc(c.name || 'Khách chưa tên') + '</strong>' +
-        '<span>' + esc([c.phone, c.address, c.note].filter(Boolean).join(' • ')) + '</span></div>' +
-        '<button type="button" class="btn btn-secondary qc-fill" data-id="' + esc(c.id) + '">Điền</button>' +
-        '<button type="button" class="btn btn-secondary qc-edit" data-id="' + esc(c.id) + '">Sửa</button>' +
-        '<button type="button" class="btn btn-secondary qc-del" data-id="' + esc(c.id) + '">Xoá</button></div>'
-    ).join('');
-    const catalogShown = catalogSearch.trim()
-      ? searchCatalog(savedCatalog(), catalogSearch, 50).filter(it => !it.seed)
-      : savedCatalog().slice(0, 50);
-    const catalogList = catalogShown.map(it =>
-      '<div class="quote-saved-row">' +
-        '<div class="quote-saved-info"><strong>' + esc(it.name) + '</strong>' +
-        '<span>' + esc([it.unit, it.price > 0 ? formatVND(it.price) : 'chưa có giá',
-          it.useCount > 0 ? 'đã dùng ' + it.useCount + ' lần' : ''].filter(Boolean).join(' • ')) + '</span></div>' +
-        '<input class="form-control qcat-price" data-name="' + esc(it.name) + '" inputmode="numeric" ' +
-          'value="' + (it.price > 0 ? esc(formatNum(it.price)) : '') + '" placeholder="Giá" ' +
-          'title="Sửa giá đã nhớ" />' +
-        '<button type="button" class="btn btn-secondary qcat-del" data-name="' + esc(it.name) + '">Xoá</button></div>'
-    ).join('');
     const custField = (label, id, value, attrs) =>
       '<div class="form-group quote-ac-wrap"><label class="form-label">' + label + '</label>' +
       '<input id="' + id + '" class="form-control" value="' + esc(value) + '" autocomplete="off" ' + (attrs || '') + ' />' +
       '<div class="quote-ac-list" id="' + id + 'Ac" style="display:none"></div></div>';
 
     host.innerHTML =
-      '<div class="tool-card"><h3 class="tool-heading-icon"><span>Cửa hàng</span></h3>' +
-        '<div class="form-group"><label class="form-label">Hồ sơ cửa hàng đã lưu</label>' +
-        '<select id="qStoreProfile" class="form-control">' + profileOpts + '</select></div>' +
-        field('Tên cửa hàng', 'qStoreName', q.store.name, 'placeholder="Tự điền tên cửa hàng"') +
-        '<div class="form-row-2">' + field('SĐT cửa hàng', 'qStorePhone', q.store.phone, 'inputmode="tel"') +
-        field('Địa chỉ cửa hàng', 'qStoreAddress', q.store.address) + '</div>' +
-        '<div class="quote-btn-row">' +
-          '<button type="button" class="btn btn-secondary" id="qSaveProfile">Lưu hồ sơ cửa hàng</button>' +
-          '<button type="button" class="btn btn-secondary" id="qDefaultProfile">Đặt làm mặc định</button>' +
-          '<button type="button" class="btn btn-secondary" id="qDeleteProfile">Xoá hồ sơ</button>' +
-        '</div></div>' +
+      '<div class="quote-btn-row" style="margin-bottom:12px;">' +
+        '<button type="button" class="btn btn-secondary" id="qOpenManage">Danh bạ - Vật tư</button></div>' +
       '<div class="tool-card"><h3 class="tool-heading-icon"><span>Khách hàng</span></h3>' +
-        '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Gõ vài ký tự tên hoặc SĐT, app gợi ý khách đã nhớ để tự điền phần còn lại.</div>' +
+        '<div class="quote-hint">Gõ vài ký tự tên hoặc SĐT, app gợi ý khách đã nhớ để tự điền phần còn lại.</div>' +
         custField('Tên khách', 'qCustName', q.customer.name, 'placeholder="Gõ tên để tìm khách cũ"') +
         '<div class="form-row-2">' + custField('SĐT khách', 'qCustPhone', q.customer.phone, 'inputmode="tel" placeholder="Gõ SĐT để tìm"') +
         field('Ngày báo giá', 'qDate', q.date, 'type="date"') + '</div>' +
-        field('Địa chỉ khách', 'qCustAddress', q.customer.address) +
+        addrField('Địa chỉ khách', 'qCustAddress', q.customer.address) +
         field('Ghi chú khách (chỉ lưu trong app)', 'qCustNote', q.customer.note || '',
           'placeholder="VD: nhà 2 tầng, máy Daikin phòng khách"') +
-        '<div class="quote-btn-row"><button type="button" class="btn btn-secondary" id="qSaveCustomer">Lưu / cập nhật khách này</button></div>' +
         '</div>' +
-      '<div class="tool-card"><h3 class="tool-heading-icon"><span>Vật tư (giá tự điền)</span></h3>' +
-        '<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Gõ vài ký tự (VD: aqua, tu dien, nap gas) để chọn vật tư/máy từ danh mục gợi ý; vật tư bạn đã dùng sẽ được nhớ kèm giá gần nhất.</div>' +
+      '<div class="tool-card"><h3 class="tool-heading-icon"><span>Vật tư</span></h3>' +
+        '<div class="quote-hint">Gõ vài ký tự (VD: aqua, nap gas) để chọn vật tư; bấm + Thêm dòng khi cần thêm.</div>' +
         '<div id="qItems">' + itemRows + '</div>' +
         '<div class="quote-btn-row">' +
           '<button type="button" class="btn btn-secondary" id="qAddItem">+ Thêm dòng</button>' +
           '<button type="button" class="btn btn-secondary" id="qPreset">Nạp lại mẫu vật tư</button>' +
         '</div>' +
-        '<div class="form-row-2">' +
+        '<div class="form-row-2 quote-totals-row">' +
           field('Giảm giá (đ)', 'qDiscount', q.discount === '' ? '' : formatNum(parseMoney(q.discount)), 'inputmode="numeric" placeholder="0"') +
           '<div class="form-group"><label class="form-label">Tổng cộng</label>' +
           '<div class="quote-grand" id="qGrand">0 đ</div></div>' +
@@ -927,17 +1179,7 @@
         '<button type="button" class="btn btn-primary" id="qExportXlsx">Xuất Excel</button>' +
         '<button type="button" class="btn btn-secondary" id="qSaveQuote">Lưu báo giá</button>' +
         '<button type="button" class="btn btn-secondary" id="qNewQuote">Báo giá mới</button>' +
-      '</div></div>' +
-      '<div class="tool-card"><h3 class="tool-heading-icon"><span>Vật tư đã nhớ</span></h3>' +
-        '<div class="form-group"><input id="qCatalogSearch" class="form-control" value="' + esc(catalogSearch) +
-        '" placeholder="Tìm vật tư đã nhớ (không cần dấu)" autocomplete="off" /></div>' +
-        (catalogList || '<div class="quote-empty">Chưa có vật tư nào được nhớ. Lưu hoặc xuất một báo giá, vật tư sẽ tự được ghi nhớ kèm giá.</div>') + '</div>' +
-      '<div class="tool-card"><h3 class="tool-heading-icon"><span>Khách hàng đã nhớ</span></h3>' +
-        '<div class="form-group"><input id="qCustSearch" class="form-control" value="' + esc(custSearch) +
-        '" placeholder="Tìm khách theo tên, SĐT, địa chỉ (không cần dấu)" autocomplete="off" /></div>' +
-        (custList || '<div class="quote-empty">Chưa có khách nào được nhớ. Lưu hoặc xuất một báo giá, khách sẽ tự được ghi nhớ.</div>') + '</div>' +
-      '<div class="tool-card"><h3 class="tool-heading-icon"><span>Báo giá đã lưu</span></h3>' +
-        (list || '<div class="quote-empty">Chưa có báo giá nào được lưu.</div>') + '</div>';
+      '</div></div>';
     bindQuoteEvents();
     updateQuoteTotals();
   }
@@ -952,10 +1194,14 @@
     })).filter(it => it.name || it.price > 0);
     const wSel = parseInt(val('qWarranty'), 10);
     const months = wSel === -1 ? (parseInt(val('qWarrantyCustom'), 10) || 0) : (wSel || 0);
+    // Không còn ô cửa hàng trong form: báo giá mới lấy mặc định trong Cài đặt,
+    // báo giá đã lưu mở lại giữ nguyên snapshot cửa hàng của nó.
+    const resolved = resolveQuoteStore(editingQuoteId ? current : null, defaultStoreProfile());
     current = {
       id: editingQuoteId,
-      store: { name: val('qStoreName'), phone: val('qStorePhone'), address: val('qStoreAddress') },
-      storeProfileId: val('qStoreProfile'),
+      type: (current && current.type) || '',
+      store: resolved.store,
+      storeProfileId: resolved.storeProfileId,
       customer: { name: val('qCustName'), phone: val('qCustPhone'), address: val('qCustAddress'), note: val('qCustNote') },
       date: val('qDate') || todayIso(),
       items,
@@ -984,6 +1230,30 @@
     const sub = document.getElementById('qSubtotal');
     if (sub) sub.textContent = 'Tạm tính: ' + formatVND(subtotal) +
       (disc > 0 ? ' • Giảm giá: ' + formatVND(disc) : '');
+  }
+
+  // Xuất báo giá mà chưa đặt cửa hàng mặc định: file để trống phần cửa hàng,
+  // nhắc người dùng vào Cài đặt điền một lần dùng cho mọi báo giá sau.
+  function hintIfNoStore(q) {
+    if (!q.store || !q.store.name) {
+      toastFn('Chưa đặt tên cửa hàng — vào Cài đặt > Cửa hàng để điền, báo giá sau sẽ tự dùng');
+    }
+  }
+
+  // Xuất phiếu công việc gửi khách: Android lưu Download + chia sẻ,
+  // PWA chia sẻ/tải xuống (dùng chung saveFile với báo giá).
+  async function exportJobReceipt(doc, ext) {
+    try {
+      if (ext === 'pdf') {
+        saveFile(await buildJobPdf(doc), jobFilename(doc, 'pdf'), 'application/pdf');
+      } else {
+        saveFile(buildJobXlsx(doc), jobFilename(doc, 'xlsx'),
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      }
+      hintIfNoStore(doc);
+    } catch (_) {
+      toastFn('Không tạo được file phiếu công việc, hãy thử lại');
+    }
   }
 
   function saveFile(bytes, filename, mime) {
@@ -1132,9 +1402,13 @@
   }
 
   function bindQuoteEvents() {
+    if (window.HVAC_ADDRESS) {
+      window.HVAC_ADDRESS.bind('qCustAddress', toastFn);
+    }
     const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
     document.querySelectorAll('#qItems .quote-item').forEach(bindItemRow);
     on('qDiscount', 'input', updateQuoteTotals);
+    on('qOpenManage', 'click', () => { collectQuote(); if (openManageFn) openManageFn(); });
     ['qCustName', 'qCustPhone'].forEach(id => {
       const input = document.getElementById(id);
       if (!input) return;
@@ -1142,125 +1416,9 @@
       input.addEventListener('focus', () => showCustomerSuggestions(input));
       input.addEventListener('blur', () => setTimeout(hideCustomerSuggestions, 200));
     });
-    on('qSaveCustomer', 'click', () => {
-      const q = collectQuote();
-      const saved = rememberCustomer(q.customer);
-      if (!saved) { toastFn('Hãy điền tên hoặc SĐT khách trước'); return; }
-      renderQuoteToolPreservingScroll();
-      toastFn('Đã nhớ khách ' + (saved.name || saved.phone));
-      vibrateFn();
-    });
-    on('qCustSearch', 'input', e => {
-      custSearch = e.target.value;
-      collectQuote();
-      renderQuoteToolPreservingScroll();
-      const search = document.getElementById('qCustSearch');
-      if (search) {
-        search.focus({ preventScroll: true });
-        search.setSelectionRange(search.value.length, search.value.length);
-      }
-    });
-    document.querySelectorAll('.qc-fill, .qc-edit').forEach(btn =>
-      btn.addEventListener('click', () => {
-        const c = savedCustomers().find(x => x.id === btn.dataset.id);
-        if (!c) return;
-        fillCustomerForm(c);
-        document.getElementById('qCustName').scrollIntoView({ behavior: 'smooth', block: 'center' });
-        if (btn.classList.contains('qc-edit')) {
-          toastFn('Đang sửa khách ' + (c.name || c.phone) + ' — sửa xong bấm Lưu / cập nhật khách này');
-        }
-      }));
-    document.querySelectorAll('.qc-del').forEach(btn =>
-      btn.addEventListener('click', () => {
-        saveJSON(CUSTOMER_KEY, savedCustomers().filter(x => x.id !== btn.dataset.id));
-        if (editingCustomerId === btn.dataset.id) editingCustomerId = null;
-        collectQuote();
-        renderQuoteToolPreservingScroll();
-        toastFn('Đã xoá khách khỏi danh sách đã nhớ');
-      }));
-    on('qCatalogSearch', 'input', e => {
-      catalogSearch = e.target.value;
-      collectQuote();
-      renderQuoteToolPreservingScroll();
-      const search = document.getElementById('qCatalogSearch');
-      if (search) {
-        search.focus({ preventScroll: true });
-        search.setSelectionRange(search.value.length, search.value.length);
-      }
-    });
-    document.querySelectorAll('.qcat-del').forEach(btn =>
-      btn.addEventListener('click', () => {
-        saveJSON(CATALOG_KEY, savedCatalog()
-          .filter(x => normalizeName(x.name) !== normalizeName(btn.dataset.name)));
-        collectQuote();
-        renderQuoteToolPreservingScroll();
-        toastFn('Đã xoá vật tư khỏi danh mục đã nhớ');
-      }));
-    document.querySelectorAll('.qcat-price').forEach(inp =>
-      inp.addEventListener('change', () => {
-        const price = parseMoney(inp.value);
-        saveJSON(CATALOG_KEY, upsertCatalogItem(savedCatalog(),
-          { name: inp.dataset.name, price }, Date.now(), false));
-        rememberPrices([{ name: inp.dataset.name, price }]);
-        collectQuote();
-        renderQuoteToolPreservingScroll();
-        toastFn('Đã cập nhật giá đã nhớ cho ' + inp.dataset.name);
-      }));
     on('qWarranty', 'change', e => {
       const wrap = document.getElementById('qWarrantyCustomWrap');
       if (wrap) wrap.style.display = e.target.value === '-1' ? 'block' : 'none';
-    });
-    on('qStoreProfile', 'change', e => {
-      const sd = storeData();
-      const p = sd.profiles.find(x => x.id === e.target.value);
-      if (p) {
-        document.getElementById('qStoreName').value = p.name;
-        document.getElementById('qStorePhone').value = p.phone;
-        document.getElementById('qStoreAddress').value = p.address;
-      }
-    });
-    on('qSaveProfile', 'click', () => {
-      const q = collectQuote();
-      if (!q.store.name) { toastFn('Hãy điền tên cửa hàng trước'); return; }
-      const sd = storeData();
-      let p = sd.profiles.find(x => x.id === q.storeProfileId) ||
-        sd.profiles.find(x => normalizeName(x.name) === normalizeName(q.store.name));
-      if (p) { p.name = q.store.name; p.phone = q.store.phone; p.address = q.store.address; }
-      else {
-        p = { id: 'store_' + Date.now(), name: q.store.name, phone: q.store.phone, address: q.store.address };
-        sd.profiles.push(p);
-      }
-      if (!sd.defaultId) sd.defaultId = p.id;
-      saveJSON(STORE_KEY, sd);
-      current.storeProfileId = p.id;
-      renderQuoteToolPreservingScroll();
-      toastFn('Đã lưu hồ sơ cửa hàng ' + p.name);
-      vibrateFn();
-    });
-    on('qDefaultProfile', 'click', () => {
-      const q = collectQuote();
-      const sd = storeData();
-      const p = sd.profiles.find(x => x.id === q.storeProfileId) ||
-        sd.profiles.find(x => normalizeName(x.name) === normalizeName(q.store.name));
-      if (!p) { toastFn('Hãy lưu hồ sơ cửa hàng trước'); return; }
-      sd.defaultId = p.id;
-      saveJSON(STORE_KEY, sd);
-      renderQuoteToolPreservingScroll();
-      toastFn('Đã đặt ' + p.name + ' làm cửa hàng mặc định');
-    });
-    on('qDeleteProfile', 'click', () => {
-      const q = collectQuote();
-      const sd = storeData();
-      const before = sd.profiles.length;
-      sd.profiles = sd.profiles.filter(x => x.id !== q.storeProfileId);
-      if (sd.profiles.length === before) { toastFn('Chọn hồ sơ đã lưu để xoá'); return; }
-      if (sd.defaultId === q.storeProfileId) {
-        sd.defaultId = sd.profiles.length ? sd.profiles[0].id : null;
-      }
-      saveJSON(STORE_KEY, sd);
-      current.storeProfileId = '';
-      renderQuoteToolPreservingScroll();
-      toastFn('Đã xoá hồ sơ cửa hàng');
     });
     on('qAddItem', 'click', () => {
       const host = document.getElementById('qItems');
@@ -1278,10 +1436,7 @@
     on('qPreset', 'click', () => {
       collectQuote();
       const prices = priceMemory();
-      current.items = PRESET_ITEMS.map(it => {
-        const mem = prices[normalizeName(it.name)];
-        return { name: it.name, unit: it.unit, qty: it.qty, price: mem ? mem.price : '' };
-      });
+      current.items = presetItemsFor(null, prices);
       renderQuoteToolPreservingScroll();
     });
     on('qSaveQuote', 'click', () => {
@@ -1300,7 +1455,8 @@
       }
       saveJSON(QUOTES_KEY, list.slice(0, 200));
       renderQuoteToolPreservingScroll();
-      toastFn('Đã lưu báo giá');
+      if (window.HVAC_JOBS && window.HVAC_JOBS.refresh) window.HVAC_JOBS.refresh();
+      toastFn('Đã lưu báo giá — xem ở Công cụ > Lịch sử');
       vibrateFn();
     });
     on('qNewQuote', 'click', () => {
@@ -1316,6 +1472,7 @@
       rememberCustomer(q.customer);
       saveFile(buildXlsx(q), quoteFilename(q, 'xlsx'),
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      hintIfNoStore(q);
     });
     on('qExportPdf', 'click', async () => {
       const q = collectQuote();
@@ -1325,11 +1482,52 @@
       try {
         const bytes = await buildPdf(q);
         saveFile(bytes, quoteFilename(q, 'pdf'), 'application/pdf');
+        hintIfNoStore(q);
       } catch (_) {
         toastFn('Không tạo được PDF, hãy thử xuất Excel');
       }
     });
-    document.querySelectorAll('.qs-open').forEach(btn => btn.addEventListener('click', () => {
+  }
+
+
+  // ---------- Báo giá đã lưu (hiện ở tab Lịch sử, jobs.js) ----------
+  const SAVED_QUOTES_PAGE = 5;
+  function savedQuotesCount() { return savedQuotes().length; }
+  function savedQuotesCardHtml() {
+    const all = savedQuotes();
+    const shown = savedQuotesExpanded ? all : all.slice(0, SAVED_QUOTES_PAGE);
+    const list = shown.map(sq => {
+      const t = calcTotals(sq.items, sq.discount);
+      return '<div class="quote-saved-row qs-row">' +
+        '<div class="quote-saved-info"><strong>' + esc((sq.customer && sq.customer.name) || 'Khách chưa tên') + '</strong>' +
+        '<span class="qs-meta">' + (quoteTypeOf(sq)
+          ? '<span class="quote-type-chip">' + esc(quoteTypeLabel(quoteTypeOf(sq))) + '</span> ' : '') +
+        esc(formatDateVi(sq.date)) + ' • ' + esc(formatVND(t.total)) + ' • ' +
+        esc(warrantyText(sq.warrantyMonths, '')) + '</span></div>' +
+        '<div class="quote-saved-actions">' +
+        '<button type="button" class="btn btn-secondary qs-open" data-id="' + esc(sq.id) + '">Mở</button>' +
+        '<button type="button" class="btn btn-secondary qs-pdf" data-id="' + esc(sq.id) + '">PDF</button>' +
+        '<button type="button" class="btn btn-secondary qs-xlsx" data-id="' + esc(sq.id) + '">Excel</button>' +
+        '<button type="button" class="btn btn-secondary qs-job" data-id="' + esc(sq.id) + '">Tạo công việc</button>' +
+        '<button type="button" class="btn btn-secondary qs-del" data-id="' + esc(sq.id) + '">Xoá</button>' +
+        '</div></div>';
+    }).join('');
+    return '<div class="tool-card"><h3 class="tool-heading-icon"><span>Báo giá đã lưu (' + all.length + ')</span></h3>' +
+      (list || '<div class="quote-empty">Chưa có báo giá nào được lưu. Lập ở tab Báo giá rồi bấm Lưu báo giá.</div>') +
+      (all.length > SAVED_QUOTES_PAGE
+        ? '<button type="button" class="btn btn-secondary qs-toggle" style="width:100%;margin-top:8px;">' +
+          (savedQuotesExpanded ? 'Thu gọn' : 'Xem thêm ' + (all.length - SAVED_QUOTES_PAGE) + ' báo giá nữa') +
+          '</button>' : '') +
+      '</div>';
+  }
+  function bindSavedQuotesEvents(root, rerender) {
+    if (!root) return;
+    const again = () => { if (rerender) rerender(); };
+    root.querySelectorAll('.qs-toggle').forEach(btn => btn.addEventListener('click', () => {
+      savedQuotesExpanded = !savedQuotesExpanded;
+      again();
+    }));
+    root.querySelectorAll('.qs-open').forEach(btn => btn.addEventListener('click', () => {
       const sq = savedQuotes().find(x => x.id === btn.dataset.id);
       if (!sq) return;
       editingQuoteId = sq.id;
@@ -1337,20 +1535,418 @@
       current = JSON.parse(JSON.stringify(sq));
       if (!current.customer) current.customer = { name: '', phone: '', address: '', note: '' };
       renderQuoteTool();
+      if (openQuoteFn) openQuoteFn();
       toastFn('Đã mở báo giá của ' + ((sq.customer && sq.customer.name) || 'khách'));
     }));
-    document.querySelectorAll('.qs-del').forEach(btn => btn.addEventListener('click', () => {
+    root.querySelectorAll('.qs-job').forEach(btn => btn.addEventListener('click', () => {
+      const sq = savedQuotes().find(x => x.id === btn.dataset.id);
+      if (sq && typeof window !== 'undefined' && window.HVAC_JOBS) window.HVAC_JOBS.prefillFromQuote(sq);
+    }));
+    root.querySelectorAll('.qs-xlsx').forEach(btn => btn.addEventListener('click', () => {
+      const sq = savedQuotes().find(x => x.id === btn.dataset.id);
+      if (!sq) return;
+      saveFile(buildXlsx(sq), quoteFilename(sq, 'xlsx'),
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      hintIfNoStore(sq);
+    }));
+    root.querySelectorAll('.qs-pdf').forEach(btn => btn.addEventListener('click', async () => {
+      const sq = savedQuotes().find(x => x.id === btn.dataset.id);
+      if (!sq) return;
+      try {
+        const bytes = await buildPdf(sq);
+        saveFile(bytes, quoteFilename(sq, 'pdf'), 'application/pdf');
+        hintIfNoStore(sq);
+      } catch (_) {
+        toastFn('Không tạo được PDF, hãy thử xuất Excel');
+      }
+    }));
+    root.querySelectorAll('.qs-del').forEach(btn => btn.addEventListener('click', async () => {
+      const sq = savedQuotes().find(x => x.id === btn.dataset.id);
+      const who = sq && sq.customer && sq.customer.name ? ' của ' + sq.customer.name : '';
+      if (!await appConfirm('Xoá báo giá đã lưu' + who + '?', { danger: true })) return;
       saveJSON(QUOTES_KEY, savedQuotes().filter(x => x.id !== btn.dataset.id));
       if (editingQuoteId === btn.dataset.id) editingQuoteId = null;
-      collectQuote();
-      renderQuoteToolPreservingScroll();
+      again();
       toastFn('Đã xoá báo giá');
+    }));
+  }
+
+  // ---------- Sổ tay: Danh bạ / Vật tư (tab riêng) ----------
+  // Cửa hàng chỉ sửa trong Cài đặt (renderStoreSettings); báo giá tự lấy
+  // hồ sơ mặc định khi lưu/xuất. Dữ liệu dùng chung (cùng localStorage keys).
+  function defaultStoreProfile() {
+    const sd = storeData();
+    return sd.profiles.find(p => p.id === sd.defaultId) || sd.profiles[0] || null;
+  }
+  function defaultStoreName() {
+    const p = defaultStoreProfile();
+    return p && p.name ? p.name : '';
+  }
+  // Lưu thông tin cửa hàng trong Cài đặt = hồ sơ mặc định dùng mọi nơi sau này.
+  function saveDefaultStore(data) {
+    const sd = storeData();
+    let p = sd.profiles.find(x => x.id === sd.defaultId) || sd.profiles[0] || null;
+    if (p) { p.name = data.name; p.phone = data.phone; p.address = data.address; }
+    else {
+      p = { id: 'store_' + Date.now(), name: data.name, phone: data.phone, address: data.address };
+      sd.profiles.push(p);
+    }
+    sd.defaultId = p.id;
+    saveJSON(STORE_KEY, sd);
+    return p;
+  }
+
+  // Panel nhỏ trong Cài đặt: điền đầy đủ thông tin cửa hàng, lưu làm mặc định.
+  function renderStoreSettings(host, onSaved) {
+    if (!host) return;
+    const p = defaultStoreProfile() || { name: '', phone: '', address: '' };
+    host.innerHTML =
+      '<div class="settings-card-desc">Thông tin này được lưu làm cửa hàng mặc định và tự điền vào mọi báo giá sau này.</div>' +
+      field('Tên cửa hàng', 'setStoreName', p.name, 'placeholder="Nhập tên cửa hàng"') +
+      field('SĐT cửa hàng', 'setStorePhone', p.phone, 'inputmode="tel" placeholder="Số điện thoại cửa hàng"') +
+      addrField('Địa chỉ cửa hàng', 'setStoreAddress', p.address) +
+      '<div class="quote-btn-row">' +
+        '<button type="button" class="btn btn-primary" id="setSaveStore">Lưu làm mặc định</button>' +
+      '</div>';
+    if (window.HVAC_ADDRESS) window.HVAC_ADDRESS.bind('setStoreAddress', toastFn);
+    const btn = document.getElementById('setSaveStore');
+    if (btn) btn.addEventListener('click', () => {
+      const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+      const name = val('setStoreName');
+      if (!name) { toastFn('Hãy điền tên cửa hàng trước'); return; }
+      const saved = saveDefaultStore({ name, phone: val('setStorePhone'), address: val('setStoreAddress') });
+      toastFn('Đã lưu ' + saved.name + ' làm cửa hàng mặc định');
+      vibrateFn();
+      if (onSaved) onSaved(saved);
+    });
+  }
+
+  function renderCustomers(host) {
+    if (!host) return;
+    const custList = searchCustomers(savedCustomers(), custSearch, 50).map(c => {
+      const editing = manageCustomerId === c.id;
+      const panel = editing
+        ? '<div class="mg-inline-edit" id="mgCustEditPanel">' +
+            field('Tên khách', 'mgEditCustName', c.name, 'placeholder="Tên khách"') +
+            '<div class="form-row-2">' +
+              field('SĐT khách', 'mgEditCustPhone', c.phone, 'inputmode="tel"') +
+              field('Ghi chú khách', 'mgEditCustNote', c.note, 'placeholder="VD: nhà 2 tầng"') +
+            '</div>' +
+            addrField('Địa chỉ khách', 'mgEditCustAddress', c.address) +
+            '<div class="quote-btn-row">' +
+              '<button type="button" class="btn btn-primary" id="mgSaveEditCustomer">Cập nhật khách</button>' +
+              '<button type="button" class="btn btn-secondary" id="mgCancelEditCustomer">Huỷ</button>' +
+            '</div></div>'
+        : '';
+      const tel = String(c.phone || '').replace(/[^0-9+]/g, '');
+      return '<div class="mg-row-wrap cust-card' + (editing ? ' mg-editing' : '') + '">' +
+        '<div class="cust-head"><strong>' + esc(c.name || 'Khách chưa tên') + '</strong></div>' +
+        (c.phone ? '<div class="cust-line">' + window.hvacIcon('phone','ui-svg ui-svg-xs') + ' ' + esc(c.phone) + '</div>' : '') +
+        (c.address
+          ? '<button type="button" class="cust-addr mg-cust-map" data-address="' + esc(c.address) +
+            '">' + window.hvacIcon('pin') + '<span>' + esc(c.address) + '</span></button>'
+          : '') +
+        (c.note ? '<div class="cust-note">' + esc(c.note) + '</div>' : '') +
+        '<div class="cust-actions cust-actions-main">' +
+          '<button type="button" class="btn btn-primary mg-cust-dir" data-id="' + esc(c.id) + '">' + window.hvacIcon('navigation') + ' Tìm đường</button>' +
+          (tel
+            ? '<a class="btn btn-secondary cust-call" href="tel:' + esc(tel) + '">' + window.hvacIcon('phone') + ' Gọi</a>'
+            : '<button type="button" class="btn btn-secondary mg-cust-nophone">' + window.hvacIcon('phone') + ' Gọi</button>') +
+        '</div>' +
+        '<div class="cust-actions cust-actions-sub">' +
+          '<button type="button" class="btn btn-secondary mg-cust-quote" data-id="' + esc(c.id) + '">Báo giá</button>' +
+          '<button type="button" class="btn btn-secondary mg-cust-edit" data-id="' + esc(c.id) + '">' +
+            (editing ? 'Đóng' : 'Sửa') + '</button>' +
+          '<button type="button" class="btn btn-secondary mg-cust-del" data-id="' + esc(c.id) + '">Xoá</button>' +
+        '</div>' +
+        panel + '</div>';
+    }).join('');
+    const addPanel = showAddCustomer
+      ? '<div class="mg-inline-edit mg-add-panel" id="mgAddCustPanel">' +
+          field('Tên khách', 'mgCustName', '', 'placeholder="Tên khách"') +
+          '<div class="form-row-2">' + field('SĐT khách', 'mgCustPhone', '', 'inputmode="tel"') +
+          field('Ghi chú khách', 'mgCustNote', '', 'placeholder="VD: nhà 2 tầng"') + '</div>' +
+          addrField('Địa chỉ khách', 'mgCustAddress', '') +
+          '<div class="quote-btn-row">' +
+            '<button type="button" class="btn btn-primary" id="mgSaveCustomer">Lưu khách</button>' +
+            '<button type="button" class="btn btn-secondary" id="mgCancelAddCustomer">Huỷ</button>' +
+          '</div></div>'
+      : '';
+    host.innerHTML =
+      '<div class="tool-card"><div class="mg-card-head"><h3 class="tool-heading-icon"><span>Danh bạ</span></h3>' +
+        '<button type="button" class="btn btn-primary mg-add-btn" id="mgToggleAddCustomer" aria-expanded="' +
+          (showAddCustomer ? 'true' : 'false') + '">' + window.hvacIcon('plus') +
+          (showAddCustomer ? ' Đóng' : ' Thêm khách') + '</button></div>' +
+        '<div class="form-group"><input id="mgCustSearch" class="form-control" value="' + esc(custSearch) +
+        '" placeholder="Tìm khách theo tên, SĐT, địa chỉ (không cần dấu)" autocomplete="off" /></div>' +
+        addPanel +
+        (custList || '<div class="quote-empty">Chưa có khách nào được nhớ. Bấm + Thêm khách ở trên, hoặc lưu/xuất một báo giá.</div>') +
+        '</div>';
+    bindCustomerEvents(host);
+  }
+
+  function renderMaterials(host) {
+    if (!host) return;
+    // Tìm kiếm thấy cả gợi ý sẵn (sửa gợi ý = lưu thành vật tư đã nhớ);
+    // không tìm thì chỉ liệt kê vật tư đã nhớ.
+    const catalogShown = catalogSearch.trim()
+      ? searchCatalog(savedCatalog(), catalogSearch, 50)
+      : savedCatalog().slice(0, 50);
+    const catalogList = catalogShown.map(it => {
+      const editing = !!manageMaterialKey
+        && normalizeName(manageMaterialKey) === normalizeName(it.name);
+      const panel = editing
+        ? '<div class="mg-inline-edit" id="mgMatEditPanel">' +
+            field('Tên vật tư', 'mgEditMatName', it.name,
+              'placeholder="VD: Ống đồng 6mm, Máy lạnh Aqua 1HP" autocomplete="off"') +
+            '<div class="form-row-2">' +
+              field('Đơn vị', 'mgEditMatUnit', it.unit, 'placeholder="cái, m, bộ, lần..."') +
+              field('Giá đã nhớ (đ)', 'mgEditMatPrice',
+                it.price > 0 ? formatNum(it.price) : '',
+                'inputmode="numeric" placeholder="Để trống nếu chưa có giá"') +
+            '</div>' +
+            '<div class="quote-btn-row">' +
+              '<button type="button" class="btn btn-primary" id="mgSaveEditMaterial">Cập nhật vật tư</button>' +
+              '<button type="button" class="btn btn-secondary" id="mgCancelEditMaterial">Huỷ</button>' +
+            '</div></div>'
+        : '';
+      const editBtn = '<button type="button" class="btn btn-secondary qcat-edit" data-name="' +
+        esc(it.name) + '"' + (it.seed ? ' data-seed="1"' : '') + '>' +
+        (editing ? 'Đóng' : 'Sửa') + '</button>';
+      const row = it.seed
+        ? '<div class="quote-saved-row qcat-row"><div class="quote-saved-info"><strong>' +
+            esc(it.name) + ' <span class="qcat-seed-chip">Gợi ý</span></strong>' +
+            '<span>' + esc([it.unit, 'chưa nhớ giá'].filter(Boolean).join(' • ')) + '</span></div>' +
+            '<div class="qcat-actions">' + editBtn + '</div></div>'
+        : '<div class="quote-saved-row qcat-row"><div class="quote-saved-info"><strong>' + esc(it.name) + '</strong>' +
+            '<span>' + esc([it.unit, it.price > 0 ? formatVND(it.price) : 'chưa có giá',
+              it.useCount > 0 ? 'đã dùng ' + it.useCount + ' lần' : ''].filter(Boolean).join(' • ')) + '</span></div>' +
+            '<div class="qcat-actions">' +
+            '<input class="form-control qcat-price" data-name="' + esc(it.name) + '" inputmode="numeric" ' +
+              'value="' + (it.price > 0 ? esc(formatNum(it.price)) : '') + '" placeholder="Giá" title="Sửa giá đã nhớ" />' +
+            editBtn +
+            '<button type="button" class="btn btn-secondary qcat-del" data-name="' + esc(it.name) + '">Xoá</button></div></div>';
+      return '<div class="mg-row-wrap' + (editing ? ' mg-editing' : '') + '">' + row + panel + '</div>';
+    }).join('');
+    const addPanel = showAddMaterial
+      ? '<div class="mg-inline-edit mg-add-panel" id="mgAddMatPanel">' +
+          field('Tên vật tư', 'mgMatName', '',
+            'placeholder="VD: Ống đồng 6mm, Máy lạnh Aqua 1HP" autocomplete="off"') +
+          '<div class="form-row-2">' +
+            field('Đơn vị', 'mgMatUnit', '', 'placeholder="cái, m, bộ, lần..."') +
+            field('Giá đã nhớ (đ)', 'mgMatPrice', '',
+              'inputmode="numeric" placeholder="Để trống nếu chưa có giá"') +
+          '</div>' +
+          '<div class="quote-btn-row">' +
+            '<button type="button" class="btn btn-primary" id="mgSaveMaterial">Lưu vật tư</button>' +
+            '<button type="button" class="btn btn-secondary" id="mgCancelAddMaterial">Huỷ</button>' +
+          '</div></div>'
+      : '';
+    host.innerHTML =
+      '<div class="tool-card"><div class="mg-card-head"><h3 class="tool-heading-icon"><span>Vật tư đã nhớ</span></h3>' +
+        '<button type="button" class="btn btn-primary mg-add-btn" id="mgToggleAddMaterial" aria-expanded="' +
+          (showAddMaterial ? 'true' : 'false') + '">' + window.hvacIcon('plus') +
+          (showAddMaterial ? ' Đóng' : ' Thêm vật tư') + '</button></div>' +
+        '<div class="form-group"><input id="mgCatalogSearch" class="form-control" value="' + esc(catalogSearch) +
+        '" placeholder="Tìm vật tư (không cần dấu, VD: aqua)" autocomplete="off" /></div>' +
+        addPanel +
+        (catalogList || '<div class="quote-empty">Chưa có vật tư nào được nhớ. Bấm + Thêm vật tư ở trên, hoặc lưu/xuất một báo giá, vật tư sẽ tự được ghi nhớ kèm giá.</div>') +
+        '</div>';
+    bindMaterialEvents(host);
+  }
+
+  function preservingScroll(renderFn, host) {
+    const y = window.scrollY || document.documentElement.scrollTop || 0;
+    renderFn(host);
+    window.scrollTo(0, y);
+    if (window.requestAnimationFrame) window.requestAnimationFrame(() => window.scrollTo(0, y));
+  }
+
+  function bindCustomerEvents(host) {
+    if (window.HVAC_ADDRESS) {
+      window.HVAC_ADDRESS.bind('mgCustAddress', toastFn);
+      window.HVAC_ADDRESS.bind('mgEditCustAddress', toastFn);
+    }
+    const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+    const rerender = () => preservingScroll(renderCustomers, host);
+    on('mgCustSearch', 'input', e => {
+      custSearch = e.target.value;
+      rerender();
+      const el = document.getElementById('mgCustSearch');
+      if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); }
+    });
+    on('mgToggleAddCustomer', 'click', () => {
+      showAddCustomer = !showAddCustomer;
+      rerender();
+      if (showAddCustomer) {
+        const el = document.getElementById('mgCustName');
+        if (el) el.focus({ preventScroll: true });
+      }
+    });
+    on('mgCancelAddCustomer', 'click', () => { showAddCustomer = false; rerender(); });
+    on('mgSaveCustomer', 'click', () => {
+      const cust = { name: val('mgCustName'), phone: val('mgCustPhone'),
+        address: val('mgCustAddress'), note: val('mgCustNote') };
+      if (!customerKey(cust)) { toastFn('Hãy điền tên hoặc SĐT khách trước'); return; }
+      saveJSON(CUSTOMER_KEY, upsertCustomer(savedCustomers(), cust, Date.now(), null));
+      showAddCustomer = false;
+      rerender();
+      toastFn('Đã nhớ khách ' + (cust.name || cust.phone));
+      vibrateFn();
+    });
+    on('mgSaveEditCustomer', 'click', () => {
+      const cust = { name: val('mgEditCustName'), phone: val('mgEditCustPhone'),
+        address: val('mgEditCustAddress'), note: val('mgEditCustNote') };
+      if (!customerKey(cust)) { toastFn('Hãy điền tên hoặc SĐT khách trước'); return; }
+      saveJSON(CUSTOMER_KEY, upsertCustomer(savedCustomers(), cust, Date.now(), manageCustomerId));
+      manageCustomerId = null;
+      rerender();
+      toastFn('Đã cập nhật khách ' + (cust.name || cust.phone));
+      vibrateFn();
+    });
+    on('mgCancelEditCustomer', 'click', () => { manageCustomerId = null; rerender(); });
+    host.querySelectorAll('.mg-cust-edit').forEach(btn => btn.addEventListener('click', () => {
+      // Bấm Sửa: bảng sửa mở ngay dưới dòng khách; bấm lại để đóng.
+      manageCustomerId = manageCustomerId === btn.dataset.id ? null : btn.dataset.id;
+      rerender();
+      const panel = document.getElementById('mgCustEditPanel');
+      if (panel) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const el = document.getElementById('mgEditCustName');
+        if (el) el.focus({ preventScroll: true });
+      }
+    }));
+    host.querySelectorAll('.mg-cust-del').forEach(btn => btn.addEventListener('click', async () => {
+      const c = savedCustomers().find(x => x.id === btn.dataset.id);
+      const who = (c && (c.name || c.phone)) || 'khách này';
+      if (!await appConfirm('Xoá khách "' + who + '" khỏi danh bạ đã nhớ?', { danger: true })) return;
+      saveJSON(CUSTOMER_KEY, savedCustomers().filter(x => x.id !== btn.dataset.id));
+      if (manageCustomerId === btn.dataset.id) manageCustomerId = null;
+      if (editingCustomerId === btn.dataset.id) editingCustomerId = null;
+      rerender();
+      toastFn('Đã xoá khách khỏi danh sách đã nhớ');
+    }));
+    host.querySelectorAll('.mg-cust-dir').forEach(btn => btn.addEventListener('click', () => {
+      const c = savedCustomers().find(x => x.id === btn.dataset.id);
+      if (window.HVAC_ADDRESS) window.HVAC_ADDRESS.openDirections(c ? c.address : '', toastFn);
+    }));
+    host.querySelectorAll('.mg-cust-map').forEach(btn => btn.addEventListener('click', () => {
+      if (window.HVAC_ADDRESS) window.HVAC_ADDRESS.openMaps(btn.dataset.address, toastFn);
+    }));
+    host.querySelectorAll('.mg-cust-nophone').forEach(btn => btn.addEventListener('click', () => {
+      toastFn('Khách chưa có SĐT — bấm Sửa để điền số nhé');
+    }));
+    host.querySelectorAll('.mg-cust-quote').forEach(btn => btn.addEventListener('click', () => {
+      const c = savedCustomers().find(x => x.id === btn.dataset.id);
+      if (!c) return;
+      if (!current) current = blankQuote();
+      current.customer = { name: c.name, phone: c.phone, address: c.address, note: c.note };
+      editingCustomerId = c.id;
+      renderQuoteTool();
+      if (openQuoteFn) openQuoteFn();
+      toastFn('Đã điền khách ' + (c.name || c.phone) + ' vào báo giá');
+    }));
+  }
+
+  function bindMaterialEvents(host) {
+    const rerender = () => preservingScroll(renderMaterials, host);
+    const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    const search = document.getElementById('mgCatalogSearch');
+    if (search) search.addEventListener('input', e => {
+      catalogSearch = e.target.value;
+      rerender();
+      const el = document.getElementById('mgCatalogSearch');
+      if (el) { el.focus({ preventScroll: true }); el.setSelectionRange(el.value.length, el.value.length); }
+    });
+    function saveMaterial(entry, key, wasSeed) {
+      if (!normalizeName(entry.name)) { toastFn('Hãy điền tên vật tư trước'); return false; }
+      const res = saveCatalogEntry(savedCatalog(), entry, key, Date.now());
+      saveJSON(CATALOG_KEY, res.list);
+      if (entry.price > 0) rememberPrices([entry]);
+      manageMaterialKey = null;
+      manageMaterialSeed = false;
+      if (!key) showAddMaterial = false; // lưu từ form thêm -> đóng panel
+      rerender();
+      toastFn(res.merged
+        ? 'Đã gộp vào vật tư đã nhớ: ' + entry.name
+        : (wasSeed ? 'Đã thêm ' + entry.name + ' vào vật tư đã nhớ'
+          : 'Đã lưu vật tư ' + entry.name));
+      vibrateFn();
+      return true;
+    }
+    const toggleAddBtn = document.getElementById('mgToggleAddMaterial');
+    if (toggleAddBtn) toggleAddBtn.addEventListener('click', () => {
+      showAddMaterial = !showAddMaterial;
+      rerender();
+      if (showAddMaterial) {
+        const el = document.getElementById('mgMatName');
+        if (el) el.focus({ preventScroll: true });
+      }
+    });
+    const cancelAddBtn = document.getElementById('mgCancelAddMaterial');
+    if (cancelAddBtn) cancelAddBtn.addEventListener('click', () => {
+      showAddMaterial = false;
+      rerender();
+    });
+    const addBtn = document.getElementById('mgSaveMaterial');
+    if (addBtn) addBtn.addEventListener('click', () => {
+      saveMaterial({ name: val('mgMatName'), unit: val('mgMatUnit'),
+        price: parseMoney(val('mgMatPrice')) }, null, false);
+    });
+    const saveEditBtn = document.getElementById('mgSaveEditMaterial');
+    if (saveEditBtn) saveEditBtn.addEventListener('click', () => {
+      saveMaterial({ name: val('mgEditMatName'), unit: val('mgEditMatUnit'),
+        price: parseMoney(val('mgEditMatPrice')) }, manageMaterialKey, manageMaterialSeed);
+    });
+    const cancelBtn = document.getElementById('mgCancelEditMaterial');
+    if (cancelBtn) cancelBtn.addEventListener('click', () => {
+      manageMaterialKey = null;
+      manageMaterialSeed = false;
+      rerender();
+    });
+    host.querySelectorAll('.qcat-edit').forEach(btn => btn.addEventListener('click', () => {
+      // Bấm Sửa: bảng sửa mở ngay dưới dòng vật tư; bấm lại để đóng.
+      const same = manageMaterialKey
+        && normalizeName(manageMaterialKey) === normalizeName(btn.dataset.name);
+      manageMaterialKey = same ? null : btn.dataset.name;
+      manageMaterialSeed = same ? false : btn.dataset.seed === '1';
+      rerender();
+      const panel = document.getElementById('mgMatEditPanel');
+      if (panel) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const el = document.getElementById('mgEditMatName');
+        if (el) el.focus({ preventScroll: true });
+      }
+    }));
+    host.querySelectorAll('.qcat-del').forEach(btn => btn.addEventListener('click', async () => {
+      if (!await appConfirm('Xoá vật tư "' + btn.dataset.name + '" khỏi danh mục đã nhớ?',
+        { danger: true })) return;
+      saveJSON(CATALOG_KEY, savedCatalog()
+        .filter(x => normalizeName(x.name) !== normalizeName(btn.dataset.name)));
+      if (manageMaterialKey
+        && normalizeName(manageMaterialKey) === normalizeName(btn.dataset.name)) {
+        manageMaterialKey = null;
+        manageMaterialSeed = false;
+      }
+      rerender();
+      toastFn('Đã xoá vật tư khỏi danh mục đã nhớ');
+    }));
+    host.querySelectorAll('.qcat-price').forEach(inp => inp.addEventListener('change', () => {
+      const price = parseMoney(inp.value);
+      saveJSON(CATALOG_KEY, upsertCatalogItem(savedCatalog(),
+        { name: inp.dataset.name, price }, Date.now(), false));
+      rememberPrices([{ name: inp.dataset.name, price }]);
+      rerender();
+      toastFn('Đã cập nhật giá đã nhớ cho ' + inp.dataset.name);
     }));
   }
 
   function initQuoteTool(opts) {
     if (opts && opts.showToast) toastFn = opts.showToast;
     if (opts && opts.nativeVibrate) vibrateFn = opts.nativeVibrate;
+    if (opts && opts.openManage) openManageFn = opts.openManage;
+    if (opts && opts.openQuote) openQuoteFn = opts.openQuote;
     if (!document.getElementById('tool-quote')) return;
     current = blankQuote();
     renderQuoteTool();
@@ -1399,10 +1995,15 @@
     PRESET_ITEMS, parseMoney, parseQty, formatVND, formatNum, normalizeName,
     calcTotals, warrantyText, quoteFilename, formatDateVi,
     buildXlsx, buildPdf, buildPdfFromJpegs, crc32, zipStore,
+    buildJobXlsx, buildJobPdf, jobFilename, jobWarrantyLine, jobMaintenanceLine, exportJobReceipt,
     normalizePhone, customerKey, upsertCustomer, mergeCustomers,
     deriveCustomersFromQuotes, searchCustomers,
-    seedCatalog, sanitizeCatalogItem, upsertCatalogItem, rememberCatalogItems,
+    seedCatalog, sanitizeCatalogItem, upsertCatalogItem, saveCatalogEntry, rememberCatalogItems,
     mergeCatalog, deriveCatalog, searchCatalog,
-    initQuoteTool, getBackupData, applyBackupData
+    initQuoteTool, renderCustomers, renderMaterials, renderStoreSettings,
+    savedQuotesCount, savedQuotesCardHtml, bindSavedQuotesEvents,
+    defaultStoreName, defaultStoreProfile, saveDefaultStore, getBackupData, applyBackupData,
+    QUOTE_TYPES, quoteTypeOf, quoteTypeLabel, quoteTitle, presetItemsFor, itemsAreUntouchedPresets,
+    resolveQuoteStore
   };
 });

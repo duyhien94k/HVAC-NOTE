@@ -3,6 +3,10 @@ package com.hvac.errorlookup;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -25,6 +29,7 @@ import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -53,6 +58,20 @@ public class MainActivity extends Activity {
     private static final String KEY_OTA_CODE = "ota_code";
     private static final int REQUEST_FILE_CHOOSER = 1001;
     private static final int REQUEST_CAMERA_PERMISSION = 1002;
+    private static final int REQUEST_LOCATION_PERMISSION = 1003;
+    private static final int REQUEST_NOTIFICATION_PERMISSION = 1004;
+    private static final String WORK_CHANNEL_ID = "nhac_cong_viec";
+    private static final int WORK_NOTIFICATION_ID = 4201;
+    // Lily 2026-12-22: bỏ thông báo chung "N việc cần chú ý" trong ngăn
+    // thông báo. Chỉ còn thử badge qua provider/broadcast của launcher;
+    // các id kênh cũ giữ lại để xoá kênh + huỷ thông báo cũ khi mở app.
+    private static final String BADGE_CHANNEL_ID = "badge_cong_viec_v3";
+    private static final String BADGE_OLD_CHANNEL_ID = "badge_cong_viec_v2";
+    private static final String KEY_BADGE_COUNT = "app_badge_count";
+    private static final int BADGE_NOTIFICATION_ID = 4202;
+    private String pendingNotifTitle = null;
+    private String pendingNotifBody = null;
+    private int pendingNotifCount = 0;
 
     private WebView webView;
     private android.widget.FrameLayout rootView;
@@ -62,6 +81,8 @@ public class MainActivity extends Activity {
     private volatile String currentApkFileName = null;
     private ValueCallback<Uri[]> filePathCallback = null;
     private PermissionRequest pendingPermissionRequest = null;
+    private GeolocationPermissions.Callback pendingGeoCallback = null;
+    private String pendingGeoOrigin = null;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -81,6 +102,7 @@ public class MainActivity extends Activity {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setGeolocationEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);
         // The bundled/OTA pages only need their own file:// assets plus CORS-enabled
@@ -136,6 +158,32 @@ public class MainActivity extends Activity {
                     Toast.makeText(MainActivity.this, "Không mở được trình chọn tệp", Toast.LENGTH_SHORT).show();
                     return false;
                 }
+            }
+
+            @Override
+            public void onGeolocationPermissionsShowPrompt(final String origin,
+                    final GeolocationPermissions.Callback callback) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        boolean granted = Build.VERSION.SDK_INT < 23
+                                || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                                || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                        if (granted) {
+                            callback.invoke(origin, true, false);
+                            return;
+                        }
+                        if (pendingGeoCallback != null) {
+                            pendingGeoCallback.invoke(pendingGeoOrigin, false, false);
+                        }
+                        pendingGeoCallback = callback;
+                        pendingGeoOrigin = origin;
+                        requestPermissions(new String[]{
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION},
+                                REQUEST_LOCATION_PERMISSION);
+                    }
+                });
             }
 
             @Override
@@ -207,7 +255,24 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         root.requestApplyInsets();
-        webView.loadUrl(resolveStartUrl());
+        String startUrl = resolveStartUrl();
+        if (getIntent() != null && getIntent().getBooleanExtra("open_work_tab", false)) {
+            startUrl += "?open=work";
+        }
+        webView.loadUrl(startUrl);
+    }
+
+    // Preview builds (package *.preview / versionName chứa "preview") không bao giờ
+    // được nhận OTA/APK update: gói release sẽ ghi đè www đang thử nghiệm.
+    private boolean isPreviewBuildInternal() {
+        try {
+            String pkg = getPackageName();
+            if (pkg != null && pkg.endsWith(".preview")) return true;
+            String ver = getPackageManager().getPackageInfo(pkg, 0).versionName;
+            return ver != null && ver.toLowerCase().contains("preview");
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private int getInstalledVersionCode() {
@@ -227,6 +292,12 @@ public class MainActivity extends Activity {
             File otaIndex = new File(otaDir, "index.html");
             File otaAppJs = new File(otaDir, "app.js");
 
+            if (isPreviewBuildInternal()) {
+                // Preview luôn chạy www đóng gói trong APK; xoá OTA cũ nếu từng lỡ áp dụng.
+                if (otaDir.exists()) deleteRecursive(otaDir);
+                prefs.edit().remove(KEY_OTA_CODE).remove(KEY_OTA_VER).apply();
+                return "file:///android_asset/www/index.html";
+            }
             if (otaCode > apkCode && otaIndex.exists() && otaAppJs.exists()) {
                 return Uri.fromFile(otaIndex).toString();
             }
@@ -256,6 +327,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // Áp lại số badge gần nhất mỗi lần app trở lại foreground (đồng
+        // thời huỷ thông báo badge chung cũ nếu còn), JS sẽ đồng bộ số
+        // mới ngay sau khi render.
+        try {
+            SharedPreferences prefs = getSharedPreferences(OTA_PREFS, MODE_PRIVATE);
+            if (prefs.contains(KEY_BADGE_COUNT)) {
+                setAppBadgeCountInternal(prefs.getInt(KEY_BADGE_COUNT, 0));
+            }
+        } catch (Exception ignored) {
+        }
         if (pendingInstallAfterPermission && Build.VERSION.SDK_INT >= 26) {
             if (getPackageManager().canRequestPackageInstalls()) {
                 pendingInstallAfterPermission = false;
@@ -300,7 +381,276 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        if (requestCode == REQUEST_LOCATION_PERMISSION) {
+            GeolocationPermissions.Callback cb = pendingGeoCallback;
+            String origin = pendingGeoOrigin;
+            pendingGeoCallback = null;
+            pendingGeoOrigin = null;
+            if (cb != null) {
+                boolean granted = false;
+                if (grantResults != null) {
+                    for (int r : grantResults) {
+                        if (r == PackageManager.PERMISSION_GRANTED) granted = true;
+                    }
+                }
+                cb.invoke(origin, granted, false);
+                if (!granted) {
+                    Toast.makeText(this, "Cần cấp quyền Vị trí để định vị địa chỉ khách", Toast.LENGTH_SHORT).show();
+                }
+            }
+            return;
+        }
+        if (requestCode == REQUEST_NOTIFICATION_PERMISSION) {
+            boolean granted = grantResults != null && grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted && pendingNotifTitle != null) {
+                postWorkNotificationInternal(pendingNotifTitle, pendingNotifBody, pendingNotifCount);
+            } else if (!granted) {
+                Toast.makeText(this, "Chưa cấp quyền Thông báo — nhắc việc vẫn hiện trong app", Toast.LENGTH_SHORT).show();
+            }
+            pendingNotifTitle = null;
+            pendingNotifBody = null;
+            pendingNotifCount = 0;
+            return;
+        }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
+    private boolean hasNotificationPermission() {
+        return Build.VERSION.SDK_INT < 33
+                || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    // Icon nhỏ cho thông báo phải là drawable đơn sắc hợp lệ; icon launcher
+    // (mipmap/adaptive) có thể bị SystemUI/ColorOS loại bỏ khiến notify()
+    // không để lại thông báo nào trong ngăn. Dùng ic_stat_badge riêng,
+    // không tìm thấy thì lùi về icon hệ thống để không bao giờ bằng 0.
+    private int notificationSmallIcon() {
+        int id = getResources().getIdentifier("ic_stat_badge", "drawable", getPackageName());
+        return id != 0 ? id : android.R.drawable.ic_dialog_info;
+    }
+
+    // Thông báo nhắc công việc trên điện thoại; chạm vào mở app (tab Công việc
+    // hiện sẵn lịch + thẻ nhắc khi mở lại). Kênh riêng "Nhắc công việc" để
+    // người dùng tắt/mở trong Cài đặt máy; bản preview dùng kênh của riêng nó
+    // vì khác package.
+    private PendingIntent openWorkPendingIntent(int requestCode) {
+        Intent open = new Intent(this, MainActivity.class);
+        open.putExtra("open_work_tab", true);
+        open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT
+                | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+        return PendingIntent.getActivity(this, requestCode, open, piFlags);
+    }
+
+    private boolean postWorkNotificationInternal(String title, String body, int count) {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return false;
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel channel = new NotificationChannel(
+                        WORK_CHANNEL_ID, "Nhắc công việc", NotificationManager.IMPORTANCE_DEFAULT);
+                channel.setDescription("Nhắc hẹn việc / bảo trì đến hạn");
+                channel.setShowBadge(true);
+                nm.createNotificationChannel(channel);
+            }
+            Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(this, WORK_CHANNEL_ID)
+                    : new Notification.Builder(this);
+            builder.setSmallIcon(notificationSmallIcon())
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setStyle(new Notification.BigTextStyle().bigText(body))
+                    .setContentIntent(openWorkPendingIntent(WORK_NOTIFICATION_ID))
+                    .setNumber(Math.max(count, 0))
+                    .setAutoCancel(true);
+            if (Build.VERSION.SDK_INT >= 26) {
+                builder.setBadgeIconType(Notification.BADGE_ICON_SMALL);
+            }
+            Notification notification = builder.build();
+            applyXiaomiBadge(notification, Math.max(count, 0));
+            nm.notify(WORK_NOTIFICATION_ID, notification);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // Cập nhật số badge trên icon app qua provider/broadcast riêng của
+    // từng launcher (Samsung, Sony, HTC, LG, Huawei, OPPO, vivo, Xiaomi).
+    // Lily 2026-12-22: KHÔNG đăng thông báo chung "N việc cần chú ý" nữa
+    // (xấu ngăn thông báo, ColorOS cũng không hiện số) — mỗi lần đồng bộ
+    // đều huỷ thông báo badge cũ (4202) và xoá các kênh badge cũ để máy
+    // đã cài bản trước tự sạch. Chuông trong app, nhắc việc và nhắc giờ
+    // hẹn trước 1 giờ không đổi. count <= 0 thì xoá badge mọi nơi.
+    private boolean setAppBadgeCountInternal(int count) {
+        int badge = Math.max(count, 0);
+        try {
+            getSharedPreferences(OTA_PREFS, MODE_PRIVATE).edit()
+                    .putInt(KEY_BADGE_COUNT, badge).apply();
+        } catch (Exception ignored) {
+        }
+        boolean applied = applyLauncherBadges(badge);
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.cancel(BADGE_NOTIFICATION_ID);
+                if (Build.VERSION.SDK_INT >= 26) {
+                    try { nm.deleteNotificationChannel(BADGE_CHANNEL_ID); } catch (Exception ignored) {}
+                    try { nm.deleteNotificationChannel(BADGE_OLD_CHANNEL_ID); } catch (Exception ignored) {}
+                    try { nm.deleteNotificationChannel("badge_cong_viec"); } catch (Exception ignored) {}
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return applied;
+    }
+
+    // Xiaomi/HyperOS: reflection vào Notification.extraNotification
+    // .setMessageCount(n) — cách duy nhất launcher Xiaomi hiện số.
+    private void applyXiaomiBadge(Notification notification, int count) {
+        try {
+            java.lang.reflect.Field field =
+                    notification.getClass().getDeclaredField("extraNotification");
+            Object extra = field.get(notification);
+            java.lang.reflect.Method method = extra.getClass()
+                    .getDeclaredMethod("setMessageCount", int.class);
+            method.invoke(extra, count);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private boolean applyLauncherBadges(int count) {
+        boolean applied = false;
+        String pkg = getPackageName();
+        String cls = MainActivity.class.getName();
+        // Samsung + LG: broadcast BADGE_COUNT_UPDATE.
+        try {
+            Intent intent = new Intent("android.intent.action.BADGE_COUNT_UPDATE");
+            intent.putExtra("badge_count", count);
+            intent.putExtra("badge_count_package_name", pkg);
+            intent.putExtra("badge_count_class_name", cls);
+            sendBroadcast(intent);
+            applied = true;
+        } catch (Exception ignored) {
+        }
+        // Samsung: badge provider.
+        try {
+            Uri uri = Uri.parse("content://com.sec.badge/apps");
+            ContentValues values = new ContentValues();
+            values.put("package", pkg);
+            values.put("class", cls);
+            values.put("badgecount", count);
+            int updated = getContentResolver().update(uri, values,
+                    "package=? AND class=?", new String[]{pkg, cls});
+            if (updated == 0 && count > 0) {
+                getContentResolver().insert(uri, values);
+            }
+            applied = true;
+        } catch (Exception ignored) {
+        }
+        // Sony.
+        try {
+            Intent intent = new Intent("com.sonyericsson.home.action.UPDATE_BADGE");
+            intent.putExtra("com.sonyericsson.home.intent.extra.badge.ACTIVITY_NAME", cls);
+            intent.putExtra("com.sonyericsson.home.intent.extra.badge.SHOW_MESSAGE", count > 0);
+            intent.putExtra("com.sonyericsson.home.intent.extra.badge.MESSAGE", String.valueOf(count));
+            intent.putExtra("com.sonyericsson.home.intent.extra.badge.PACKAGE_NAME", pkg);
+            sendBroadcast(intent);
+            applied = true;
+        } catch (Exception ignored) {
+        }
+        // HTC.
+        try {
+            Intent intent = new Intent("com.htc.launcher.action.UPDATE_SHORTCUT");
+            intent.putExtra("packagename", pkg);
+            intent.putExtra("count", count);
+            sendBroadcast(intent);
+            applied = true;
+        } catch (Exception ignored) {
+        }
+        // vivo.
+        try {
+            Intent intent = new Intent("launcher.action.CHANGE_APPLICATION_NOTIFICATION_NUM");
+            intent.putExtra("packageName", pkg);
+            intent.putExtra("className", cls);
+            intent.putExtra("notificationNum", count);
+            sendBroadcast(intent);
+            applied = true;
+        } catch (Exception ignored) {
+        }
+        // Huawei: badge provider.
+        try {
+            Bundle extras = new Bundle();
+            extras.putString("package", pkg);
+            extras.putString("class", cls);
+            extras.putInt("badgecount", count);
+            getContentResolver().call(
+                    Uri.parse("content://com.huawei.android.launcher.settings/badge/"),
+                    "change_badge", null, extras);
+            applied = true;
+        } catch (Exception ignored) {
+        }
+        // OPPO/ColorOS: provider badge (update, chưa có dòng thì insert),
+        // call setAppBadgeCount và broadcast unsettledevent — ColorOS các
+        // đời nhận khác nhau, gửi cả ba, lỗi từng cách thì bỏ qua.
+        try {
+            Uri badgeUri = Uri.parse("content://com.android.badge/badge");
+            ContentValues values = new ContentValues();
+            values.put("app_badge_count", count);
+            int updated = getContentResolver().update(badgeUri,
+                    values, "package_name=?", new String[]{pkg});
+            if (updated == 0) {
+                ContentValues insert = new ContentValues();
+                insert.put("package_name", pkg);
+                insert.put("class_name", cls);
+                insert.put("app_badge_count", count);
+                getContentResolver().insert(badgeUri, insert);
+            }
+            applied = true;
+        } catch (Exception ignored) {
+        }
+        try {
+            Bundle extras = new Bundle();
+            extras.putInt("app_badge_count", count);
+            extras.putString("package_name", pkg);
+            extras.putString("class_name", cls);
+            getContentResolver().call(Uri.parse("content://com.android.badge/badge"),
+                    "setAppBadgeCount", null, extras);
+            applied = true;
+        } catch (Exception ignored) {
+        }
+        try {
+            Intent intent = new Intent("com.oppo.unsettledevent");
+            intent.putExtra("packageName", pkg);
+            intent.putExtra("className", cls);
+            intent.putExtra("number", count);
+            intent.putExtra("upgradeNumber", count);
+            sendBroadcast(intent);
+            applied = true;
+        } catch (Exception ignored) {
+        }
+        // Xiaomi: launcher favorites provider (bổ trợ cho extraNotification).
+        try {
+            ContentValues values = new ContentValues();
+            values.put("itemCount", count);
+            getContentResolver().update(
+                    Uri.parse("content://com.miui.home.launcher.settings/favorites"),
+                    values, "intent LIKE ?", new String[]{"%" + pkg + "%"});
+            applied = true;
+        } catch (Exception ignored) {
+        }
+        return applied;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.getBooleanExtra("open_work_tab", false) && webView != null) {
+            webView.evaluateJavascript(
+                    "window.__openWorkTab && window.__openWorkTab()", null);
+        }
     }
 
     private boolean isDeviceInDarkMode(Configuration config) {
@@ -546,6 +896,87 @@ public class MainActivity extends Activity {
             }
         }
 
+        // Mở link ngoài (Google Maps tra địa chỉ) ở app/trình duyệt mặc định.
+        // Chỉ cho phép link Google Maps để tránh mở URL tuỳ tiện từ nội dung OTA.
+        @JavascriptInterface
+        public boolean openExternalUrl(String url) {
+            try {
+                if (url == null || !url.startsWith("https://www.google.com/maps/")) return false;
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(intent);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        // JS đẩy thông báo công việc; chưa có quyền (Android 13+) thì xin
+        // quyền và giữ nội dung chờ, cấp xong tự đăng thông báo.
+        @JavascriptInterface
+        public boolean postWorkNotification(final String title, final String body) {
+            return postWorkNotificationWithCount(title, body, 0);
+        }
+
+        // count = số việc đến hạn, hiện thành badge trên icon app.
+        @JavascriptInterface
+        public boolean postWorkNotificationWithCount(final String title, final String body,
+                                                     final int count) {
+            if (title == null || body == null) return false;
+            if (!hasNotificationPermission()) {
+                pendingNotifTitle = title;
+                pendingNotifBody = body;
+                pendingNotifCount = count;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                                REQUEST_NOTIFICATION_PERMISSION);
+                    }
+                });
+                return true;
+            }
+            return postWorkNotificationInternal(title, body, count);
+        }
+
+        // JS gọi mỗi khi số badge chuông thay đổi (mở app, lưu/hoàn thành
+        // ca, Bỏ qua hôm nay) để số trên icon luôn khớp.
+        @JavascriptInterface
+        public boolean setAppBadgeCount(final int count) {
+            return setAppBadgeCountInternal(count);
+        }
+
+        // JS đẩy danh sách hẹn việc sắp tới (JSON) để native đặt báo
+        // thức nhắc trước 1 giờ hẹn; gọi khi mở app và sau mỗi lần
+        // lưu/sửa/xoá/hoàn thành hẹn. Chưa có quyền thông báo thì xin
+        // quyền luôn để tới giờ còn hiện được.
+        @JavascriptInterface
+        public boolean scheduleAppointmentReminders(final String json) {
+            boolean ok = AppointmentReminderReceiver.scheduleAll(context, json);
+            if (ok && json != null && json.length() > 2
+                    && !hasNotificationPermission()) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        requestPermissions(
+                                new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                                REQUEST_NOTIFICATION_PERMISSION);
+                    }
+                });
+            }
+            return ok;
+        }
+
+        @JavascriptInterface
+        public boolean requestNotificationPermission() {
+            if (hasNotificationPermission()) return true;
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                            REQUEST_NOTIFICATION_PERMISSION);
+                }
+            });
+            return false;
+        }
+
         @JavascriptInterface
         public String getAppVersion() {
             try {
@@ -556,13 +987,23 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getPackageName() {
+            return context.getPackageName();
+        }
+
+        @JavascriptInterface
+        public boolean isPreviewBuild() {
+            return isPreviewBuildInternal();
+        }
+
+        @JavascriptInterface
         public int getAppVersionCode() {
             return getInstalledVersionCode();
         }
 
         @JavascriptInterface
         public boolean supportsOtaUpdate() {
-            return true;
+            return !isPreviewBuildInternal();
         }
 
         /**
@@ -570,6 +1011,7 @@ public class MainActivity extends Activity {
          */
         @JavascriptInterface
         public boolean downloadAndApplyOta(final String zipUrl, final String targetVer, final int targetCode) {
+            if (isPreviewBuildInternal()) return false;
             return startOtaDownload(zipUrl, targetVer, targetCode, null);
         }
 
@@ -580,6 +1022,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean downloadAndApplyOtaVerified(final String zipUrl, final String targetVer,
                                                    final int targetCode, final String expectedSha256) {
+            if (isPreviewBuildInternal()) return false;
             if (expectedSha256 == null || !expectedSha256.trim().matches("(?i)[0-9a-f]{64}")) {
                 return false;
             }
@@ -793,6 +1236,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean downloadAndInstallApk(final String apkUrl) {
+            if (isPreviewBuildInternal()) return false;
             if (isDownloadingApk) return false;
             if (!UpdatePolicy.isAllowedApkUrl(apkUrl)) return false;
             isDownloadingApk = true;

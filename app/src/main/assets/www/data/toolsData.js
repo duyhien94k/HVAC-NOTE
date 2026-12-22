@@ -720,7 +720,7 @@ window.AC_SENSOR_NOTES = [
   {"brand": "Toshiba", "note": "TA / TC / TCJ chuẩn 10kΩ @ 25°C; TD ống đẩy 50kΩ"},
   {"brand": "Gree", "note": "Gree dân dụng rất hay dùng 15kΩ (phòng) & 20kΩ (đầu đồng)"},
   {"brand": "Midea", "note": "T1/T2/T3/T4 chuẩn 10kΩ @ 25°C; T5 ống đẩy 50kΩ"},
-  {"brand": "Casper", "note": "Đời Mono hay dùng 5kΩ; Inverter/bo Midea dùng 10kΩ"},
+  {"brand": "Casper", "note": "Đời Mono hay dùng 5kΩ; Inverter/board Midea dùng 10kΩ"},
   {"brand": "Aqua / Sanyo", "note": "Đo đối chiếu trực tiếp hoặc tra theo điện áp phân áp 2.5V"},
   {"brand": "Reetech / Nagakawa", "note": "Dòng OEM Midea/Gree phổ biến 10kΩ hoặc 15–20kΩ"},
   {"brand": "Sharp / AUX / Hisense", "note": "Sharp/AUX/Hisense phổ biến 5kΩ hoặc 10kΩ @ 25°C"}

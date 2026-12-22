@@ -10,7 +10,7 @@ window.HVAC_TAXONOMY = {
       "label": "Treo tường / Dân dụng",
       "color": "#38BDF8",
       "order": 10,
-      "count": 597
+      "count": 622
     },
     {
       "id": "am_tran",
@@ -208,6 +208,17 @@ window.HVAC_TAXONOMY = {
         "reetech"
       ],
       "count": 7
+    },
+    {
+      "model": "Treo tường Inverter 12K/18K/24K",
+      "file": "ma_loi_chung",
+      "device": "ac",
+      "systemType": "residential",
+      "machineType": "treo_tuong",
+      "brands": [
+        "samsung"
+      ],
+      "count": 25
     },
     {
       "model": "Nagakawa Tủ đứng",

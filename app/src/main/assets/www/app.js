@@ -17,7 +17,9 @@
     CUSTOM_TIPS: 'hvac_custom_tips_v1',
     CHECKLIST: 'hvac_checklist_v1',
     THEME: 'hvac_theme_v1',
-    UPDATE_DISMISSED_VER: 'hvac_update_dismissed_ver_v1'
+    UPDATE_DISMISSED_VER: 'hvac_update_dismissed_ver_v1',
+    GAS_ORDER: 'hvac_gas_order_v1',
+    GAS_SELECTED: 'hvac_gas_selected_v1'
   };
 
   const state = {
@@ -38,7 +40,9 @@
     remoteModel: 'all',
     remoteGuideOpen: false,
     selectedGasCategory: 'all',
-    selectedGas: 'R32',
+    selectedGas: loadJSON(STORAGE_KEYS.GAS_SELECTED, 'R32'),
+    gasOrder: loadJSON(STORAGE_KEYS.GAS_ORDER, []),
+    gasSelectorOpen: false,
     ptPhase: 'dew',
     ptTemp: 7,
     currentDetailId: null,
@@ -341,6 +345,7 @@
 
   // ==================== LEFT SLIDE-OUT DRAWER ====================
   function openDrawer() {
+    if (typeof refreshSettingsStoreName === 'function') refreshSettingsStoreName();
     updateDrawerActiveUI();
     document.getElementById('sideDrawer').classList.add('open');
     nativeVibrate();
@@ -529,11 +534,38 @@
   }
 
   // ==================== TAB 1: SEARCH & FILTER ====================
+  // Hiện dần hàng lọc để tiết kiệm diện tích (Lily 2026-12-22):
+  // chọn thiết bị mới hiện hãng, chọn hãng mới hiện loại máy,
+  // chọn loại máy/đèn nháy mới hiện model. Chọn "Tất cả" ở hàng nào
+  // thì thu các hàng sâu hơn (handler đã reset bộ lọc sâu hơn).
+  // Vào sẵn bộ lọc (từ Hãng/trang chủ/đèn nháy) thì hiện tới cấp đó.
+  function updateFilterRowsVisibility() {
+    const brandRow = document.getElementById('brandChips');
+    const typeRow = document.getElementById('systemFilters');
+    const modelRow = document.getElementById('modelFilters');
+    const showBrand = state.selectedDevice !== 'all' || state.selectedBrand !== 'all'
+      || state.selectedSystem !== 'all' || state.blinkOnly;
+    const showType = state.selectedBrand !== 'all'
+      || state.selectedSystem !== 'all' || state.blinkOnly;
+    const showModel = (state.selectedSystem !== 'all' || state.blinkOnly)
+      && modelRow && modelRow.innerHTML.trim() !== '';
+    [[brandRow, showBrand], [typeRow, showType], [modelRow, showModel]].forEach(([row, show]) => {
+      if (!row) return;
+      const wasHidden = row.classList.contains('filter-row-hidden');
+      row.classList.toggle('filter-row-hidden', !show);
+      if (show && wasHidden) {
+        row.classList.remove('filter-row-enter');
+        void row.offsetWidth;
+        row.classList.add('filter-row-enter');
+      }
+    });
+  }
+
   function renderDeviceFilters() {
     const container = document.getElementById('deviceFilters');
     if (!container) return;
     const devices = getDeviceList();
-    const allPill = `<button class="sys-pill ${state.selectedDevice === 'all' ? 'active' : ''}" data-device="all">Tất cả thiết bị</button>`;
+    const allPill = `<button class="sys-pill ${state.selectedDevice === 'all' ? 'active' : ''}" data-device="all">Tất cả</button>`;
     const devPills = devices.map(d => `
       <button class="sys-pill btn-icon-inline ${state.selectedDevice === d.id ? 'active' : ''}" data-device="${escapeHtml(d.id)}">
         ${renderIcon(d.icon)}<span>${escapeHtml(d.label)}</span>
@@ -547,6 +579,7 @@
         state.selectedBrand = 'all';
         state.selectedSystem = 'all';
         state.selectedModel = 'all';
+        state.blinkOnly = false;
         updateDevicePillsUI();
         renderBrandChips();
         renderSystemFilters();
@@ -568,7 +601,7 @@
       return !b.devices || !b.devices.length || b.devices.includes(state.selectedDevice);
     });
 
-    const allChip = `<button class="chip ${state.selectedBrand === 'all' ? 'active' : ''}" data-brand="all">Tất cả hãng</button>`;
+    const allChip = `<button class="chip ${state.selectedBrand === 'all' ? 'active' : ''}" data-brand="all">Tất cả</button>`;
     const chips = brands.map(b => `
       <button class="chip ${state.selectedBrand === b.id ? 'active' : ''}" data-brand="${escapeHtml(b.id)}">
         <span class="chip-dot" style="background:${b.color}"></span>
@@ -580,8 +613,11 @@
     container.querySelectorAll('.chip').forEach(btn => {
       btn.addEventListener('click', () => {
         state.selectedBrand = btn.dataset.brand;
+        state.selectedSystem = 'all';
         state.selectedModel = 'all';
+        state.blinkOnly = false;
         renderBrandChips();
+        renderSystemFilters();
         renderModelFilters();
         renderCodeList();
       });
@@ -590,7 +626,7 @@
 
   function renderSystemFilters() {
     const container = document.getElementById('systemFilters');
-    const pills = [{ key: 'all', label: 'Tất cả loại máy', type: 'sys' }];
+    const pills = [{ key: 'all', label: 'Tất cả', type: 'sys' }];
     pills.push({ key: 'blink', label: 'Mã đèn nháy', icon: 'lightbulb', type: 'blink' });
 
     const sysMap = getSystemTypeMap();
@@ -660,8 +696,8 @@
     const models = Object.keys(modelCounts).sort((a, b) => a.localeCompare(b, 'vi'));
     if (!models.length) {
       if (state.selectedModel !== 'all') state.selectedModel = 'all';
-      container.style.display = 'none';
       container.innerHTML = '';
+      updateFilterRowsVisibility();
       return;
     }
 
@@ -669,7 +705,7 @@
       state.selectedModel = 'all';
     }
 
-    const pills = [{ key: 'all', label: 'Tất cả model' }];
+    const pills = [{ key: 'all', label: 'Tất cả' }];
     if (commonCount > 0) {
       pills.push({ key: '__common__', label: `Mã lỗi chung (${commonCount})` });
     }
@@ -677,7 +713,6 @@
       pills.push({ key: m, label: `${m} (${modelCounts[m]})` });
     });
 
-    container.style.display = 'flex';
     container.innerHTML = pills.map(p => `
       <button class="sys-pill ${state.selectedModel === p.key ? 'active' : ''}" data-model="${escapeHtml(p.key)}">
         ${escapeHtml(p.label)}
@@ -691,6 +726,7 @@
         renderCodeList();
       });
     });
+    updateFilterRowsVisibility();
   }
 
   function getFilteredCodes() {
@@ -809,10 +845,14 @@
 
     resetBtn.style.display = isFiltered ? 'inline-block' : 'none';
 
-    const activeDev = getDeviceInfo(state.selectedDevice);
-    const devPrefix = state.selectedDevice !== 'all'
-      ? `${activeDev.label}: `
-      : '';
+    const summaryParts = [];
+    if (state.selectedDevice !== 'all') summaryParts.push(getDeviceInfo(state.selectedDevice).label);
+    if (state.selectedBrand !== 'all') summaryParts.push(getBrandInfo(state.selectedBrand).name);
+    if (state.blinkOnly) summaryParts.push('Mã đèn nháy');
+    else if (state.selectedSystem !== 'all') summaryParts.push(getSystemTypeInfo(state.selectedSystem, state.selectedDevice).label);
+    if (state.selectedModel === '__common__') summaryParts.push('Mã lỗi chung');
+    else if (state.selectedModel !== 'all') summaryParts.push(state.selectedModel);
+    const devPrefix = summaryParts.length ? `${summaryParts.join(' › ')}: ` : '';
 
     countEl.textContent = isFiltered
       ? `${devPrefix}${filtered.length} mã phù hợp`
@@ -1012,8 +1052,8 @@
         closeModal('detailModal');
         openCustomCodeModal(item);
       });
-      document.getElementById('btnDeleteCustom').addEventListener('click', () => {
-        if (confirm(`Xóa mã lỗi tự thêm "${item.code}"?`)) {
+      document.getElementById('btnDeleteCustom').addEventListener('click', async () => {
+        if (await appConfirm(`Xóa mã lỗi tự thêm "${item.code}"?`, { danger: true })) {
           state.customCodes = state.customCodes.filter(c => c.id !== item.id);
           saveJSON(STORAGE_KEYS.CUSTOM_CODES, state.customCodes);
           closeModal('detailModal');
@@ -1239,7 +1279,7 @@
           let color = '#3B76B8';
           if (low.includes('may giat')) { icon = 'washer'; color = '#C95B2B'; }
           else if (low.includes('tu lanh')) { icon = 'fridge'; color = '#2E8B57'; }
-          else if (low.includes('den') || low.includes('nhay') || low.includes('bo ')) { icon = 'lightbulb'; color = '#D4871C'; }
+          else if (low.includes('den') || low.includes('nhay') || low.includes('board') || low.includes('bo ')) { icon = 'lightbulb'; color = '#D4871C'; }
           else if (low.includes('chiller') || low.includes('vrv') || low.includes('cong nghiep')) { icon = 'factory'; color = '#546E7A'; }
           else if (low.includes('may lanh') || low.includes('dieu hoa')) { icon = 'snowflake'; color = '#3B76B8'; }
           return { icon, title, color, steps: [m[2].trim()] };
@@ -1311,8 +1351,8 @@
         closeModal('brandTipModal');
         openBrandModal(b);
       });
-      document.getElementById('btnDeleteCustomBrand').addEventListener('click', () => {
-        if (confirm(`Xóa hãng "${b.name}"? Các mã lỗi/cảm biến đã lưu vẫn được giữ nguyên.`)) {
+      document.getElementById('btnDeleteCustomBrand').addEventListener('click', async () => {
+        if (await appConfirm(`Xóa hãng "${b.name}"? Các mã lỗi/cảm biến đã lưu vẫn được giữ nguyên.`, { danger: true })) {
           state.customBrands = state.customBrands.filter(x => x.id !== b.id);
           saveJSON(STORAGE_KEYS.CUSTOM_BRANDS, state.customBrands);
           if (state.selectedBrand === b.id) state.selectedBrand = 'all';
@@ -1392,12 +1432,58 @@
     return [5, 8];
   }
 
+  // Thứ tự gas: gas đang chọn lên đầu, rồi gas chọn gần đây, rồi mặc định.
+  function orderedGases(allGases) {
+    const seen = new Set();
+    const out = [];
+    const push = g => { if (g && allGases.includes(g) && !seen.has(g)) { seen.add(g); out.push(g); } };
+    push(state.selectedGas);
+    (Array.isArray(state.gasOrder) ? state.gasOrder : []).forEach(push);
+    allGases.forEach(push);
+    return out;
+  }
+
+  function selectGas(gas) {
+    state.selectedGas = gas;
+    state.gasOrder = [gas].concat((Array.isArray(state.gasOrder) ? state.gasOrder : []).filter(g => g !== gas));
+    saveJSON(STORAGE_KEYS.GAS_ORDER, state.gasOrder);
+    saveJSON(STORAGE_KEYS.GAS_SELECTED, gas);
+    state.gasSelectorOpen = false; // chọn xong thu lại 1 dòng
+    renderPTChartTool();
+    const row = document.getElementById('gasPills');
+    if (row) row.scrollLeft = 0; // gas được chọn ở đầu dòng
+  }
+
   function renderPTChartTool() {
     const allRefs = window.HVAC_REFRIGERANTS || {};
     const allGases = Object.keys(allRefs);
     const catTabs = document.getElementById('gasCatTabs');
     const gasPills = document.getElementById('gasPills');
+    const gasGrid = document.getElementById('gasPillsGrid');
+    const expandBtn = document.getElementById('gasExpandBtn');
+    const expandPanel = document.getElementById('gasExpandPanel');
     if (!gasPills) return;
+    if (!allGases.includes(state.selectedGas)) state.selectedGas = allGases[0];
+
+    // Thanh 1 dòng: gas đang chọn đầu tiên, vuốt ngang xem tiếp.
+    gasPills.innerHTML = orderedGases(allGases).map(g => `
+      <button type="button" class="gas-pill ${state.selectedGas === g ? 'active' : ''}" data-gas="${g}">${g}</button>
+    `).join('');
+    gasPills.querySelectorAll('.gas-pill').forEach(btn => {
+      btn.addEventListener('click', () => selectGas(btn.dataset.gas));
+    });
+
+    // Nút trượt ra / thu lại lưới chọn gas đầy đủ.
+    if (expandBtn && expandPanel) {
+      expandPanel.hidden = !state.gasSelectorOpen;
+      expandBtn.setAttribute('aria-expanded', state.gasSelectorOpen ? 'true' : 'false');
+      expandBtn.classList.toggle('open', state.gasSelectorOpen);
+      expandBtn.querySelector('span').textContent = state.gasSelectorOpen ? 'Thu gọn' : 'Chọn gas';
+      expandBtn.onclick = () => {
+        state.gasSelectorOpen = !state.gasSelectorOpen;
+        renderPTChartTool();
+      };
+    }
 
     if (catTabs) {
       catTabs.innerHTML = GAS_CATEGORIES.map(cat => {
@@ -1406,40 +1492,25 @@
           : allGases.filter(g => allRefs[g].category === cat.id).length;
         return `<button type="button" class="gas-cat-tab ${state.selectedGasCategory === cat.id ? 'active' : ''}" data-cat="${cat.id}">${cat.label} (${count})</button>`;
       }).join('');
-
       catTabs.querySelectorAll('.gas-cat-tab').forEach(btn => {
         btn.addEventListener('click', () => {
-          const nextCat = btn.dataset.cat;
-          state.selectedGasCategory = nextCat;
-          const matching = nextCat === 'all'
-            ? allGases
-            : allGases.filter(g => allRefs[g].category === nextCat);
-          if (matching.length && !matching.includes(state.selectedGas)) {
-            state.selectedGas = matching[0];
-          }
+          state.selectedGasCategory = btn.dataset.cat; // chỉ lọc lưới, giữ gas đang chọn
           renderPTChartTool();
         });
       });
     }
 
-    const gases = state.selectedGasCategory === 'all'
-      ? allGases
-      : allGases.filter(g => allRefs[g].category === state.selectedGasCategory);
-
-    if (gases.length && !gases.includes(state.selectedGas)) {
-      state.selectedGas = gases[0];
-    }
-
-    gasPills.innerHTML = gases.map(g => `
-      <button type="button" class="gas-pill ${state.selectedGas === g ? 'active' : ''}" data-gas="${g}">${g}</button>
-    `).join('');
-
-    gasPills.querySelectorAll('.gas-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.selectedGas = btn.dataset.gas;
-        renderPTChartTool();
+    if (gasGrid) {
+      const gases = state.selectedGasCategory === 'all'
+        ? orderedGases(allGases)
+        : orderedGases(allGases).filter(g => allRefs[g].category === state.selectedGasCategory);
+      gasGrid.innerHTML = gases.map(g => `
+        <button type="button" class="gas-pill ${state.selectedGas === g ? 'active' : ''}" data-gas="${g}">${g}</button>
+      `).join('');
+      gasGrid.querySelectorAll('.gas-pill').forEach(btn => {
+        btn.addEventListener('click', () => selectGas(btn.dataset.gas));
       });
-    });
+    }
 
     const ref = allRefs[state.selectedGas];
     if (!ref) return;
@@ -1818,9 +1889,9 @@
       });
     });
     containerEl.querySelectorAll('[data-del-sensor]').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const found = (state.customSensors || []).find(x => x.id === btn.dataset.delSensor);
-        if (found && confirm(`Xóa trị số cảm biến tự thêm của hãng "${found.brandName || found.brand}"?`)) {
+        if (found && await appConfirm(`Xóa trị số cảm biến tự thêm của hãng "${found.brandName || found.brand}"?`, { danger: true })) {
           state.customSensors = state.customSensors.filter(x => x.id !== found.id);
           saveJSON(STORAGE_KEYS.CUSTOM_SENSORS, state.customSensors);
           renderNTCTable();
@@ -1972,7 +2043,8 @@
         : '';
       const clrBtn = document.getElementById('btnClearHistory');
       if (clrBtn) {
-        clrBtn.addEventListener('click', () => {
+        clrBtn.addEventListener('click', async () => {
+          if (!await appConfirm(`Xóa toàn bộ lịch sử tra cứu (${state.history.length} mục)?`, { danger: true })) return;
           state.history = [];
           saveJSON(STORAGE_KEYS.HISTORY, []);
           renderNotebook();
@@ -1987,6 +2059,14 @@
       }
     } else if (state.activeNotebookSub === 'tips') {
       renderTipsSection(actionsEl, listEl);
+      return;
+    } else if (state.activeNotebookSub === 'customers') {
+      actionsEl.innerHTML = '';
+      if (window.HVAC_QUOTE && window.HVAC_QUOTE.renderCustomers) window.HVAC_QUOTE.renderCustomers(listEl);
+      return;
+    } else if (state.activeNotebookSub === 'materials') {
+      actionsEl.innerHTML = '';
+      if (window.HVAC_QUOTE && window.HVAC_QUOTE.renderMaterials) window.HVAC_QUOTE.renderMaterials(listEl);
       return;
     } else {
       actionsEl.innerHTML = `
@@ -2183,10 +2263,10 @@
     });
 
     listEl.querySelectorAll('[data-del-tip]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', async (e) => {
         e.stopPropagation();
         const found = (state.customTips || []).find(x => x.id === btn.dataset.delTip);
-        if (found && confirm(`Xóa mẹo tự thêm "${found.title}"?`)) {
+        if (found && await appConfirm(`Xóa mẹo tự thêm "${found.title}"?`, { danger: true })) {
           state.customTips = (state.customTips || []).filter(x => x.id !== found.id);
           if (state.openTipId === found.id) state.openTipId = null;
           saveJSON(STORAGE_KEYS.CUSTOM_TIPS, state.customTips);
@@ -2752,7 +2832,8 @@
       t: state.customTips || [],
       n: state.notes || {},
       f: state.favorites || [],
-      q: window.HVAC_QUOTE ? window.HVAC_QUOTE.getBackupData() : null
+      q: window.HVAC_QUOTE ? window.HVAC_QUOTE.getBackupData() : null,
+      j: window.HVAC_JOBS ? window.HVAC_JOBS.getBackupData() : null
     };
   }
 
@@ -2766,7 +2847,8 @@
     const n = (raw.n && typeof raw.n === 'object') ? raw.n : ((raw.notes && typeof raw.notes === 'object') ? raw.notes : {});
     const f = Array.isArray(raw.f) ? raw.f : (Array.isArray(raw.favorites) ? raw.favorites : []);
     const q = (raw.q && typeof raw.q === 'object') ? raw.q : ((raw.quote && typeof raw.quote === 'object') ? raw.quote : null);
-    return { customCodes: c, customBrands: b, customDevices: d, customSensors: s, customTips: t, notes: n, favorites: f, quote: q };
+    const j = (raw.j && typeof raw.j === 'object') ? raw.j : ((raw.jobs && typeof raw.jobs === 'object') ? raw.jobs : null);
+    return { customCodes: c, customBrands: b, customDevices: d, customSensors: s, customTips: t, notes: n, favorites: f, quote: q, jobs: j };
   }
 
   function uint8ToBase64Url(bytes) {
@@ -3025,6 +3107,7 @@
     saveJSON(STORAGE_KEYS.NOTES, state.notes);
     saveJSON(STORAGE_KEYS.FAVORITES, state.favorites);
     if (window.HVAC_QUOTE && parsed.quote) window.HVAC_QUOTE.applyBackupData(parsed.quote, mode);
+    if (window.HVAC_JOBS && parsed.jobs) window.HVAC_JOBS.applyBackupData(parsed.jobs, mode);
 
     updateDrawerCounts();
     renderDeviceFilters();
@@ -3079,7 +3162,36 @@
     renderPTChartTool();
     initBTUConverter();
     renderNTCTable();
-    if (window.HVAC_QUOTE) window.HVAC_QUOTE.initQuoteTool({ showToast, nativeVibrate });
+    const openToolTab = tool => {
+      state.activeTool = tool;
+      document.querySelectorAll('.tool-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === tool));
+      document.querySelectorAll('.tool-section').forEach(sec => sec.classList.toggle('active', sec.id === 'tool-' + tool));
+      switchTab('tools');
+    };
+    const openJobsTab = () => openToolTab('history');
+    // Chạm thông báo công việc trên điện thoại: native gọi hàm này (app đang
+    // mở) hoặc mở app với ?open=work (app đang đóng) để vào thẳng Công việc.
+    window.__openWorkTab = () => openToolTab('jobs');
+    if (/[?&]open=work\b/.test(window.location.search || '')) {
+      setTimeout(() => openToolTab('jobs'), 300);
+    }
+    if (window.HVAC_QUOTE) window.HVAC_QUOTE.initQuoteTool({ showToast, nativeVibrate, openManage: () => {
+        state.activeNotebookSub = 'customers';
+        document.querySelectorAll('#notebookSubTabs .sub-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.sub === 'customers'));
+        switchTab('notebook');
+      }, openQuote: () => {
+        state.activeTool = 'quote';
+        document.querySelectorAll('.tool-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tool === 'quote'));
+        document.querySelectorAll('.tool-section').forEach(sec => sec.classList.toggle('active', sec.id === 'tool-quote'));
+        switchTab('tools');
+      } });
+    if (window.HVAC_SHSC) window.HVAC_SHSC.initShscTool({ showToast });
+    if (window.HVAC_JOBS) {
+      const jobReminders = window.HVAC_JOBS.initJobsTool({ showToast, openJobs: openJobsTab });
+      if (jobReminders > 0) {
+        setTimeout(() => showToast('Có ' + jobReminders + ' việc cần chú ý'), 1200);
+      }
+    }
 
     // Left Drawer open/close & navigation
     document.getElementById('btnOpenDrawer').addEventListener('click', openDrawer);
@@ -3161,7 +3273,6 @@
     bindClick('btnHomePtChart', () => openToolSubTab('pt'));
     bindClick('btnHomeTools', () => openToolSubTab('btu'));
     bindClick('btnHomeAddBrand', () => openBrandModal(null));
-    bindClick('btnHomeScanQr', () => openBackupModal('import'));
     bindClick('btnHomeQuickBlinkIcon', () => goToDeviceCategory('all', true));
     bindClick('btnHomeSeeAllHistory', () => {
       state.activeNotebookSub = 'history';
@@ -3170,7 +3281,10 @@
     });
 
     // Settings Modal
-    bindClick('btnOpenSettings', () => openModal('settingsModal'));
+    bindClick('btnOpenSettings', () => {
+      if (typeof refreshSettingsStoreName === 'function') refreshSettingsStoreName();
+      openModal('settingsModal');
+    });
     bindClick('btnCloseSettings', () => closeModal('settingsModal'));
     const settingsModal = document.getElementById('settingsModal');
     if (settingsModal) {
@@ -3285,7 +3399,10 @@
     });
 
     // Quick Add buttons & Form Submits
-    document.getElementById('btnAddCustomQuick').addEventListener('click', () => openCustomCodeModal(null));
+    document.getElementById('btnCreateWorkQuick').addEventListener('click', () => {
+      openToolTab('jobs');
+      if (window.HVAC_JOBS && window.HVAC_JOBS.openCreateWork) window.HVAC_JOBS.openCreateWork();
+    });
     document.getElementById('btnOpenAddBrandFromTab').addEventListener('click', () => openBrandModal(null));
     document.getElementById('btnOpenAddSensor').addEventListener('click', () => openSensorModal(null));
     document.getElementById('customCodeForm').addEventListener('submit', handleCustomFormSubmit);
@@ -3494,7 +3611,8 @@
         customTips: state.customTips || [],
         notes: state.notes,
         favorites: state.favorites,
-        quote: window.HVAC_QUOTE ? window.HVAC_QUOTE.getBackupData() : null
+        quote: window.HVAC_QUOTE ? window.HVAC_QUOTE.getBackupData() : null,
+        jobs: window.HVAC_JOBS ? window.HVAC_JOBS.getBackupData() : null
       }, null, 2);
       const fname = `SoTayHVAC-Backup-${new Date().toISOString().slice(0, 10)}.json`;
       if (window.AndroidBridge && typeof window.AndroidBridge.saveBackupFile === 'function') {
@@ -3588,13 +3706,14 @@
         btn.classList.add('active');
       });
     });
-    document.getElementById('btnApplyRestore').addEventListener('click', () => {
+    document.getElementById('btnApplyRestore').addEventListener('click', async () => {
       if (!backupRuntime.pendingRestoreObj) {
         showToast('Vui lòng quét QR, chọn file .json hoặc dán mã hợp lệ trước');
         return;
       }
       if (backupRuntime.restoreMode === 'replace' &&
-          !confirm('Ghi đè toàn bộ dữ liệu tự thêm hiện có trên máy này?')) {
+          !await appConfirm('Ghi đè toàn bộ dữ liệu tự thêm hiện có trên máy này? Dữ liệu hiện tại sẽ bị thay thế hoàn toàn.',
+            { title: 'Phục hồi ghi đè', confirmText: 'Ghi đè', danger: true })) {
         return;
       }
       applyBackupObject(backupRuntime.pendingRestoreObj, backupRuntime.restoreMode);
@@ -3714,7 +3833,29 @@
       return 0;
     }
 
+    // Bản preview (package *.preview / versionName chứa "preview") không kiểm tra
+    // cập nhật: OTA release sẽ ghi đè www đang thử nghiệm, làm mất tính năng mới.
+    function isPreviewBuildInfo(versionName, packageName, bridgeFlag) {
+      if (bridgeFlag === true) return true;
+      if (String(packageName || '').endsWith('.preview')) return true;
+      return String(versionName || '').toLowerCase().includes('preview');
+    }
+
+    function isPreviewBuild() {
+      try {
+        const b = window.AndroidBridge;
+        if (!b) return false;
+        const flag = typeof b.isPreviewBuild === 'function' ? !!b.isPreviewBuild() : false;
+        const pkg = typeof b.getPackageName === 'function' ? b.getPackageName() : '';
+        const ver = typeof b.getAppVersion === 'function' ? b.getAppVersion() : '';
+        return isPreviewBuildInfo(ver, pkg, flag);
+      } catch (e) {
+        return false;
+      }
+    }
+
     function supportsNativeOta() {
+      if (isPreviewBuild()) return false;
       try {
         return !!(window.AndroidBridge
           && typeof window.AndroidBridge.supportsOtaUpdate === 'function'
@@ -4169,6 +4310,26 @@
     async function checkForAppUpdate(manual) {
       if (updateState.checking) return;
       const currentVer = getCurrentAppVersion();
+      if (isPreviewBuild()) {
+        updateState.hasUpdate = false;
+        updateState.nativeBehind = false;
+        updateState.webNewer = false;
+        updateState.otaAvailable = false;
+        const pill = document.getElementById('headerVersionPill');
+        if (pill) pill.textContent = `v${currentVer} • Preview`;
+        if (manual) {
+          renderUpdateModalContent({
+            currentVer,
+            latestVer: currentVer,
+            hasUpdate: false,
+            isOfflineOrError: false,
+            statusText: 'Bản preview — không kiểm tra cập nhật để tránh ghi đè tính năng đang thử nghiệm.',
+            changelog: ['Bản preview dùng để kiểm tra tính năng mới trước khi phát hành.']
+          });
+          openModal('updateModal');
+        }
+        return;
+      }
       const localChangelog = (window.HVAC_APP_VERSION && Array.isArray(window.HVAC_APP_VERSION.changelog))
         ? window.HVAC_APP_VERSION.changelog
         : ['Sổ Tay HVAC Offline'];
@@ -4191,7 +4352,7 @@
         return;
       }
 
-      const btn = document.getElementById('btnCheckUpdate');
+      const btn = null; // nút Update ở drawer đã dời về Cài đặt (btnSettingsUpdate)
       updateState.checking = true;
       if (manual && btn) setUpdateBtnLabel(btn, '...');
 
@@ -4232,9 +4393,7 @@
         if (btn) btn.classList.toggle('has-update', isNewer);
         const headerVerBtn = document.getElementById('btnHeaderUpdate');
         const headerVerPill = document.getElementById('headerVersionPill');
-        const headerUpdateDot = document.getElementById('headerUpdateDot');
         if (headerVerBtn) headerVerBtn.classList.toggle('has-update', isNewer);
-        if (headerUpdateDot) headerUpdateDot.style.display = isNewer ? 'block' : 'none';
         if (headerVerPill) {
           headerVerPill.textContent = avail.nativeOnly
             ? `v${remote.latestVer} • Cần APK`
@@ -4306,18 +4465,14 @@
       }
     }
 
-    const curVerText = 'v' + getCurrentAppVersion();
-    const drawerVerEl = document.getElementById('drawerVersionText');
-    if (drawerVerEl) drawerVerEl.textContent = curVerText;
+    // Hiển thị gọn v2.0.36 (bỏ hậu tố -previewNN của bản preview).
+    const curVerText = 'v' + String(getCurrentAppVersion()).split('-')[0];
     const headerVerPillEl = document.getElementById('headerVersionPill');
-    if (headerVerPillEl) headerVerPillEl.textContent = `${curVerText} • Cập nhật`;
+    if (headerVerPillEl) headerVerPillEl.textContent = isPreviewBuild()
+      ? `${curVerText} • Preview`
+      : `${curVerText} • Cập nhật`;
     const settingsVerTagEl = document.getElementById('settingsVersionTag');
-    if (settingsVerTagEl) settingsVerTagEl.textContent = curVerText;
-
-    document.getElementById('btnCheckUpdate').addEventListener('click', () => {
-      closeDrawer();
-      checkForAppUpdate(true);
-    });
+    if (settingsVerTagEl) settingsVerTagEl.textContent = isPreviewBuild() ? curVerText + ' · Preview' : curVerText;
     const headerUpdateBtn = document.getElementById('btnHeaderUpdate');
     if (headerUpdateBtn) {
       headerUpdateBtn.addEventListener('click', (e) => {
@@ -4325,15 +4480,71 @@
         checkForAppUpdate(true);
       });
     }
-    const updateBellBtn = document.getElementById('btnUpdateBell');
-    if (updateBellBtn) {
-      updateBellBtn.addEventListener('click', () => checkForAppUpdate(true));
+    // Chuông = thông báo công việc (không còn kiểm tra cập nhật; cập nhật
+    // nằm trong Cài đặt). Bấm chuông mở Công cụ > Công việc và xin quyền
+    // thông báo trên điện thoại nếu chưa cấp.
+    const workBellBtn = document.getElementById('btnWorkBell');
+    if (workBellBtn) {
+      workBellBtn.addEventListener('click', () => {
+        openToolTab('jobs');
+        const bridge = window.AndroidBridge;
+        if (bridge && typeof bridge.requestNotificationPermission === 'function') {
+          bridge.requestNotificationPermission();
+        } else if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+          Notification.requestPermission().then(() => {
+            if (window.HVAC_JOBS) window.HVAC_JOBS.maybeNotifyWork('bell');
+          }).catch(() => {});
+        }
+        if (window.HVAC_JOBS) window.HVAC_JOBS.updateJobsBadge();
+      });
     }
     const settingsUpdateBtn = document.getElementById('btnSettingsUpdate');
     if (settingsUpdateBtn) {
       settingsUpdateBtn.addEventListener('click', () => {
         closeModal('settingsModal');
         checkForAppUpdate(true);
+      });
+    }
+
+    // Cửa hàng mặc định: hiện ở hàng Cài đặt và dưới tên app trong drawer
+    // (chỗ phiên bản/Update cũ); chạm vào mở panel nhỏ điền thông tin.
+    function refreshSettingsStoreName() {
+      const name = window.HVAC_QUOTE && window.HVAC_QUOTE.defaultStoreName
+        ? window.HVAC_QUOTE.defaultStoreName() : '';
+      const el = document.getElementById('settingsStoreName');
+      if (el) el.textContent = name || 'Chưa đặt tên cửa hàng';
+      const drawerEl = document.getElementById('drawerStoreName');
+      if (drawerEl) {
+        drawerEl.textContent = name || 'Chưa đặt tên cửa hàng';
+        drawerEl.classList.toggle('is-empty', !name);
+      }
+    }
+    refreshSettingsStoreName();
+    const settingsStoreBtn = document.getElementById('btnSettingsStore');
+    function openStoreSettingsPanel() {
+      const panel = document.getElementById('settingsStorePanel');
+      if (!panel || !settingsStoreBtn) return;
+      if (panel.style.display === 'none') settingsStoreBtn.click();
+    }
+    if (settingsStoreBtn) {
+      settingsStoreBtn.addEventListener('click', () => {
+        const panel = document.getElementById('settingsStorePanel');
+        if (!panel) return;
+        const opening = panel.style.display === 'none';
+        panel.style.display = opening ? '' : 'none';
+        settingsStoreBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        if (opening && window.HVAC_QUOTE && window.HVAC_QUOTE.renderStoreSettings) {
+          window.HVAC_QUOTE.renderStoreSettings(panel, () => refreshSettingsStoreName());
+        }
+      });
+    }
+    const drawerStoreBtn = document.getElementById('btnDrawerStore');
+    if (drawerStoreBtn) {
+      drawerStoreBtn.addEventListener('click', () => {
+        closeDrawer();
+        refreshSettingsStoreName();
+        openModal('settingsModal');
+        openStoreSettingsPanel();
       });
     }
 
@@ -4364,6 +4575,7 @@
     }
 
     function startOtaUpdate() {
+      if (isPreviewBuild()) return;
       if (!updateState.hasUpdate || updateState.downloading) return;
       if (!supportsNativeOta() || !updateState.otaAvailable || !updateState.otaUrl) return;
       updateState.activeMode = 'ota';
@@ -4388,6 +4600,7 @@
     }
 
     function startApkUpdate() {
+      if (isPreviewBuild()) return;
       if (!updateState.hasUpdate || updateState.downloading) return;
       updateState.activeMode = 'apk';
       if (updateState.downloadedReady && typeof window.AndroidBridge.installCachedApk === 'function') {

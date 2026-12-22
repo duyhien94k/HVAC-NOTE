@@ -1,0 +1,36 @@
+/* ===== Hộp thoại xác nhận theo giao diện app (thay confirm mặc định WebView) ===== */
+.app-confirm-overlay {
+  position: fixed; inset: 0; z-index: 5000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  background: rgba(2, 8, 22, .62);
+  animation: app-confirm-fade .15s ease;
+}
+html.light-mode .app-confirm-overlay { background: rgba(10, 32, 56, .42); }
+@keyframes app-confirm-fade { from { opacity: 0; } to { opacity: 1; } }
+.app-confirm-box {
+  width: 100%; max-width: 380px;
+  border-radius: 18px; padding: 20px 18px 16px;
+  background: var(--surface-solid, #0E223E); color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, .5);
+  animation: app-confirm-pop .16s ease;
+}
+html.light-mode .app-confirm-box { box-shadow: 0 22px 54px rgba(10, 40, 80, .28); }
+@keyframes app-confirm-pop {
+  from { opacity: 0; transform: translateY(8px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+.app-confirm-title { font-size: 17px; font-weight: 700; line-height: 1.35; }
+.app-confirm-message {
+  margin-top: 8px; font-size: 15px; line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere; white-space: pre-line;
+}
+.app-confirm-actions {
+  display: flex; gap: 10px; margin-top: 18px;
+}
+.app-confirm-actions .btn { flex: 1; min-height: 46px; font-size: 15px; }
+.app-confirm-actions .btn-danger {
+  background: var(--danger); color: #fff; border-color: transparent;
+}

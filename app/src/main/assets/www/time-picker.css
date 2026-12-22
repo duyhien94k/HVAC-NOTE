@@ -1,0 +1,81 @@
+/* ===== Bộ chọn giờ theo giao diện app (thay đồng hồ hệ thống) ===== */
+.app-time-overlay {
+  position: fixed; inset: 0; z-index: 5000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  background: rgba(2, 8, 22, .62);
+  animation: app-confirm-fade .15s ease;
+}
+html.light-mode .app-time-overlay { background: rgba(10, 32, 56, .42); }
+.app-time-box {
+  width: 100%; max-width: 340px;
+  border-radius: 18px; padding: 18px 18px 16px;
+  background: var(--surface-solid, #0E223E); color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, .5);
+  animation: app-confirm-pop .16s ease;
+}
+html.light-mode .app-time-box { box-shadow: 0 22px 54px rgba(10, 40, 80, .28); }
+.app-time-title { font-size: 17px; font-weight: 700; text-align: center; }
+.app-time-display {
+  margin-top: 4px; text-align: center;
+  font-size: 40px; font-weight: 800; line-height: 1.15;
+  font-variant-numeric: tabular-nums; color: var(--primary-strong);
+}
+.app-time-cols {
+  position: relative;
+  display: flex; align-items: flex-start; justify-content: center;
+  gap: 6px; margin-top: 10px;
+}
+.app-time-col-wrap { width: 92px; }
+.app-time-col-label {
+  text-align: center; font-size: 13px; font-weight: 600;
+  color: var(--text-secondary); margin-bottom: 6px;
+}
+.app-time-col {
+  height: 220px; overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 78%, transparent);
+}
+.app-time-col::-webkit-scrollbar { display: none; }
+.app-time-col-pad { height: 88px; }
+.app-time-item {
+  display: block; width: 100%; height: 44px;
+  scroll-snap-align: center;
+  border: 0; background: transparent; cursor: pointer;
+  font: inherit; font-size: 20px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted); border-radius: 12px;
+}
+.app-time-item.selected { color: var(--text); font-size: 24px; font-weight: 800; }
+.app-time-sep {
+  align-self: center; margin-top: 26px;
+  font-size: 24px; font-weight: 800; color: var(--text-secondary);
+}
+.app-time-band {
+  position: absolute; left: 0; right: 0;
+  top: calc(26px + 88px); height: 44px;
+  border-top: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--primary-soft);
+  border-radius: 12px; pointer-events: none;
+}
+.app-time-hint {
+  margin-top: 8px; text-align: center;
+  font-size: 13px; color: var(--text-muted);
+}
+.app-time-actions { display: flex; gap: 10px; margin-top: 14px; }
+.app-time-actions .btn { flex: 1; min-height: 46px; font-size: 15px; }
+
+/* Ô Giờ hẹn trong form: nút bấm mở bộ chọn giờ của app */
+.job-time-field {
+  display: flex; align-items: center; gap: 8px;
+  width: 100%; text-align: left; cursor: pointer;
+  font: inherit; color: var(--text);
+}
+.job-time-field .job-time-value { flex: 1; font-variant-numeric: tabular-nums; }
+.job-time-field.is-empty .job-time-value { color: var(--text-muted); }
+.job-time-field .ui-svg { flex: none; color: var(--text-secondary); }

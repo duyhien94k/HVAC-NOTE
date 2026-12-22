@@ -159,6 +159,8 @@ body.light-mode .header-ver-pill.has-update {
   background: var(--surface-hover);
 }
 
+#btnWorkBell { overflow: visible; }
+.header-work-badge { position: absolute; z-index: 2; top: -5px; right: -7px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; pointer-events: none; }
 .header-notif-dot {
   position: absolute;
   top: 5px;
@@ -1704,32 +1706,50 @@ body.light-mode .brand-card:active {
 
 /* ===== Tính vật tư / Báo giá ===== */
 .tool-tabs { overflow-x: auto; }
-.quote-btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.quote-btn-row .btn { flex: 1 1 auto; padding: 10px 12px; font-size: 13px; }
+/* Nhịp dọc thống nhất trong thẻ báo giá/công việc: các khối cách nhau 12-14px,
+   không để nhãn dính sát nút phía trên. */
+.quote-hint { font-size: 12px; line-height: 1.45; color: var(--text-muted); margin: 0 0 12px; }
+.quote-btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.quote-btn-row .btn { flex: 1 1 0; min-height: 44px; padding: 10px 12px; font-size: 13px; }
 .quote-actions .btn { flex: 1 1 40%; }
+#qItems, #jItems { display: flex; flex-direction: column; gap: 10px; }
+/* Dòng vật tư gọn 2 dòng: dòng 1 tên + ✕ + 🗑, dòng 2 ĐVT/SL/đơn giá/thành tiền. */
 .quote-item {
   border: 1px solid var(--border); border-radius: var(--radius-sm);
-  padding: 10px; margin-bottom: 10px; background: var(--surface-subtle);
+  padding: 10px; margin-bottom: 0; background: var(--surface-subtle);
 }
+.quote-item .form-control { min-height: 38px; padding: 7px 9px; font-size: 13.5px; }
 .quote-item-main { display: flex; gap: 8px; margin-bottom: 8px; }
 .quote-item-main .qi-name { width: 100%; font-weight: 700; }
 .quote-item-main .qi-name-wrap { flex: 1; min-width: 0; }
 .quote-saved-row .qcat-price { width: 118px; flex: none; text-align: right; }
-.quote-item-main .qi-clear { padding: 8px 12px; color: var(--danger); flex: none; }
-.quote-item-main .qi-remove { padding: 8px 10px; font-size: 12.5px; color: var(--danger); white-space: nowrap; flex: none; }
+.quote-item-main .qi-clear, .quote-item-main .qi-remove {
+  width: 38px; min-height: 38px; padding: 0; font-size: 15px;
+  color: var(--danger); flex: none;
+}
 .quote-item-sub {
-  display: grid; grid-template-columns: 0.7fr 0.9fr 1.4fr 1.2fr; gap: 8px; align-items: end;
+  display: grid; grid-template-columns: 0.55fr 0.7fr 1.25fr 1.1fr;
+  gap: 8px; align-items: end;
 }
-.quote-item-sub label { font-size: 11.5px; color: var(--text-muted); display: block; }
+.quote-item-sub label { font-size: 10.5px; line-height: 1.3; color: var(--text-muted); display: block; min-width: 0; }
 .quote-item-sub label .form-control { margin-top: 4px; }
-.qi-total-wrap { text-align: right; }
-.qi-total-wrap span { display: block; font-size: 11.5px; color: var(--text-muted); }
-.qi-total-wrap strong { font-size: 14.5px; color: var(--primary-strong); }
-.quote-grand {
-  font-size: 19px; font-weight: 800; color: var(--primary-strong);
-  padding: 9px 0 2px;
+.qi-total-wrap { text-align: right; min-width: 0; }
+.qi-total-wrap span { display: block; font-size: 10.5px; line-height: 1.3; color: var(--text-muted); margin-bottom: 4px; }
+.qi-total-wrap strong {
+  display: flex; align-items: center; justify-content: flex-end; min-height: 38px;
+  font-size: 13px; color: var(--primary-strong); white-space: nowrap;
 }
-.quote-subtotal { font-size: 12.5px; color: var(--text-secondary); margin-top: 6px; }
+.quote-saved-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex: none; }
+/* Hàng Giảm giá / Tổng cộng: cách hàng nút 14px, nhãn thẳng hàng,
+   ô giảm giá và số tổng cùng chiều cao 44px, cùng đường chân. */
+.quote-totals-row { margin-top: 14px; align-items: start; }
+.quote-totals-row > .form-group { margin-bottom: 0; }
+.quote-totals-row .form-control { min-height: 44px; }
+.quote-grand {
+  display: flex; align-items: center; min-height: 44px; padding: 0;
+  font-size: 19px; font-weight: 800; line-height: 1; color: var(--primary-strong);
+}
+.quote-subtotal { font-size: 12.5px; line-height: 1.45; color: var(--text-secondary); margin-top: 10px; }
 .quote-saved-row {
   display: flex; align-items: center; gap: 8px; padding: 10px 0;
   border-bottom: 1px solid var(--border);
@@ -1757,8 +1777,9 @@ body.light-mode .brand-card:active {
 .quote-ac-item strong { display: block; font-size: 14px; }
 .quote-ac-item span { display: block; font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 @media (max-width: 420px) {
-  .quote-item-sub { grid-template-columns: 0.7fr 0.9fr 1.3fr; }
-  .qi-total-wrap { grid-column: 1 / -1; }
+  .quote-item-sub { grid-template-columns: 0.5fr 0.65fr 1.2fr 1.05fr; gap: 6px; }
+  .quote-saved-row { flex-wrap: wrap; }
+  .quote-saved-actions { justify-content: flex-start; }
 }
 
 /* ===== Tính công suất chuyên dụng: căn hàng 2 cột, select không cắt chữ ===== */
@@ -1794,3 +1815,268 @@ body.light-mode .brand-card:active {
 /* Tính công suất: Cơ bản / Chuyên dụng chia đều 50/50 (sub-tabs gốc là lưới 3 cột) */
 #roomCalcModeTabs { grid-template-columns: 1fr 1fr; }
 #roomCalcModeTabs .sub-tab-btn { flex: 1; width: 100%; min-width: 0; }
+
+/* Quá nhiệt / Quá lạnh & gas bổ sung */
+.shsc-result { margin-top: 10px; font-size: 13px; color: var(--text-muted); }
+.shsc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.shsc-metric { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 12px; padding: 12px; text-align: center; }
+.shsc-metric strong { display: block; font-size: 24px; color: var(--text); }
+.shsc-metric span { font-size: 12px; color: var(--text-muted); }
+.shsc-badge { display: inline-block; margin-top: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.shsc-badge.ok { background: rgba(34,197,94,.18); color: #22c55e; }
+.shsc-badge.low { background: rgba(59,130,246,.18); color: #60a5fa; }
+.shsc-badge.high { background: rgba(239,68,68,.18); color: #f87171; }
+.shsc-verdict { font-size: 15px; color: var(--text); margin-bottom: 4px; }
+.shsc-hint { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+
+/* Nhật ký công việc */
+.jobs-tab-badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: #ef4444; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; vertical-align: middle; }
+.job-stats { font-size: 13.5px; color: var(--text-muted); }
+.job-stats strong { color: var(--text); }
+.job-warranty-end { font-size: 12.5px; color: var(--text-muted); margin: 2px 0 10px; }
+.job-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; vertical-align: middle; }
+.job-badge.active { background: rgba(34,197,94,.18); color: #22c55e; }
+.job-badge.expiring { background: rgba(245,158,11,.2); color: #f59e0b; }
+.job-badge.expired { background: rgba(239,68,68,.18); color: #f87171; }
+.job-badge.none { background: var(--surface-subtle); color: var(--text-muted); }
+.job-reminder-card { border-color: rgba(245,158,11,.55); }
+/* Việc đã hẹn / Nhắc bảo trì: hai khung riêng, cách nhau như các thẻ khác */
+.job-appt-card, .job-maint-card { margin-bottom: 12px; }
+.job-item-actions .job-cancel-appt { color: #ef4444; }
+/* Hộp thoại Hẹn lại: giờ trước, ngày sau, hai ô cao bằng nhau */
+.job-reschedule-box { max-width: 380px; }
+.job-reschedule-who { margin-top: 6px; text-align: center; font-size: 13.5px; color: var(--text-muted); }
+.job-reschedule-row { margin-top: 14px; align-items: end; }
+.job-reschedule-row .form-group { margin-bottom: 0; }
+.job-reschedule-row .form-control { height: 46px; box-sizing: border-box; }
+/* Nút Tạo công việc: chính full-width đầu tab Công việc, nhỏ ở header Ca đã lưu.
+   Header một hàng ngay ngắn: tiêu đề và nút cùng nhịp chiều cao 36px, căn giữa;
+   tiêu đề co lại khi màn hẹp, nút không bao giờ xuống dòng/tràn. */
+.job-create-btn { width: 100%; height: 48px; padding: 0 16px; margin-bottom: 12px; border-radius: var(--radius-sm); font-size: 15px; font-weight: 700; line-height: 1; white-space: nowrap; box-sizing: border-box; }
+.jobs-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: nowrap; min-height: 36px; margin-bottom: 12px; }
+/* .tool-heading-icon có margin-bottom !important ở styles-overrides — phải ghi đè
+   bằng !important, không thì tiêu đề bị đẩy lệch khỏi hàng nút. */
+.jobs-card-head .tool-heading-icon { margin: 0 !important; flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+.jobs-card-head .tool-heading-icon span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-create-btn-small { flex: 0 0 auto; height: 36px; padding: 0 14px; border-radius: 10px; font-size: 13px; font-weight: 700; line-height: 1; white-space: nowrap; box-sizing: border-box; }
+
+/* Mục nhắc/lịch/danh sách ca: khối full-width, nút thành hàng riêng dưới chữ */
+.job-item { padding: 10px 0; border-bottom: 1px solid var(--border); min-width: 0; }
+.job-item:last-of-type { border-bottom: none; }
+.job-item-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
+.job-item-name { font-size: 14.5px; color: var(--text); overflow-wrap: anywhere; }
+.job-item-due { font-size: 12px; font-weight: 700; color: #f59e0b; white-space: nowrap; }
+.job-item-meta { margin-top: 3px; font-size: 12.5px; color: var(--text-muted); overflow-wrap: anywhere; }
+.job-item .job-addr-map { margin-top: 3px; }
+.job-item-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.job-item-actions .btn { flex: 1 1 0; min-width: 96px; padding: 8px 10px; font-size: 12.5px; white-space: nowrap; }
+.job-reminders-toggle { width: 100%; margin-top: 10px; padding: 9px 12px; font-size: 13px; }
+.job-badge.maint { background: rgba(56,189,248,.18); color: #38bdf8; }
+/* Lịch 7 ngày tới: ô Thứ/ngày, hôm nay viền vòng, ngày chọn tô màu nhấn */
+.job-cal-range { color: var(--text-muted); font-weight: 600; font-size: 13px; }
+.job-cal-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; overflow: visible; padding: 9px 5px 3px; } /* đệm trên/phải cho badge số ca tràn mép, kể cả khi ô chọn phóng 1.04 */
+.job-cal-day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 8px 2px 7px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-subtle); color: var(--text); cursor: pointer; font: inherit; min-width: 0; box-sizing: border-box; transition: background .15s ease, border-color .15s ease; }
+.job-cal-day:active { transform: scale(.97); }
+.job-cal-day.today { border-color: var(--primary); box-shadow: inset 0 0 0 1.5px var(--primary); }
+.job-cal-day.today .job-cal-wd { color: var(--primary-strong, var(--primary)); font-weight: 800; }
+.job-cal-day.selected { background: var(--primary-gradient, var(--primary)); border-color: transparent; box-shadow: 0 6px 16px rgba(37, 120, 246, .35); color: #fff; }
+.job-cal-day.selected .job-cal-wd, .job-cal-day.selected .job-cal-num, .job-cal-day.selected .job-cal-mon { color: #fff; }
+.job-cal-wd { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); white-space: nowrap; }
+.job-cal-num { font-size: 20px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+.job-cal-mon { font-size: 10.5px; color: var(--text-muted); white-space: nowrap; }
+.job-cal-dot { width: 5px; height: 5px; margin-top: 2px; border-radius: 999px; background: transparent; }
+.job-cal-day.today .job-cal-dot { background: var(--primary); }
+.job-cal-day.today.selected .job-cal-dot { background: #fff; }
+.job-cal-count { position: absolute; top: -7px; right: -5px; z-index: 2; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: #f59e0b; color: #fff; font-size: 11px; font-weight: 800; line-height: 19px; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.job-cal-day.selected .job-cal-count { background: #fff; color: var(--primary); }
+.job-cal-summary { margin-top: 10px; font-size: 13.5px; color: var(--text-muted); text-align: center; }
+.job-cal-summary strong { color: var(--text); }
+
+/* Nút Định vị / Bản đồ dưới ô địa chỉ + địa chỉ bấm mở bản đồ trong danh sách */
+.addr-tools { display: flex; gap: 8px; margin-top: 6px; }
+.addr-tools .btn { flex: 1; min-width: 0; padding: 8px 6px; font-size: 13px; white-space: nowrap; }
+.addr-tools .btn:disabled { opacity: .6; }
+.job-addr-map { display: block; padding: 0; border: 0; background: none; font: inherit; font-size: 12.5px; color: var(--primary-strong, var(--primary)); text-align: left; cursor: pointer; word-break: break-word; }
+
+/* Loại báo giá: Ráp máy / Bảo trì / Sửa chữa — 3 nút đều nhau */
+.quote-type-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.quote-type-btn {
+  padding: 11px 6px; border-radius: var(--radius-sm); cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface-subtle);
+  color: var(--text); font-size: 14px; font-weight: 700; min-width: 0;
+}
+.quote-type-btn.active { background: var(--primary-gradient); border-color: transparent; color: #fff; }
+.quote-type-chip {
+  display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px;
+  font-weight: 700; background: var(--surface-subtle); border: 1px solid var(--border);
+  color: var(--text-muted); vertical-align: 1px;
+}
+
+/* Cài đặt > Cửa hàng: tên mặc định + panel nhỏ điền thông tin */
+.settings-store-name {
+  color: var(--text-secondary); font-size: 13px; font-weight: 600;
+  text-align: right; min-width: 0; overflow-wrap: anywhere;
+}
+.settings-store-panel {
+  padding: 12px 14px 14px; border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* Drawer: tên cửa hàng mặc định dưới tên app (thay chỗ phiên bản/Update cũ) */
+.drawer-brand-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.drawer-store-btn {
+  background: none; border: none; padding: 2px 0 0; margin: 0;
+  font: inherit; text-align: left; cursor: pointer; max-width: 100%;
+}
+.drawer-store-btn:active { opacity: 0.78; }
+.drawer-store-name {
+  display: block; font-size: 12.5px; font-weight: 700; color: var(--primary-strong);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px;
+}
+.drawer-store-name.is-empty { color: var(--text-secondary); font-weight: 600; }
+
+/* Cài đặt: phía phải hàng menu (tên cửa hàng / phiên bản + chevron) */
+.settings-menu-right {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-width: 0; color: var(--text-secondary); flex: none;
+}
+.settings-menu-right .ui-svg { flex: none; opacity: 0.7; }
+.settings-version-text {
+  font-size: 13px; font-weight: 600; color: var(--text-secondary);
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.settings-menu-left { min-width: 0; }
+
+.qcat-seed-chip {
+  display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 10.5px;
+  font-weight: 700; background: var(--surface-subtle); border: 1px solid var(--border);
+  color: var(--text-muted); vertical-align: 1px;
+}
+
+/* Sửa ngay tại dòng (Danh bạ / Vật tư): bảng sửa mở ngay dưới hàng */
+.mg-row-wrap { border-bottom: 1px solid var(--border); }
+.mg-row-wrap:last-child { border-bottom: none; }
+.mg-row-wrap .quote-saved-row { border-bottom: none; }
+.mg-row-wrap.mg-editing .quote-saved-info strong { color: var(--primary-strong); }
+
+/* Danh bạ: thẻ khách full-width, thông tin xếp dòng, nút lưới đều bên dưới */
+.cust-card { padding: 12px 0; }
+.cust-head strong { display: block; font-size: 15.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.cust-card.mg-editing .cust-head strong { color: var(--primary-strong); }
+.cust-line { margin-top: 3px; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.cust-addr {
+  display: block; width: 100%; margin-top: 3px; padding: 0;
+  background: none; border: none; font: inherit; text-align: left; cursor: pointer;
+  font-size: 13px; line-height: 1.45; color: var(--primary-strong); overflow-wrap: anywhere;
+}
+.cust-addr:active { opacity: 0.75; }
+.cust-note { margin-top: 3px; font-size: 12.5px; color: var(--text-muted); overflow-wrap: anywhere; }
+.cust-actions { display: grid; gap: 6px; margin-top: 10px; }
+.cust-actions-main { grid-template-columns: 1.4fr 1fr; }
+.cust-actions-sub { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 6px; }
+.cust-actions .btn {
+  min-width: 0; min-height: 40px; padding: 8px 6px;
+  font-size: 13px; white-space: nowrap; text-decoration: none;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.cust-card .mg-inline-edit { margin-top: 10px; margin-bottom: 2px; }
+
+/* Vật tư đã nhớ: tên/thông tin full-width, giá + Sửa/Xoá một hàng lưới dưới */
+.qcat-row { flex-direction: column; align-items: stretch; gap: 8px; }
+.qcat-row .quote-saved-info { flex: none; min-width: 0; }
+.qcat-row .quote-saved-info strong { overflow-wrap: anywhere; }
+.qcat-actions { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; }
+.qcat-actions .qcat-price { width: auto; min-width: 0; min-height: 40px; }
+.qcat-actions .btn { min-width: 0; min-height: 40px; padding: 8px 6px; white-space: nowrap; }
+.qcat-row .qcat-actions:has(> .btn:only-child) { grid-template-columns: 1fr; }
+.mg-inline-edit {
+  margin: 2px 0 12px; padding: 12px;
+  border: 1px solid var(--primary-border); border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  animation: mg-inline-open .16s ease;
+}
+@keyframes mg-inline-open {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.mg-inline-edit .form-group { margin-bottom: 10px; }
+.mg-inline-edit .quote-btn-row { margin-top: 2px; }
+
+/* Báo giá đã lưu (tab Lịch sử): thông tin trên, nút lưới đều dưới, không tràn thẻ. */
+.qs-row { flex-direction: column; align-items: stretch; gap: 8px; }
+.qs-row .quote-saved-info { min-width: 0; }
+.qs-row .qs-meta { display: block; margin-top: 3px; line-height: 1.5; overflow-wrap: anywhere; }
+.qs-row .quote-saved-actions {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px; width: 100%;
+}
+.qs-row .quote-saved-actions .btn {
+  min-width: 0; padding: 8px 6px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.qs-row .qs-job { grid-column: span 2; }
+
+/* Form công việc ngay ngắn: nhãn 2 cột cùng chiều cao, ô nhập thẳng hàng */
+.job-form-row { align-items: start; }
+.job-form-row > .form-group { min-width: 0; margin-bottom: 11px; }
+.job-form-row .form-label { line-height: 1.35; min-height: 1.35em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.form-label-hint { font-size: 11px; font-weight: 500; color: var(--text-muted); }
+.job-mode-tabs { margin-bottom: 12px; }
+.job-badge.appt { background: rgba(168,85,247,.2); color: #c084fc; }
+.job-planned-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.job-planned-chip { flex: 1 1 0; min-width: 72px; padding: 9px 6px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-subtle); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.job-planned-chip.active { background: var(--primary-gradient, var(--primary)); border-color: transparent; color: #fff; }
+
+/* Vật tư đã thay dạng dòng như Báo giá */
+#jAddItem { width: 100%; min-height: 44px; margin-top: 12px; }
+.job-items-total { font-size: 13px; font-weight: 700; color: var(--primary); margin-top: 10px; text-align: right; }
+.job-total-hint { font-size: 12px; line-height: 1.45; color: var(--text-muted); margin: 2px 0 12px; }
+
+/* Icon SVG đồng bộ trong nút/chip/dòng thông tin (thay emoji):
+   cỡ cố định, nét currentColor, căn giữa theo chữ. */
+.ui-svg-btn { width: 16px; height: 16px; stroke-width: 2; }
+.btn .ui-svg, .sub-tab-btn .ui-svg { flex-shrink: 0; }
+.job-badge .ui-svg, .cust-line .ui-svg, .job-item-meta .ui-svg {
+  display: inline-block; vertical-align: -2px; margin-right: 2px;
+}
+.job-addr-map, .cust-addr {
+  display: flex; align-items: flex-start; gap: 5px;
+}
+.job-addr-map .ui-svg, .cust-addr .ui-svg { flex-shrink: 0; margin-top: 1px; }
+.sub-tab-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* Danh bạ/Vật tư: nút + Thêm ở đầu thẻ, form thêm ẩn tới khi bấm mới hiện */
+.mg-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: nowrap; min-height: 36px; margin-bottom: 12px; }
+.mg-card-head .tool-heading-icon { margin: 0 !important; flex: 1 1 auto; min-width: 0; line-height: 1.25; }
+.mg-card-head .tool-heading-icon span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-add-btn { flex: 0 0 auto; height: 36px; padding: 0 14px; border-radius: 10px; font-size: 13px; font-weight: 700; line-height: 1; white-space: nowrap; box-sizing: border-box; }
+.mg-add-panel { margin: 0 0 12px; }
+
+/* Chọn gas thu gọn 1 dòng: gas đang chọn lên đầu, nút trượt ra lưới đầy đủ */
+.gas-selector { margin-bottom: 12px; }
+.gas-bar { display: flex; align-items: stretch; gap: 10px; }
+#gasPills.gas-pills-row {
+  display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch; flex: 1; min-width: 0; margin-bottom: 0;
+  padding: 2px 20px 2px 2px; scroll-padding-right: 20px;
+  /* Chip cuối mờ dần trước nút Chọn gas, không bị cắt cụt sát nút */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent 100%);
+}
+#gasPills.gas-pills-row::-webkit-scrollbar { display: none; }
+#gasPills.gas-pills-row .gas-pill {
+  flex: 0 0 auto; white-space: nowrap; height: 36px; box-sizing: border-box;
+  display: inline-flex; align-items: center; padding: 0 14px;
+}
+.gas-expand-btn {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  height: 40px; box-sizing: border-box; margin: 0;
+  padding: 0 13px; border-radius: 999px; border: 1px solid var(--primary);
+  background: var(--surface); color: var(--primary-strong);
+  font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.gas-expand-chevron { transition: transform 0.25s ease; }
+.gas-expand-btn.open .gas-expand-chevron { transform: rotate(180deg); }
+.gas-expand-panel { margin-top: 10px; }
+.gas-expand-panel[hidden] { display: none; }
+#gasPillsGrid.gas-pills-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 0; }

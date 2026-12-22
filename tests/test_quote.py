@@ -204,13 +204,14 @@ class CatalogMemoryTest(unittest.TestCase):
 
 class QuoteItemRowUiTest(unittest.TestCase):
     """✕ xoá trắng dòng tại chỗ (không render lại gây nhảy trang),
-    nút "Xoá dòng" riêng gỡ hẳn dòng; thao tác nhỏ giữ vị trí cuộn."""
+    nút 🗑 gọn riêng gỡ hẳn dòng; thao tác nhỏ giữ vị trí cuộn."""
 
     def test_clear_and_remove_row_behavior(self):
         src = QUOTE_JS.read_text(encoding="utf-8")
         self.assertIn("qi-clear", src)
         self.assertIn("qi-remove", src)
-        self.assertIn("Xoá dòng", src)
+        self.assertIn("hvacIcon('trash')", src)
+        self.assertNotIn(">Xoá dòng</button>", src)
         self.assertNotIn("qi-del", src)
         # Xoá trắng + focus không cuộn trang, không tự xổ gợi ý
         self.assertIn("suppressAc", src)
@@ -219,6 +220,71 @@ class QuoteItemRowUiTest(unittest.TestCase):
         self.assertIn("row.remove()", src)
         # Thao tác nhỏ render lại nhưng giữ vị trí cuộn
         self.assertIn("renderQuoteToolPreservingScroll", src)
+
+
+class CustomerCardDirectionsTest(unittest.TestCase):
+    """Danh bạ thẻ full-width + nút Tìm đường/Gọi; vật tư hàng lưới gọn."""
+
+    def test_directions_url_builder(self):
+        addr = ROOT / "app/src/main/assets/www/address-tools.js"
+        script = """
+const A = require(process.argv[1]);
+console.log(JSON.stringify({
+  text: A.directionsUrl('12 Trần Phú, Phường 3, TP. Bạc Liêu'),
+  coords: A.directionsUrl('12 Trần Phú (9.294100,106.727800)'),
+  empty: A.directionsUrl('   '),
+}));
+"""
+        out = subprocess.run(["node", "-e", script, str(addr)],
+                             capture_output=True, text=True, check=True)
+        data = json.loads(out.stdout)
+        self.assertTrue(data["text"].startswith(
+            "https://www.google.com/maps/dir/?api=1&destination=12%20"))
+        self.assertEqual(
+            data["coords"],
+            "https://www.google.com/maps/dir/?api=1&destination=9.294100%2C106.727800")
+        self.assertEqual(data["empty"], "")
+
+    def test_customer_card_layout_and_allowlist(self):
+        src = QUOTE_JS.read_text(encoding="utf-8")
+        for needle in ("cust-card", "cust-head", "cust-addr", "mg-cust-dir",
+                       "hvacIcon('navigation')", "cust-actions-main", "cust-actions-sub",
+                       "href=\"tel:", "openDirections", "qcat-actions"):
+            self.assertIn(needle, src)
+        css = (ROOT / "app/src/main/assets/www/styles-tools.css").read_text(encoding="utf-8")
+        self.assertIn(".cust-actions-main { grid-template-columns: 1.4fr 1fr; }", css)
+        self.assertIn(".cust-actions-sub { grid-template-columns: repeat(3, minmax(0, 1fr));", css)
+        # Allowlist native google.com/maps/ bao phủ cả /maps/dir/
+        java = (ROOT / "app/src/main/java/com/hvac/errorlookup/MainActivity.java").read_text(encoding="utf-8")
+        self.assertIn('startsWith("https://www.google.com/maps/")', java)
+
+
+class QuoteMaterialsSpacingTest(unittest.TestCase):
+    """Thẻ Vật tư báo giá ngay ngắn: nhịp dọc đều, nhãn Giảm giá/Tổng cộng
+    không dính hàng nút, ô và số tổng cùng chiều cao."""
+
+    def test_spacing_rhythm(self):
+        css = (ROOT / "app/src/main/assets/www/styles-tools.css").read_text(encoding="utf-8")
+        for needle in (
+            ".quote-hint { font-size: 12px; line-height: 1.45;",
+            "margin: 0 0 12px; }",
+            ".quote-btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }",
+            ".quote-btn-row .btn { flex: 1 1 0; min-height: 44px;",
+            "#qItems, #jItems { display: flex; flex-direction: column; gap: 10px; }",
+            "padding: 10px; margin-bottom: 0;",
+            ".quote-totals-row { margin-top: 14px; align-items: start; }",
+            ".quote-totals-row > .form-group { margin-bottom: 0; }",
+            ".quote-totals-row .form-control { min-height: 44px; }",
+            "display: flex; align-items: center; min-height: 44px; padding: 0;",
+            ".quote-subtotal { font-size: 12.5px; line-height: 1.45;",
+            "margin-top: 10px; }",
+            "#jAddItem { width: 100%; min-height: 44px; margin-top: 12px; }",
+        ):
+            self.assertIn(needle, css)
+        src = QUOTE_JS.read_text(encoding="utf-8")
+        self.assertIn('class="form-row-2 quote-totals-row"', src)
+        self.assertIn('class="quote-hint"', src)
+        self.assertNotIn('margin-bottom:8px;">Gõ vài ký tự', src)
 
 
 if __name__ == "__main__":

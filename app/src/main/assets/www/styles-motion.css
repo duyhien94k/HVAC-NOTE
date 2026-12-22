@@ -1,0 +1,448 @@
+/* ===== Hiệu ứng mượt mà (motion polish) — chỉ transform/opacity, không đổi bố cục =====
+   Nạp cuối cùng để phủ lên các animation cũ. Thời lượng 160–260ms, ease-out. */
+:root {
+  --motion-fast: 160ms;
+  --motion-med: 220ms;
+  --motion-slow: 260ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes motion-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes motion-pop {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes motion-sheet-up {
+  from { opacity: 0.4; transform: translateY(42px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes motion-backdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes motion-ripple {
+  from { opacity: 0.35; transform: translate(-50%, -50%) scale(0); }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
+
+/* ---- Chuyển màn hình / tab con: mờ + trượt nhẹ lên ---- */
+.tab-panel.active,
+.tool-section.active {
+  animation: motion-fade-up var(--motion-med) var(--motion-ease);
+}
+#notebookList.motion-enter,
+#tool-history.motion-enter,
+#tool-jobs.motion-enter {
+  animation: motion-fade-up var(--motion-med) var(--motion-ease);
+}
+
+/* ---- Thẻ / dòng danh sách xuất hiện so le (chỉ khi vừa chuyển màn, .motion-enter) ---- */
+.motion-enter .tool-card,
+.motion-enter .job-item,
+.motion-enter .mg-row-wrap,
+.motion-enter .quote-saved-row,
+.motion-enter .code-card,
+.motion-enter .brand-card {
+  animation: motion-fade-up var(--motion-med) var(--motion-ease) both;
+  animation-delay: 175ms;
+}
+.motion-enter .tool-card:nth-child(1),
+.motion-enter .job-item:nth-child(1),
+.motion-enter .mg-row-wrap:nth-child(1),
+.motion-enter .quote-saved-row:nth-child(1),
+.motion-enter .code-card:nth-child(1),
+.motion-enter .brand-card:nth-child(1) { animation-delay: 0ms; }
+.motion-enter .tool-card:nth-child(2),
+.motion-enter .job-item:nth-child(2),
+.motion-enter .mg-row-wrap:nth-child(2),
+.motion-enter .quote-saved-row:nth-child(2),
+.motion-enter .code-card:nth-child(2),
+.motion-enter .brand-card:nth-child(2) { animation-delay: 25ms; }
+.motion-enter .tool-card:nth-child(3),
+.motion-enter .job-item:nth-child(3),
+.motion-enter .mg-row-wrap:nth-child(3),
+.motion-enter .quote-saved-row:nth-child(3),
+.motion-enter .code-card:nth-child(3),
+.motion-enter .brand-card:nth-child(3) { animation-delay: 50ms; }
+.motion-enter .tool-card:nth-child(4),
+.motion-enter .job-item:nth-child(4),
+.motion-enter .mg-row-wrap:nth-child(4),
+.motion-enter .quote-saved-row:nth-child(4),
+.motion-enter .code-card:nth-child(4),
+.motion-enter .brand-card:nth-child(4) { animation-delay: 75ms; }
+.motion-enter .tool-card:nth-child(5),
+.motion-enter .job-item:nth-child(5),
+.motion-enter .mg-row-wrap:nth-child(5),
+.motion-enter .quote-saved-row:nth-child(5),
+.motion-enter .code-card:nth-child(5),
+.motion-enter .brand-card:nth-child(5) { animation-delay: 100ms; }
+.motion-enter .tool-card:nth-child(6),
+.motion-enter .job-item:nth-child(6),
+.motion-enter .mg-row-wrap:nth-child(6),
+.motion-enter .quote-saved-row:nth-child(6),
+.motion-enter .code-card:nth-child(6),
+.motion-enter .brand-card:nth-child(6) { animation-delay: 125ms; }
+.motion-enter .tool-card:nth-child(7),
+.motion-enter .job-item:nth-child(7),
+.motion-enter .mg-row-wrap:nth-child(7),
+.motion-enter .quote-saved-row:nth-child(7),
+.motion-enter .code-card:nth-child(7),
+.motion-enter .brand-card:nth-child(7) { animation-delay: 150ms; }
+.motion-enter .tool-card:nth-child(8),
+.motion-enter .job-item:nth-child(8),
+.motion-enter .mg-row-wrap:nth-child(8),
+.motion-enter .quote-saved-row:nth-child(8),
+.motion-enter .code-card:nth-child(8),
+.motion-enter .brand-card:nth-child(8) { animation-delay: 175ms; }
+
+/* ---- Nút bấm: nhấn lún nhẹ + sóng lan (ripple do motion.js chèn) ---- */
+.btn,
+.tool-tab-btn,
+.sub-tab-btn,
+.nav-item,
+.drawer-item,
+.chip {
+  position: relative;
+  overflow: hidden;
+  transition: transform var(--motion-fast) var(--motion-ease),
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    box-shadow var(--motion-med) ease,
+    filter var(--motion-fast) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active,
+.tool-tab-btn:active,
+.sub-tab-btn:active,
+.chip:active,
+.job-cal-day:active {
+  transform: scale(0.98);
+  filter: brightness(1.08);
+}
+.nav-item:active,
+.drawer-item:active {
+  transform: scale(0.97);
+}
+.btn-primary {
+  box-shadow: 0 6px 18px rgba(26, 130, 248, 0.28);
+}
+.btn-primary:active {
+  box-shadow: 0 2px 8px rgba(26, 130, 248, 0.22);
+}
+.motion-ripple {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
+  animation: motion-ripple 450ms ease-out forwards;
+}
+
+/* Tab đang chọn chuyển màu mượt; icon nav nảy nhẹ khi active */
+.nav-item .ui-svg,
+.nav-item svg {
+  transition: transform var(--motion-med) var(--motion-ease);
+}
+.nav-item.active .ui-svg,
+.nav-item.active svg {
+  transform: translateY(-2px) scale(1.08);
+}
+
+/* ---- Modal / sheet / drawer / toast ---- */
+.modal-overlay.open {
+  animation: motion-backdrop var(--motion-fast) ease;
+}
+.modal-overlay.open .modal-sheet {
+  animation: motion-sheet-up var(--motion-slow) var(--motion-ease);
+  will-change: transform, opacity;
+}
+.drawer-panel {
+  transition: transform var(--motion-slow) var(--motion-ease);
+  will-change: transform;
+}
+.toast {
+  transition: opacity var(--motion-med) var(--motion-ease),
+    transform var(--motion-med) var(--motion-ease);
+  transform: translateX(-50%) translateY(16px) scale(0.96);
+}
+.toast.show {
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+/* ---- Dropdown chọn + hộp xác nhận ---- */
+.cs-panel {
+  transform-origin: top center;
+  animation: motion-pop var(--motion-fast) var(--motion-ease);
+}
+.app-confirm-overlay {
+  animation: motion-backdrop var(--motion-fast) ease;
+}
+.app-confirm-box {
+  animation: motion-pop var(--motion-med) var(--motion-ease);
+}
+.quote-ac-menu,
+.quote-ac-list {
+  transform-origin: top center;
+  animation: motion-pop var(--motion-fast) var(--motion-ease);
+}
+
+/* ---- Lịch 7 ngày + thẻ nhắc + panel sửa inline ---- */
+/* Ô ngày KHÔNG overflow:hidden: badge số ca nằm tràn mép trên/phải,
+   ẩn overflow sẽ cắt mất badge. Ripple cũng không gắn vào ô ngày
+   (motion.js), chỉ giữ nhấn lún + phóng khi chọn. */
+.job-cal-day {
+  overflow: visible;
+  transition: transform var(--motion-fast) var(--motion-ease),
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    box-shadow var(--motion-med) ease,
+    filter var(--motion-fast) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.job-cal-day.selected {
+  transform: scale(1.04);
+  z-index: 1;
+  box-shadow: 0 6px 16px rgba(26, 130, 248, 0.30);
+}
+.job-reminder-card .job-item {
+  animation: motion-fade-up var(--motion-med) var(--motion-ease) both;
+}
+.mg-inline-edit,
+#jFormCard {
+  animation: motion-fade-up var(--motion-med) var(--motion-ease);
+  transform-origin: top center;
+}
+
+
+/* ---- Tra cứu: hàng lọc hiện dần + chip gọn (tiết kiệm diện tích) ---- */
+.filter-row-hidden { display: none !important; }
+.filter-row-enter { animation: motion-fade-up var(--motion-med) var(--motion-ease); transform-origin: top center; }
+#tab-search .chips-scroll { padding: 6px 0 2px; gap: 6px; }
+#tab-search .system-filters { padding: 3px 0 1px; gap: 5px; }
+#tab-search .chip { padding: 5px 11px; font-size: 12.5px; }
+#tab-search .sys-pill { padding: 5px 10px; font-size: 12px; white-space: nowrap; }
+
+/* ===== Nảy / thu gọn / kéo giãn (bounce · collapse · stretch) =====
+   Spring overshoot nhẹ, 200–350ms, chỉ transform/opacity (+ chiều cao
+   panel do motion.js animate bằng WAAPI rồi xoá). Không đổi bố cục,
+   không overflow:hidden ở nơi có badge. */
+:root {
+  --motion-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* nảy vượt đích rồi hồi */
+  --motion-bounce: 320ms;
+}
+
+@keyframes motion-bounce-pop {
+  0% { opacity: 0; transform: translateY(12px) scale(0.94, 0.90); }
+  55% { opacity: 1; transform: translateY(-3px) scale(1.02, 1.03); }
+  75% { transform: translateY(1px) scale(0.995, 0.99); }
+  100% { opacity: 1; transform: translateY(0) scale(1, 1); }
+}
+@keyframes motion-icon-bounce {
+  0% { transform: translateY(0) scale(1, 1); }
+  40% { transform: translateY(-5px) scale(1.14, 0.94); }
+  70% { transform: translateY(1px) scale(0.96, 1.06); }
+  100% { transform: translateY(-2px) scale(1.08, 1.08); }
+}
+@keyframes motion-chip-in {
+  from { opacity: 0; transform: translateY(-7px) scale(0.88, 1.06); }
+  to { opacity: 1; transform: translateY(0) scale(1, 1); }
+}
+@keyframes motion-rise-stretch {
+  0% { opacity: 0; transform: translateY(12px) scale(0.99, 0.95); }
+  60% { opacity: 1; transform: translateY(-2px) scale(1.003, 1.012); }
+  100% { opacity: 1; transform: translateY(0) scale(1, 1); }
+}
+@keyframes motion-expand-in {
+  from { opacity: 0; transform: scaleY(0.94) translateY(-8px); }
+  to { opacity: 1; transform: scaleY(1) translateY(0); }
+}
+@keyframes motion-day-pop {
+  0% { transform: scale(0.92, 1.04); }
+  55% { transform: scale(1.10, 1.10); }
+  100% { transform: scale(1.04, 1.04); }
+}
+@keyframes motion-badge-bounce {
+  0% { transform: scale(0.6); }
+  55% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+@keyframes motion-indicator-stretch {
+  0% { transform: scaleX(0.3); opacity: 0.4; }
+  60% { transform: scaleX(1.18); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+
+/* ---- Nảy: hộp thoại / sheet / toast / dropdown ---- */
+.app-confirm-box {
+  animation: motion-bounce-pop var(--motion-bounce) var(--motion-spring);
+}
+.modal-overlay.open .modal-sheet {
+  animation: motion-sheet-up var(--motion-bounce) var(--motion-spring);
+}
+.cs-panel,
+.quote-ac-menu,
+.quote-ac-list {
+  animation: motion-bounce-pop 240ms var(--motion-spring);
+}
+.toast {
+  transition: opacity var(--motion-med) ease,
+    transform var(--motion-bounce) var(--motion-spring);
+  transform: translateX(-50%) translateY(18px) scale(0.92, 0.88);
+}
+.toast.show {
+  transform: translateX(-50%) translateY(0) scale(1, 1);
+}
+
+/* ---- Nảy: icon thanh dưới + gạch chỉ thị kéo giãn ---- */
+.nav-item.active .ui-svg,
+.nav-item.active svg {
+  animation: motion-icon-bounce 340ms var(--motion-spring);
+}
+.nav-item.active::before {
+  transform-origin: center;
+  animation: motion-indicator-stretch 300ms var(--motion-spring);
+}
+.tool-tab-btn.active,
+.sub-tab-btn.active {
+  animation: motion-chip-in 240ms var(--motion-spring);
+}
+
+/* ---- Kéo giãn khi nhấn: nút bẹp xuống, thả ra nảy hồi (spring) ---- */
+.btn,
+.tool-tab-btn,
+.sub-tab-btn,
+.chip {
+  transition: transform 300ms var(--motion-spring),
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    box-shadow var(--motion-med) ease,
+    filter var(--motion-fast) ease;
+}
+.btn:active,
+.tool-tab-btn:active,
+.sub-tab-btn:active,
+.chip:active {
+  transform: scale(1.015, 0.94);
+  transition-duration: 90ms;
+}
+.btn-primary:active {
+  transform: scale(1.02, 0.95);
+}
+.nav-item:active,
+.drawer-item:active {
+  transform: scale(0.94, 1.03);
+  transition-duration: 90ms;
+}
+/* Thẻ chạm được: giãn nhẹ, không bẹp nội dung form */
+.brand-card,
+.home-cat-card,
+.code-card {
+  transition: transform 300ms var(--motion-spring),
+    box-shadow var(--motion-med) ease;
+}
+.brand-card:active,
+.home-cat-card:active,
+.code-card:active {
+  transform: scale(0.985, 1.012);
+  transition-duration: 90ms;
+}
+
+/* ---- Lịch: ô chọn nảy phóng, badge nảy theo (badge không bị cắt) ---- */
+.job-cal-day {
+  transition: transform 300ms var(--motion-spring),
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    box-shadow var(--motion-med) ease,
+    filter var(--motion-fast) ease;
+}
+.job-cal-day:active {
+  transform: scale(1.03, 0.94);
+  transition-duration: 90ms;
+}
+.job-cal-day.selected {
+  animation: motion-day-pop 320ms var(--motion-spring);
+}
+.job-cal-day.selected .job-cal-count {
+  animation: motion-badge-bounce 340ms var(--motion-spring);
+}
+
+/* ---- Thu gọn/mở ra: panel bung từ trên (chiều cao do motion.js WAAPI) ---- */
+.mg-inline-edit,
+.mg-add-panel,
+#jFormCard,
+.settings-menu-group {
+  transform-origin: top center;
+}
+.mg-inline-edit,
+.mg-add-panel,
+#jFormCard {
+  animation: motion-expand-in 280ms var(--motion-spring);
+}
+/* Hàng lọc hiện dần: từng chip nảy so le */
+.filter-row-enter {
+  animation: none;
+}
+.filter-row-enter .chip,
+.filter-row-enter .sys-pill {
+  animation: motion-chip-in 260ms var(--motion-spring) both;
+}
+.filter-row-enter .chip:nth-child(2),
+.filter-row-enter .sys-pill:nth-child(2) { animation-delay: 25ms; }
+.filter-row-enter .chip:nth-child(3),
+.filter-row-enter .sys-pill:nth-child(3) { animation-delay: 50ms; }
+.filter-row-enter .chip:nth-child(4),
+.filter-row-enter .sys-pill:nth-child(4) { animation-delay: 75ms; }
+.filter-row-enter .chip:nth-child(5),
+.filter-row-enter .sys-pill:nth-child(5) { animation-delay: 100ms; }
+.filter-row-enter .chip:nth-child(n+6),
+.filter-row-enter .sys-pill:nth-child(n+6) { animation-delay: 125ms; }
+
+/* ---- Danh sách vào màn: trượt lên kèm kéo giãn nhẹ ---- */
+.motion-enter .tool-card,
+.motion-enter .job-item,
+.motion-enter .mg-row-wrap,
+.motion-enter .quote-saved-row,
+.motion-enter .code-card,
+.motion-enter .brand-card {
+  animation-name: motion-rise-stretch;
+  animation-duration: 300ms;
+  animation-timing-function: var(--motion-spring);
+  transform-origin: top center;
+}
+.job-reminder-card .job-item {
+  animation: motion-rise-stretch 300ms var(--motion-spring) both;
+  transform-origin: top center;
+}
+
+/* ---- Tôn trọng người dùng tắt hiệu ứng ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .motion-ripple { display: none !important; }
+}
+
+/* Chọn gas: panel trượt ra nảy nhẹ, chip trong lưới hiện so le */
+.gas-expand-panel:not([hidden]) { animation: motion-expand-in 300ms var(--motion-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both; transform-origin: top center; }
+.gas-expand-panel:not([hidden]) .gas-pill { animation: motion-chip-in 280ms var(--motion-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both; }
+.gas-expand-panel:not([hidden]) .gas-pill:nth-child(2) { animation-delay: 20ms; }
+.gas-expand-panel:not([hidden]) .gas-pill:nth-child(3) { animation-delay: 40ms; }
+.gas-expand-panel:not([hidden]) .gas-pill:nth-child(4) { animation-delay: 60ms; }
+.gas-expand-panel:not([hidden]) .gas-pill:nth-child(5) { animation-delay: 80ms; }
+.gas-expand-panel:not([hidden]) .gas-pill:nth-child(n+6) { animation-delay: 100ms; }
+#gasPills.gas-pills-row .gas-pill.active { animation: motion-chip-in 300ms var(--motion-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both; }
+@media (prefers-reduced-motion: reduce) {
+  .gas-expand-panel:not([hidden]), .gas-expand-panel:not([hidden]) .gas-pill,
+  #gasPills.gas-pills-row .gas-pill.active { animation: none; }
+}

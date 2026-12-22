@@ -35,7 +35,18 @@
     book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
     close: '<path d="M18 6 6 18M6 6l12 12"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
-    copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'
+    copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
+    navigation: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
+    map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
+    calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+    users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    package: '<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',
+    file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+    gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+    store: '<path d="M4 7 5.5 3h13L20 7M4 7h16v3a3 3 0 0 1-6 0 3 3 0 0 1-4 0 3 3 0 0 1-6 0zM5 13v8h14v-8M9 21v-5h6v5"/>'
   };
 
   window.HVAC_EMOJI_TO_ICON = {
@@ -68,6 +79,18 @@
     '📲': 'qr',
     '🏠': 'home',
     '📖': 'book',
-    '✕': 'close'
+    '✕': 'close',
+    '📍': 'pin', '🧭': 'navigation', '🗺️': 'map', '🗺': 'map',
+    '📞': 'phone', '🕐': 'clock', '📅': 'calendar', '🔔': 'bell',
+    '👥': 'users', '📦': 'package', '📄': 'file', '🏪': 'store'
+  };
+  /* Helper dùng chung mọi module: icon SVG nét mảnh, currentColor,
+     cỡ mặc định trong nút 16px (ui-svg-btn), căn giữa theo chữ. */
+  window.hvacIcon = function (name, cls) {
+    var key = window.HVAC_SVG_ICON_PATHS[name] ? name
+      : (window.HVAC_EMOJI_TO_ICON[name] || 'wrench');
+    return '<svg class="' + (cls || 'ui-svg ui-svg-btn') +
+      '" viewBox="0 0 24 24" aria-hidden="true">' +
+      window.HVAC_SVG_ICON_PATHS[key] + '</svg>';
   };
 })();

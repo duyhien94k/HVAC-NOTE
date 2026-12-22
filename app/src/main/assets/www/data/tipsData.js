@@ -136,7 +136,7 @@ window.HVAC_TIPS = [
       "Xịt dung dịch khử khuẩn/vệ sinh dàn chuyên dụng, rửa sạch lại bằng nước để tránh ăn mòn lá nhôm.",
       "Nhắc khách bật chế độ Fan 15–20 phút (hoặc Self-Clean) trước khi tắt máy để hong khô dàn."
     ],
-    "note": "Khi xịt nước vệ sinh dàn lạnh phải che kín hộp board mạch và giữ đứng lồng sóc.",
+    "note": "Khi xịt nước vệ sinh dàn lạnh phải che kín hộp board và giữ đứng lồng sóc.",
     "tags": [
       "mùi hôi",
       "vệ sinh",
@@ -759,7 +759,7 @@ window.HVAC_TIPS = [
   {
     "id": "tip-el-01",
     "category": "electric",
-    "title": "Mẹo cấp nguồn thử board mạch an toàn qua bóng đèn nối tiếp",
+    "title": "Mẹo cấp nguồn thử board an toàn qua bóng đèn nối tiếp",
     "summary": "Bảo vệ IC nguồn/IGBT/cầu chì không nổ banh khi board đang chập.",
     "steps": [
       "Mắc nối tiếp 1 bóng đèn sợi đốt (60W–100W / 220V) vào 1 dây nguồn trước khi cắm thử board vừa sửa.",
@@ -849,7 +849,7 @@ window.HVAC_TIPS = [
   {
     "id": "tip-el-06",
     "category": "electric",
-    "title": "Chống ẩm & côn trùng bảo vệ board mạch ngoài trời",
+    "title": "Chống ẩm & côn trùng bảo vệ board ngoài trời",
     "summary": "Thằn lằn, kiến và ẩm muối biển là \"sát thủ\" số 1 của board dàn nóng.",
     "steps": [
       "Khi thay/sửa xong board dàn nóng, lắp lại đầy đủ các nút cao su che khe dây và băng kín lỗ đi ống xuyên tường.",
@@ -880,7 +880,7 @@ window.HVAC_TIPS = [
       "nguồn xung",
       "5v",
       "12v",
-      "board mạch"
+      "board"
     ]
   },
   {

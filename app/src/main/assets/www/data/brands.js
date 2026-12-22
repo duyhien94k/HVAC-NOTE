@@ -1,6 +1,6 @@
 /**
  * Danh sách các hãng Điện lạnh & Gia dụng (Máy lạnh HVAC, Máy giặt, Tủ lạnh)
- * Kèm hướng dẫn nhanh cách gọi mã lỗi & đọc đèn nháy trên bo mạch / remote
+ * Kèm hướng dẫn nhanh cách gọi mã lỗi & đọc đèn nháy trên board / remote
  */
 window.HVAC_BRANDS = [
   {
@@ -10,7 +10,7 @@ window.HVAC_BRANDS = [
     category: 'Máy lạnh Dân dụng • SkyAir • VRV',
     devices: ['ac'],
     systems: ['residential', 'commercial', 'vrv'],
-    checkMethod: 'Hướng remote vào dàn lạnh, nhấn giữ nút CANCEL 5 giây đến khi màn hình hiện "00". Nhấn nhả từng lần nút CANCEL để dò mã; tiếng bíp dài liên tục là mã lỗi đang xảy ra. Với bo dàn nóng Inverter, đếm số lần nháy đèn LED xanh (HAP) để xác định tình trạng chạy/lỗi.',
+    checkMethod: 'Hướng remote vào dàn lạnh, nhấn giữ nút CANCEL 5 giây đến khi màn hình hiện "00". Nhấn nhả từng lần nút CANCEL để dò mã; tiếng bíp dài liên tục là mã lỗi đang xảy ra. Với board dàn nóng Inverter, đếm số lần nháy đèn LED xanh (HAP) để xác định tình trạng chạy/lỗi.',
     checkSections: [
       {
         icon: 'snowflake',
@@ -24,10 +24,10 @@ window.HVAC_BRANDS = [
       },
       {
         icon: 'lightbulb',
-        title: 'Bo dàn nóng Inverter',
+        title: 'Board dàn nóng Inverter',
         color: '#D4871C',
         steps: [
-          'Quan sát và đếm số lần nháy đèn LED xanh (HAP) trên bo mạch dàn nóng để xác định tình trạng chạy hoặc mã lỗi.'
+          'Quan sát và đếm số lần nháy đèn LED xanh (HAP) trên board dàn nóng để xác định tình trạng chạy hoặc mã lỗi.'
         ]
       }
     ]
@@ -39,7 +39,7 @@ window.HVAC_BRANDS = [
     category: 'Máy lạnh • Máy giặt • Tủ lạnh',
     devices: ['ac', 'washer', 'fridge'],
     systems: ['residential', 'commercial', 'vrv', 'front_load', 'top_load', 'inverter_fridge'],
-    checkMethod: 'Máy lạnh: nhấn giữ nút CHECK 5 giây rồi bấm TIMER ▲/▼, tiếng bíp dài 4 giây là mã lỗi (hoặc đếm nháy đèn TIMER). Máy giặt: hiển thị mã U/H trực tiếp (U11, U12, H01...). Tủ lạnh Inverter: đếm số lần nháy đèn LED đỏ trên bo công suất hoặc kiểm tra mã Hxx trên màn hình.',
+    checkMethod: 'Máy lạnh: nhấn giữ nút CHECK 5 giây rồi bấm TIMER ▲/▼, tiếng bíp dài 4 giây là mã lỗi (hoặc đếm nháy đèn TIMER). Máy giặt: hiển thị mã U/H trực tiếp (U11, U12, H01...). Tủ lạnh Inverter: đếm số lần nháy đèn LED đỏ trên board công suất hoặc kiểm tra mã Hxx trên màn hình.',
     checkSections: [
       {
         icon: 'snowflake',
@@ -64,7 +64,7 @@ window.HVAC_BRANDS = [
         title: 'Tủ lạnh Inverter',
         color: '#2E8B57',
         steps: [
-          'Đếm số lần nháy đèn LED đỏ trên bo công suất Inverter.',
+          'Đếm số lần nháy đèn LED đỏ trên board công suất Inverter.',
           'Hoặc đọc trực tiếp mã Hxx trên màn hình hiển thị (nếu có).'
         ]
       }
@@ -77,7 +77,7 @@ window.HVAC_BRANDS = [
     category: 'Máy lạnh Dân dụng • Mr.Slim • City Multi',
     devices: ['ac', 'fridge'],
     systems: ['residential', 'commercial', 'vrv', 'inverter_fridge'],
-    checkMethod: 'Máy lạnh Mitsubishi Electric: đếm tổ hợp số lần nháy đèn RUN và TIMER (mỗi chu kỳ lặp lại sau 2–3 giây). Dòng Mr.Slim / City Multi: xem mã 4 số trên remote dây PAR. Tủ lạnh Mitsubishi: kiểm tra đèn nháy trên bảng điều khiển cánh cửa hoặc bo Inverter.',
+    checkMethod: 'Máy lạnh Mitsubishi Electric: đếm tổ hợp số lần nháy đèn RUN và TIMER (mỗi chu kỳ lặp lại sau 2–3 giây). Dòng Mr.Slim / City Multi: xem mã 4 số trên remote dây PAR. Tủ lạnh Mitsubishi: kiểm tra đèn nháy trên bảng điều khiển cánh cửa hoặc board Inverter.',
     checkSections: [
       {
         icon: 'snowflake',
@@ -101,7 +101,7 @@ window.HVAC_BRANDS = [
         title: 'Tủ lạnh Mitsubishi',
         color: '#2E8B57',
         steps: [
-          'Kiểm tra nhịp đèn nháy trên bảng điều khiển cánh cửa hoặc trên bo Inverter.'
+          'Kiểm tra nhịp đèn nháy trên bảng điều khiển cánh cửa hoặc trên board Inverter.'
         ]
       }
     ]
@@ -113,7 +113,7 @@ window.HVAC_BRANDS = [
     category: 'Máy lạnh • Máy giặt • Tủ lạnh',
     devices: ['ac', 'washer', 'fridge'],
     systems: ['residential', 'commercial', 'vrv', 'front_load', 'top_load', 'inverter_fridge'],
-    checkMethod: 'Máy lạnh không màn hình: đếm nhịp nháy LED (nháy chậm = hàng chục, nháy nhanh = hàng đơn vị). Máy giặt: hiển thị trực tiếp IE, OE, UE, dE, LE... Tủ lạnh Inverter: xem mã Er xx trên màn hình cánh tủ hoặc đếm số lần nháy đèn LED đỏ trên bo mạch chính/Inverter.',
+    checkMethod: 'Máy lạnh không màn hình: đếm nhịp nháy LED (nháy chậm = hàng chục, nháy nhanh = hàng đơn vị). Máy giặt: hiển thị trực tiếp IE, OE, UE, dE, LE... Tủ lạnh Inverter: xem mã Er xx trên màn hình cánh tủ hoặc đếm số lần nháy đèn LED đỏ trên board chính/Inverter.',
     checkSections: [
       {
         icon: 'snowflake',
@@ -138,7 +138,7 @@ window.HVAC_BRANDS = [
         color: '#2E8B57',
         steps: [
           'Đọc mã Er xx trên màn hình cánh tủ.',
-          'Hoặc đếm số lần nháy đèn LED đỏ trên bo mạch chính / bo Inverter.'
+          'Hoặc đếm số lần nháy đèn LED đỏ trên board chính / board Inverter.'
         ]
       }
     ]
@@ -150,7 +150,7 @@ window.HVAC_BRANDS = [
     category: 'Máy lạnh • Máy giặt • Tủ lạnh',
     devices: ['ac', 'washer', 'fridge'],
     systems: ['residential', 'commercial', 'vrv', 'front_load', 'top_load', 'inverter_fridge'],
-    checkMethod: 'Máy lạnh không màn hình: quan sát tổ hợp 3 đèn Operation, Timer, Turbo nhấp nháy. Máy giặt: hiển thị trực tiếp 4E/4C, 5E/5C, UE, dE, 3E. Tủ lạnh Inverter: đếm số lần nháy đèn LED đỏ trên bo Inverter dàn nóng (1–10 lần) hoặc xem mã trên màn hình cửa.',
+    checkMethod: 'Máy lạnh không màn hình: quan sát tổ hợp 3 đèn Operation, Timer, Turbo nhấp nháy. Máy giặt: hiển thị trực tiếp 4E/4C, 5E/5C, UE, dE, 3E. Tủ lạnh Inverter: đếm số lần nháy đèn LED đỏ trên board Inverter dàn nóng (1–10 lần) hoặc xem mã trên màn hình cửa.',
     checkSections: [
       {
         icon: 'snowflake',
@@ -174,7 +174,7 @@ window.HVAC_BRANDS = [
         title: 'Tủ lạnh Inverter',
         color: '#2E8B57',
         steps: [
-          'Đếm số lần nháy đèn LED đỏ trên bo Inverter dàn nóng (1–10 lần).',
+          'Đếm số lần nháy đèn LED đỏ trên board Inverter dàn nóng (1–10 lần).',
           'Hoặc kiểm tra mã hiển thị trực tiếp trên màn hình cánh cửa.'
         ]
       }
@@ -187,7 +187,7 @@ window.HVAC_BRANDS = [
     category: 'Máy lạnh • Máy giặt • Tủ lạnh',
     devices: ['ac', 'washer', 'fridge'],
     systems: ['residential', 'commercial', 'vrv', 'front_load', 'top_load', 'inverter_fridge'],
-    checkMethod: 'Máy lạnh: bấm nút CHECK rồi TIMER ▲/▼ tìm tiếng bíp dài 10 giây, hoặc đếm nháy đèn Operation/Timer/Pre-defrost. Máy giặt: hiển thị E1–E9, E7-x, Eb. Tủ lạnh: nhấn giữ phím kiểm tra hoặc đọc mã H1C–H7C / đèn nháy bo.',
+    checkMethod: 'Máy lạnh: bấm nút CHECK rồi TIMER ▲/▼ tìm tiếng bíp dài 10 giây, hoặc đếm nháy đèn Operation/Timer/Pre-defrost. Máy giặt: hiển thị E1–E9, E7-x, Eb. Tủ lạnh: nhấn giữ phím kiểm tra hoặc đọc mã H1C–H7C / đèn nháy board.',
     checkSections: [
       {
         icon: 'snowflake',
@@ -211,7 +211,7 @@ window.HVAC_BRANDS = [
         title: 'Tủ lạnh',
         color: '#2E8B57',
         steps: [
-          'Nhấn giữ phím kiểm tra để đọc mã H1C–H7C hoặc quan sát đèn nháy trên bo mạch.'
+          'Nhấn giữ phím kiểm tra để đọc mã H1C–H7C hoặc quan sát đèn nháy trên board.'
         ]
       }
     ]
@@ -245,7 +245,7 @@ window.HVAC_BRANDS = [
       },
       {
         icon: 'wrench',
-        title: 'Dòng bo EWX11 / EWX13 / EWX14 (Diagnostic)',
+        title: 'Dòng board EWX11 / EWX13 / EWX14 (Diagnostic)',
         color: '#546E7A',
         steps: [
           'Trong chế độ Diagnostic, xoay bộ chọn chương trình đến vị trí 11 để đọc 3 mã lỗi gần nhất.',
@@ -262,7 +262,7 @@ window.HVAC_BRANDS = [
     category: 'Máy lạnh • Tủ lạnh Inverter • Máy giặt',
     devices: ['ac', 'fridge', 'washer'],
     systems: ['residential', 'inverter_fridge', 'mono_fridge', 'front_load', 'top_load'],
-    checkMethod: 'Máy lạnh: xem mã số 01–39, EE, b1–b5 trên màn hình/remote hoặc đếm nhịp nháy LED mặt lạnh. Tủ lạnh Hitachi Inverter nổi tiếng với mã đèn nháy: đếm số lần nháy đèn hình chiếc khóa (Key/Lock) hoặc LED đỏ LD301 trên bo mạch (chu kỳ nháy cách nhau 2–3 giây), hoặc đọc mã F0-xx / F1-xx / F3-xx trên màn hình cảm ứng.',
+    checkMethod: 'Máy lạnh: xem mã số 01–39, EE, b1–b5 trên màn hình/remote hoặc đếm nhịp nháy LED mặt lạnh. Tủ lạnh Hitachi Inverter nổi tiếng với mã đèn nháy: đếm số lần nháy đèn hình chiếc khóa (Key/Lock) hoặc LED đỏ LD301 trên board (chu kỳ nháy cách nhau 2–3 giây), hoặc đọc mã F0-xx / F1-xx / F3-xx trên màn hình cảm ứng.',
     checkSections: [
       {
         icon: 'snowflake',
@@ -278,7 +278,7 @@ window.HVAC_BRANDS = [
         title: 'Tủ lạnh Inverter',
         color: '#2E8B57',
         steps: [
-          'Đếm số lần nháy đèn hình chiếc khóa (Key/Lock) hoặc đèn LED đỏ LD301 trên bo mạch (chu kỳ lặp lại cách nhau 2–3 giây).',
+          'Đếm số lần nháy đèn hình chiếc khóa (Key/Lock) hoặc đèn LED đỏ LD301 trên board (chu kỳ lặp lại cách nhau 2–3 giây).',
           'Dòng màn hình cảm ứng: đọc trực tiếp mã F0-xx / F1-xx / F3-xx.'
         ]
       }
@@ -291,7 +291,7 @@ window.HVAC_BRANDS = [
     category: 'Máy lạnh • Máy giặt • Tủ lạnh',
     devices: ['ac', 'washer', 'fridge'],
     systems: ['residential', 'commercial', 'front_load', 'top_load', 'inverter_fridge'],
-    checkMethod: 'Máy lạnh: hiển thị mã E1/E2/E4/E7/F1 hoặc đếm nhịp nháy đèn Power/Timer. Máy giặt: hiển thị E1, E2, E4, FC. Tủ lạnh Inverter: đếm số lần nháy LED trên bo Inverter hoặc mã E0/E1/F1/F3.',
+    checkMethod: 'Máy lạnh: hiển thị mã E1/E2/E4/E7/F1 hoặc đếm nhịp nháy đèn Power/Timer. Máy giặt: hiển thị E1, E2, E4, FC. Tủ lạnh Inverter: đếm số lần nháy LED trên board Inverter hoặc mã E0/E1/F1/F3.',
     checkSections: [
       {
         icon: 'snowflake',
@@ -315,7 +315,7 @@ window.HVAC_BRANDS = [
         title: 'Tủ lạnh Inverter',
         color: '#2E8B57',
         steps: [
-          'Đếm số lần nháy LED trên bo Inverter hoặc đọc mã E0, E1, F1, F3.'
+          'Đếm số lần nháy LED trên board Inverter hoặc đọc mã E0, E1, F1, F3.'
         ]
       }
     ]
@@ -738,7 +738,7 @@ window.HVAC_BRANDS = [
         title: 'Dòng không màn hình',
         color: '#D4871C',
         steps: [
-          'Đếm số lần nháy đèn LED trên dàn lạnh hoặc bo dàn nóng.'
+          'Đếm số lần nháy đèn LED trên dàn lạnh hoặc board dàn nóng.'
         ]
       }
     ]
@@ -750,7 +750,7 @@ window.HVAC_BRANDS = [
     category: 'Máy lạnh SPIW • 6th Sense',
     devices: ['ac'],
     systems: ['residential'],
-    checkMethod: 'Hiển thị trực tiếp mã E0–E6, EC, F1–F8, P0–P4 trên màn hình LED mặt lạnh hoặc kiểm tra đèn báo chế độ trên bo mạch.',
+    checkMethod: 'Hiển thị trực tiếp mã E0–E6, EC, F1–F8, P0–P4 trên màn hình LED mặt lạnh hoặc kiểm tra đèn báo chế độ trên board.',
     checkSections: [
       {
         icon: 'snowflake',
@@ -758,7 +758,7 @@ window.HVAC_BRANDS = [
         color: '#3B76B8',
         steps: [
           'Hiển thị trực tiếp mã E0–E6, EC, F1–F8, P0–P4 trên màn hình LED mặt lạnh.',
-          'Dòng không LED: kiểm tra đèn báo chế độ nhấp nháy trên bo mạch.'
+          'Dòng không LED: kiểm tra đèn báo chế độ nhấp nháy trên board.'
         ]
       }
     ]
