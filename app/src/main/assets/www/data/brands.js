@@ -220,9 +220,9 @@ window.HVAC_BRANDS = [
     id: 'electrolux',
     name: 'Electrolux',
     color: '#011E41',
-    category: 'Máy giặt • Tủ lạnh',
-    devices: ['washer', 'fridge'],
-    systems: ['front_load', 'top_load', 'inverter_fridge'],
+    category: 'Máy lạnh • Máy giặt • Tủ lạnh',
+    devices: ['ac', 'washer', 'fridge'],
+    systems: ['residential', 'front_load', 'top_load', 'inverter_fridge'],
     checkMethod: 'Máy giặt có màn hình: nhấn giữ đồng thời nút Start/Pause và nút bên cạnh (thường Extra Rinse/Delay) 3–5 giây để gọi mã Exx. Máy không màn hình: đếm số lần đèn Start/Pause nháy ĐỎ (hàng chục) và nháy XANH/VÀNG (hàng đơn vị).',
     checkSections: [
       {
@@ -762,6 +762,68 @@ window.HVAC_BRANDS = [
         ]
       }
     ]
+  },
+  {
+    id: 'funiki', name: 'Funiki', color: '#E63312',
+    category: 'Máy lạnh • Máy giặt',
+    devices: ['ac', 'washer'], systems: ['residential', 'commercial', 'top_load'],
+    checkMethod: 'Máy lạnh hiển thị trực tiếp mã E/F trên LED mặt lạnh; dòng âm trần/tủ đứng FC/FH hiện mã 3 ký tự E01–E09, FF. Đối chiếu series trên nhãn máy vì cùng mã khác nghĩa giữa treo tường và FC/FH.',
+    checkSections: [{ icon: 'snowflake', title: 'Máy lạnh', color: '#3B76B8', steps: ['Đọc mã E/F trên màn hình LED dàn lạnh.', 'Kiểm tra series (treo tường hay FC/FH âm trần/tủ đứng) trước khi kết luận.'] }]
+  },
+  {
+    id: 'tcl', name: 'TCL', color: '#E60012',
+    category: 'Máy lạnh • Máy giặt',
+    devices: ['ac', 'washer'], systems: ['residential', 'front_load'],
+    checkMethod: 'Máy lạnh Inverter hiển thị mã E/P trên LED mặt lạnh. Máy giặt cửa ngang hiển thị mã E1–E10, EP trên màn hình.',
+    checkSections: [
+      { icon: 'snowflake', title: 'Máy lạnh Inverter', color: '#3B76B8', steps: ['Đọc mã E0–E9, EA, EU, EF và mã bảo vệ P0–P9 trên LED.'] },
+      { icon: 'washer', title: 'Máy giặt cửa ngang', color: '#C95B2B', steps: ['Đọc mã E1–E10, EP trên màn hình máy giặt.'] }
+    ]
+  },
+  {
+    id: 'comfee', name: 'Comfee', color: '#009444',
+    category: 'Máy lạnh Inverter nền Midea',
+    devices: ['ac'], systems: ['residential'],
+    checkMethod: 'Hiển thị mã E/F/P trên LED mặt lạnh. Dòng Inverter nền Midea; máy cơ có thể khác mã, đối chiếu model trên nhãn.',
+    checkSections: [{ icon: 'snowflake', title: 'Máy lạnh', color: '#3B76B8', steps: ['Đọc mã E0–E6, EC, F1/F2/F5, P0–P4 trên LED.', 'Đối chiếu model Inverter hay máy cơ trước khi kết luận.'] }]
+  },
+  {
+    id: 'sumikura', name: 'Sumikura', color: '#0057A8',
+    category: 'Máy lạnh SK Sumikura',
+    devices: ['ac'], systems: ['residential'],
+    checkMethod: 'Đèn mặt lạnh chớp liên tục và/hoặc hiện mã F/P/E theo dòng máy; bảng mã khác nhau theo series, đối chiếu nhãn máy.',
+    checkSections: [{ icon: 'snowflake', title: 'Máy lạnh', color: '#3B76B8', steps: ['Đọc mã F1–F4, P2/P3, E3–E9 trên LED nếu có.', 'Đối chiếu series SK trên nhãn máy.'] }]
+  },
+  {
+    id: 'kangaroo', name: 'Kangaroo', color: '#F26522',
+    category: 'Máy giặt • Tủ đông / Tủ mát',
+    devices: ['washer', 'fridge'], systems: ['top_load', 'tu_dong'],
+    checkMethod: 'Máy giặt cửa trên hiện mã E/U trên màn hình. Tủ đông/tủ mát điện tử hiện mã E/F/H; mã thay đổi theo model, đối chiếu nhãn máy.',
+    checkSections: [
+      { icon: 'washer', title: 'Máy giặt cửa trên', color: '#C95B2B', steps: ['Đọc mã E1, E2, U3, U4, EA/EC trên màn hình.'] },
+      { icon: 'fridge', title: 'Tủ đông / tủ mát', color: '#2E8B57', steps: ['Đọc mã E1–E3, F1, F2, H1 trên bảng điều khiển.'] }
+    ]
+  },
+  {
+    id: 'hikawa', name: 'Hikawa', color: '#00A651',
+    category: 'Máy lạnh Treo tường • Âm trần',
+    devices: ['ac'], systems: ['residential', 'commercial'],
+    checkMethod: 'Hiển thị mã E/F/P trên LED mặt lạnh, kèm mã hệ EH/EL/EC/PC theo đời máy; đối chiếu series trên nhãn máy.',
+    checkSections: [{ icon: 'snowflake', title: 'Máy lạnh', color: '#3B76B8', steps: ['Đọc mã E/F/P trên LED dàn lạnh.', 'Đối chiếu đời máy/series trước khi kết luận.'] }]
+  },
+  {
+    id: 'asanzo', name: 'ASANZO', color: '#008ED2',
+    category: 'Máy lạnh Treo tường',
+    devices: ['ac'], systems: ['residential'],
+    checkMethod: 'Hiển thị mã F/E/P trên LED mặt lạnh; đối chiếu model trên nhãn máy.',
+    checkSections: [{ icon: 'snowflake', title: 'Máy lạnh', color: '#3B76B8', steps: ['Đọc mã F0–FA, E0–E5, P4–P8 trên LED.'] }]
+  },
+  {
+    id: 'akito', name: 'Akito', color: '#E31E24',
+    category: 'Máy lạnh Treo tường • Tủ đứng',
+    devices: ['ac'], systems: ['residential', 'tu_dung'],
+    checkMethod: 'Hiển thị mã E/P/F trên LED mặt lạnh; đối chiếu model trên nhãn máy.',
+    checkSections: [{ icon: 'snowflake', title: 'Máy lạnh', color: '#3B76B8', steps: ['Đọc mã E/P/F trên LED dàn lạnh.'] }]
   }
 ];
 
@@ -780,7 +842,8 @@ window.HVAC_SYSTEM_TYPES = {
   front_load: { label: 'Cửa ngang', color: '#C95B2B', device: 'washer' },
   top_load: { label: 'Cửa trên', color: '#EC4899', device: 'washer' },
   inverter_fridge: { label: 'Inverter / SBS', color: '#2E8B57', device: 'fridge' },
-  mono_fridge: { label: 'Tủ thường / Mono', color: '#22D3EE', device: 'fridge' }
+  mono_fridge: { label: 'Tủ thường / Mono', color: '#22D3EE', device: 'fridge' },
+  tu_dong: { label: 'Tủ đông / Tủ mát', color: '#2DD4BF', device: 'fridge' }
 };
 
 window.HVAC_SEVERITY = {

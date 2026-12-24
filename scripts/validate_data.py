@@ -162,12 +162,20 @@ def main():
     if dup_ids:
         errors.append(f"duplicate ids: {dup_ids}")
 
+    # Cùng mã nhưng khác nghĩa (title) là hai mã thực khác nhau; chỉ coi
+    # là trùng khi trùng cả mã lẫn nghĩa trong cùng nhánh/model.
+    norm = lambda s: " ".join(str(s or "").strip().lower().split())
     key = lambda c: (c.get("deviceType"), c.get("brand"),
-                     str(c.get("code", "")).strip().lower(),
+                     norm(c.get("code")), norm(c.get("title")),
                      c.get("machineType"), (c.get("model") or "").strip())
     dup_keys = [k for k, v in collections.Counter(map(key, codes)).items() if v > 1]
     if dup_keys:
-        errors.append(f"duplicate device/brand/code/machine/model: {dup_keys}")
+        errors.append(f"duplicate device/brand/code/title/machine/model: {dup_keys}")
+
+    # Số mã THỰC: khử trùng mã+nghĩa của cùng hãng qua mọi nhánh/model.
+    real_key = lambda c: (c.get("brand"), c.get("deviceType"),
+                          norm(c.get("code")), norm(c.get("title")))
+    real_count = len({real_key(c) for c in codes})
 
     brands_text = (DATA / "brands.js").read_text(encoding="utf-8")
     brand_ids = set(re.findall(r"\bid:\s*'([^']+)'", brands_text))
@@ -196,7 +204,7 @@ def main():
             print(" -", e)
         sys.exit(1)
     print(
-        f"DATA OK: {len(codes)} codes, {len(brand_ids)} brands, "
+        f"DATA OK: {real_count} real codes ({len(codes)} table rows), {len(brand_ids)} brands, "
         f"{tip_count} tips, {refrigerant_count} refrigerants, no duplicates"
     )
 

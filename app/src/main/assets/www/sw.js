@@ -42,6 +42,7 @@ const CORE_ASSETS = [
   './logos/daikin.svg',
   './logos/panasonic.svg',
   './logos/mitsubishi.svg',
+  './logos/mhi.svg',
   './logos/lg.svg',
   './logos/samsung.svg',
   './logos/toshiba.svg',
@@ -59,7 +60,19 @@ const CORE_ASSETS = [
   './logos/beko.svg',
   './logos/carrier.svg',
   './logos/trane.svg',
-  './logos/york.svg'
+  './logos/york.svg',
+  './logos/fujitsu.svg',
+  './logos/bosch.svg',
+  './logos/haier.svg',
+  './logos/whirlpool.svg',
+  './logos/funiki.svg',
+  './logos/tcl.svg',
+  './logos/comfee.svg',
+  './logos/sumikura.svg',
+  './logos/kangaroo.svg',
+  './logos/hikawa.svg',
+  './logos/asanzo.svg',
+  './logos/akito.svg'
 ];
 
 self.addEventListener('install', (event) => {

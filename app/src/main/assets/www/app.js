@@ -189,6 +189,18 @@
     return getAllCodes().find(c => c.id === id);
   }
 
+  // Số mã lỗi THỰC: cùng một mã + cùng nghĩa của một hãng xuất hiện ở
+  // nhiều nhánh (treo tường/âm trần/tủ đứng/VRV) hoặc nhiều bảng model
+  // chỉ tính một lần, không cộng dồn mọi bảng mã.
+  function realCodeKey(c) {
+    const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    return [c.brand || '', c.deviceType || '', norm(c.code), norm(c.title)].join('|');
+  }
+
+  function countRealCodes(codes) {
+    return new Set((codes || []).map(realCodeKey)).size;
+  }
+
   let toastTimer = null;
   function showToast(msg) {
     const el = document.getElementById('toast');
@@ -365,10 +377,10 @@
 
   function updateDrawerCounts() {
     const all = getAllCodes();
-    const acCount = all.filter(c => c.deviceType === 'ac').length;
-    const washerCount = all.filter(c => c.deviceType === 'washer').length;
-    const fridgeCount = all.filter(c => c.deviceType === 'fridge').length;
-    const blinkCount = all.filter(c => c.isBlink || c.blinkPattern).length;
+    const acCount = countRealCodes(all.filter(c => c.deviceType === 'ac'));
+    const washerCount = countRealCodes(all.filter(c => c.deviceType === 'washer'));
+    const fridgeCount = countRealCodes(all.filter(c => c.deviceType === 'fridge'));
+    const blinkCount = countRealCodes(all.filter(c => c.isBlink || c.blinkPattern));
     const remoteCount = (window.HVAC_REMOTE_BRANDS || []).length;
     const brandsCount = getAllBrands().length;
 
@@ -387,7 +399,7 @@
     setEl('homeBrandsCount', brandsCount);
 
     const sub = document.getElementById('headerSubtitle');
-    if (sub) sub.textContent = `Offline • ${formatViNumber(all.length)} Mã lỗi`;
+    if (sub) sub.textContent = `Offline • ${formatViNumber(countRealCodes(all))} Mã lỗi`;
   }
 
   function updateDrawerActiveUI() {
@@ -408,7 +420,18 @@
 
   function goToDeviceCategory(deviceType, blinkOnly = false) {
     state.selectedDevice = deviceType;
-    state.selectedBrand = 'all';
+    // Mọi lối vào thiết bị (thẻ trang chủ, menu kéo, đèn nháy) đều giữ
+    // hãng đang chọn nếu hãng có thiết bị/mã đèn nháy đó, như pill
+    // thiết bị trong Tra cứu (Lily 2026-12-24: làm cho các hãng luôn).
+    if (state.selectedBrand !== 'all') {
+      const devices = brandDeviceTypes(state.selectedBrand);
+      const hasBlink = getAllCodes().some(c => c.brand === state.selectedBrand
+        && (c.isBlink || c.blinkPattern));
+      if ((deviceType !== 'all' && devices.length && !devices.includes(deviceType))
+        || (blinkOnly && !hasBlink)) {
+        state.selectedBrand = 'all';
+      }
+    }
     state.selectedSystem = 'all';
     state.selectedModel = 'all';
     state.blinkOnly = blinkOnly;
@@ -488,7 +511,7 @@
     if (countEl) countEl.textContent = brands.length;
 
     strip.innerHTML = brands.map(b => {
-      const count = allCodes.filter(c => c.brand === b.id).length;
+      const count = countRealCodes(allCodes.filter(c => c.brand === b.id));
       const logoFile = BRAND_LOGO_FILES[b.id];
       const logoHtml = logoFile
         ? `<img src="${logoFile}" alt="${escapeHtml(b.name)}" loading="lazy" />`
@@ -502,19 +525,7 @@
     }).join('');
 
     strip.querySelectorAll('[data-home-brand]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.selectedDevice = 'all';
-        state.selectedBrand = btn.dataset.homeBrand;
-        state.selectedSystem = 'all';
-        state.selectedModel = 'all';
-        state.blinkOnly = false;
-        updateDevicePillsUI();
-        renderBrandChips();
-        renderSystemFilters();
-        renderModelFilters();
-        renderCodeList();
-        switchTab('search');
-      });
+      btn.addEventListener('click', () => enterBrandSearch(btn.dataset.homeBrand));
     });
   }
 
@@ -539,6 +550,37 @@
   // chọn loại máy/đèn nháy mới hiện model. Chọn "Tất cả" ở hàng nào
   // thì thu các hàng sâu hơn (handler đã reset bộ lọc sâu hơn).
   // Vào sẵn bộ lọc (từ Hãng/trang chủ/đèn nháy) thì hiện tới cấp đó.
+  // Thiết bị hãng thực có dữ liệu mã lỗi (không suy từ danh mục tĩnh).
+  function brandDeviceTypes(brandId) {
+    const devices = [...new Set(getAllCodes()
+      .filter(c => c.brand === brandId)
+      .map(c => c.deviceType)
+      .filter(Boolean))];
+    if (devices.length) return devices;
+    const info = getBrandInfo(brandId);
+    return Array.isArray(info.devices) ? info.devices : [];
+  }
+
+  // Bấm thẻ hãng (tab Hãng/trang chủ) vào Tra cứu: hãng chỉ có một
+  // thiết bị (vd Mitsubishi Electric chỉ điều hoà) thì chọn luôn thiết
+  // bị đó; hãng nhiều thiết bị giữ "Tất cả" nhưng hàng loại máy/model
+  // vẫn chỉ hiện phần hãng thực có (renderSystemFilters lọc theo hãng).
+  function enterBrandSearch(brandId, deviceType) {
+    const devices = brandDeviceTypes(brandId);
+    state.selectedDevice = devices.length === 1 ? devices[0] : 'all';
+    if (deviceType && devices.includes(deviceType)) state.selectedDevice = deviceType;
+    state.selectedBrand = brandId;
+    state.selectedSystem = 'all';
+    state.selectedModel = 'all';
+    state.blinkOnly = false;
+    updateDevicePillsUI();
+    renderBrandChips();
+    renderSystemFilters();
+    renderModelFilters();
+    renderCodeList();
+    switchTab('search');
+  }
+
   function updateFilterRowsVisibility() {
     const brandRow = document.getElementById('brandChips');
     const typeRow = document.getElementById('systemFilters');
@@ -564,7 +606,14 @@
   function renderDeviceFilters() {
     const container = document.getElementById('deviceFilters');
     if (!container) return;
-    const devices = getDeviceList();
+    // Đang chọn hãng thì chỉ hiện thiết bị hãng thực có mã: Mitsubishi
+    // không có máy giặt/tủ lạnh thì ẩn hai pill đó, chỉ còn Tất cả +
+    // Điều Hoà (Lily 2026-12-24).
+    const brandDevices = state.selectedBrand !== 'all'
+      ? brandDeviceTypes(state.selectedBrand)
+      : [];
+    const devices = getDeviceList().filter(d =>
+      !brandDevices.length || brandDevices.includes(d.id));
     const allPill = `<button class="sys-pill ${state.selectedDevice === 'all' ? 'active' : ''}" data-device="all">Tất cả</button>`;
     const devPills = devices.map(d => `
       <button class="sys-pill btn-icon-inline ${state.selectedDevice === d.id ? 'active' : ''}" data-device="${escapeHtml(d.id)}">
@@ -576,7 +625,13 @@
     container.querySelectorAll('.sys-pill').forEach(btn => {
       btn.addEventListener('click', () => {
         state.selectedDevice = btn.dataset.device;
-        state.selectedBrand = 'all';
+        // Giữ hãng đang chọn khi đổi thiết bị: đang ở Panasonic bấm
+        // Máy giặt ra luôn máy giặt Panasonic. Chỉ bỏ hãng khi hãng
+        // không có thiết bị đó (pill đã ẩn nên chỉ là chốt chặn).
+        if (state.selectedBrand !== 'all' && state.selectedDevice !== 'all'
+          && !brandDeviceTypes(state.selectedBrand).includes(state.selectedDevice)) {
+          state.selectedBrand = 'all';
+        }
         state.selectedSystem = 'all';
         state.selectedModel = 'all';
         state.blinkOnly = false;
@@ -596,8 +651,18 @@
 
   function renderBrandChips() {
     const container = document.getElementById('brandChips');
+    // Hàng hãng lọc theo thiết bị đang chọn bằng dữ liệu mã thực, không
+    // suy từ danh mục tĩnh (vd Mitsubishi tĩnh ghi có tủ lạnh nhưng
+    // không có mã tủ lạnh nào). Hãng tự thêm chưa có mã thì theo khai
+    // báo thiết bị của hãng đó.
+    const codes = getAllCodes();
+    const brandsWithCodes = new Set(codes.map(c => c.brand));
+    const brandsWithDevice = new Set(codes
+      .filter(c => c.deviceType === state.selectedDevice)
+      .map(c => c.brand));
     const brands = getAllBrands().filter(b => {
       if (state.selectedDevice === 'all') return true;
+      if (brandsWithCodes.has(b.id)) return brandsWithDevice.has(b.id);
       return !b.devices || !b.devices.length || b.devices.includes(state.selectedDevice);
     });
 
@@ -614,8 +679,19 @@
       btn.addEventListener('click', () => {
         state.selectedBrand = btn.dataset.brand;
         state.selectedSystem = 'all';
+        // Đang ở "Tất cả" thiết bị mà hãng chỉ có một thiết bị thì
+        // chọn luôn thiết bị đó cho khớp hàng loại máy bên dưới.
+        if (state.selectedDevice === 'all' && state.selectedBrand !== 'all') {
+          const devices = brandDeviceTypes(state.selectedBrand);
+          if (devices.length === 1) {
+            state.selectedDevice = devices[0];
+          }
+        }
         state.selectedModel = 'all';
         state.blinkOnly = false;
+        // Hàng thiết bị hiện/ẩn theo hãng vừa chọn (bỏ chọn hãng
+        // thì hiện lại đủ thiết bị).
+        updateDevicePillsUI();
         renderBrandChips();
         renderSystemFilters();
         renderModelFilters();
@@ -627,11 +703,20 @@
   function renderSystemFilters() {
     const container = document.getElementById('systemFilters');
     const pills = [{ key: 'all', label: 'Tất cả', type: 'sys' }];
-    pills.push({ key: 'blink', label: 'Mã đèn nháy', icon: 'lightbulb', type: 'blink' });
 
     const sysMap = getSystemTypeMap();
-    const allCodes = getAllCodes();
-    const usedSystems = new Set(allCodes.map(c => c.systemType).filter(Boolean));
+    // Chỉ hiện loại máy thuộc thiết bị + hãng đang chọn: bấm hãng
+    // điều hoà không được hiện Cửa ngang/Inverter SBS/Tủ đông của
+    // máy giặt/tủ lạnh (Lily báo 2026-12-24).
+    const scopedCodes = getAllCodes().filter(c =>
+      (state.selectedDevice === 'all' || c.deviceType === state.selectedDevice)
+      && (state.selectedBrand === 'all' || c.brand === state.selectedBrand));
+    if (scopedCodes.some(c => c.isBlink || c.blinkPattern)) {
+      pills.push({ key: 'blink', label: 'Mã đèn nháy', icon: 'lightbulb', type: 'blink' });
+    } else if (state.blinkOnly) {
+      state.blinkOnly = false;
+    }
+    const usedSystems = new Set(scopedCodes.map(c => c.systemType).filter(Boolean));
     const sysOrder = Object.keys(sysMap);
 
     sysOrder.forEach(sysKey => {
@@ -683,14 +768,26 @@
     });
 
     const modelCounts = {};
-    let commonCount = 0;
     subset.forEach(item => {
       const m = (item.model || '').trim();
-      if (m) {
-        modelCounts[m] = (modelCounts[m] || 0) + 1;
-      } else {
-        commonCount++;
-      }
+      if (m) modelCounts[m] = (modelCounts[m] || 0) + 1;
+    });
+    // Số trên pill là số mã THỰC (khử trùng), khớp header/tổng hãng.
+    const commonCount = countRealCodes(subset.filter(item => !(item.model || '').trim()));
+
+    // Bảng mã đầy đủ của model = mã riêng của model + mã chung cùng
+    // hãng/kiểu máy chưa bị mã riêng ghi đè (cùng mã). Số trên pill model
+    // là độ dài bảng đầy đủ đó.
+    const fullModelCounts = {};
+    Object.keys(modelCounts).forEach(m => {
+      const own = subset.filter(item => (item.model || '').trim() === m);
+      const ownCodes = new Set(own.map(item => String(item.code).toUpperCase()));
+      const scopes = new Set(own.map(item => `${item.brand}|${item.machineType || ''}`));
+      const inherited = subset.filter(item =>
+        !(item.model || '').trim()
+        && scopes.has(`${item.brand}|${item.machineType || ''}`)
+        && !ownCodes.has(String(item.code).toUpperCase()));
+      fullModelCounts[m] = countRealCodes([...own, ...inherited]);
     });
 
     const models = Object.keys(modelCounts).sort((a, b) => a.localeCompare(b, 'vi'));
@@ -710,7 +807,7 @@
       pills.push({ key: '__common__', label: `Mã lỗi chung (${commonCount})` });
     }
     models.forEach(m => {
-      pills.push({ key: m, label: `${m} (${modelCounts[m]})` });
+      pills.push({ key: m, label: `${m} (${fullModelCounts[m]})` });
     });
 
     container.innerHTML = pills.map(p => `
@@ -731,6 +828,15 @@
 
   function getFilteredCodes() {
     const all = getAllCodes();
+    // Chọn một model thì hiện bảng mã đầy đủ của model: mã riêng + mã chung
+    // cùng hãng/kiểu máy, trừ mã chung đã bị mã riêng cùng mã ghi đè.
+    let modelScopes = null;
+    let modelOwnCodes = null;
+    if (state.selectedModel !== 'all' && state.selectedModel !== '__common__') {
+      const own = all.filter(item => (item.model || '').trim() === state.selectedModel);
+      modelScopes = new Set(own.map(item => `${item.brand}|${item.machineType || ''}`));
+      modelOwnCodes = new Set(own.map(item => String(item.code).toUpperCase()));
+    }
     const q = normalizeVi(state.searchQuery);
     const tokens = q ? q.split(' ').filter(Boolean) : [];
 
@@ -740,7 +846,14 @@
       if (state.blinkOnly && !(item.isBlink || item.blinkPattern)) return false;
       if (state.selectedSystem !== 'all' && item.systemType !== state.selectedSystem) return false;
       if (state.selectedModel === '__common__' && (item.model || '').trim()) return false;
-      if (state.selectedModel !== 'all' && state.selectedModel !== '__common__' && (item.model || '').trim() !== state.selectedModel) return false;
+      if (modelScopes) {
+        const itemModel = (item.model || '').trim();
+        const isOwn = itemModel === state.selectedModel;
+        const isInheritedCommon = !itemModel
+          && modelScopes.has(`${item.brand}|${item.machineType || ''}`)
+          && !modelOwnCodes.has(String(item.code).toUpperCase());
+        if (!isOwn && !isInheritedCommon) return false;
+      }
       if (!tokens.length) return true;
 
       const brandName = getBrandInfo(item.brand).name;
@@ -806,7 +919,7 @@
         <div class="code-card-top">
           <div class="code-badge-group">
             <span class="code-pill">${escapeHtml(item.code)}</span>
-            <span class="brand-tag" style="background:${brand.color}">${escapeHtml(brand.name)}</span>
+            <span class="brand-tag" data-brand-tag="${escapeHtml(item.brand)}" data-brand-device="${escapeHtml(item.deviceType || '')}" title="Xem mã lỗi ${escapeHtml(brand.name)}" style="background:${brand.color};cursor:pointer;">${escapeHtml(brand.name)}</span>
             <span class="sys-tag icon-inline">${renderIcon(dev.icon)}<span>${escapeHtml(sys.label)}</span></span>
             ${modelName ? `<span class="model-tag icon-inline">${uiSvg('pin')}<span>${escapeHtml(modelName)}</span></span>` : ''}
             ${hasBlink ? `<span class="blink-badge icon-inline">${uiSvg('lightbulb')}<span>Đèn nháy</span></span>` : ''}
@@ -833,7 +946,7 @@
     const countEl = document.getElementById('resultsCount');
     const resetBtn = document.getElementById('btnResetFilters');
     const filtered = getFilteredCodes();
-    const total = getAllCodes().length;
+    const total = countRealCodes(getAllCodes());
 
     const isFiltered =
       state.selectedDevice !== 'all' ||
@@ -855,8 +968,8 @@
     const devPrefix = summaryParts.length ? `${summaryParts.join(' › ')}: ` : '';
 
     countEl.textContent = isFiltered
-      ? `${devPrefix}${filtered.length} mã phù hợp`
-      : `Hiển thị tất cả ${filtered.length} / ${total} mã lỗi`;
+      ? `${devPrefix}${countRealCodes(filtered)} mã phù hợp`
+      : `Hiển thị tất cả ${countRealCodes(filtered)} / ${total} mã lỗi`;
 
     if (!filtered.length) {
       listEl.innerHTML = `
@@ -879,6 +992,15 @@
   function bindCardClicks(container) {
     container.querySelectorAll('.code-card').forEach(card => {
       card.addEventListener('click', () => openCodeDetail(card.dataset.id));
+    });
+    // Nhãn hãng trên thẻ mã bấm được ở mọi danh sách (Tra cứu, Yêu
+    // thích, Lịch sử, trang chủ, Tự thêm): vào đúng hãng + thiết bị
+    // của mã đó.
+    container.querySelectorAll('[data-brand-tag]').forEach(tag => {
+      tag.addEventListener('click', (e) => {
+        e.stopPropagation();
+        enterBrandSearch(tag.dataset.brandTag, tag.dataset.brandDevice);
+      });
     });
   }
 
@@ -1072,7 +1194,7 @@
     daikin: 'logos/daikin.svg',
     panasonic: 'logos/panasonic.svg',
     mitsubishi: 'logos/mitsubishi.svg',
-    mhi: 'logos/mitsubishi.svg',
+    mhi: 'logos/mhi.svg',
     lg: 'logos/lg.svg',
     samsung: 'logos/samsung.svg',
     toshiba: 'logos/toshiba.svg',
@@ -1090,7 +1212,19 @@
     beko: 'logos/beko.svg',
     carrier: 'logos/carrier.svg',
     trane: 'logos/trane.svg',
-    york: 'logos/york.svg'
+    york: 'logos/york.svg',
+    fujitsu: 'logos/fujitsu.svg',
+    bosch: 'logos/bosch.svg',
+    haier: 'logos/haier.svg',
+    whirlpool: 'logos/whirlpool.svg',
+    funiki: 'logos/funiki.svg',
+    tcl: 'logos/tcl.svg',
+    comfee: 'logos/comfee.svg',
+    sumikura: 'logos/sumikura.svg',
+    kangaroo: 'logos/kangaroo.svg',
+    hikawa: 'logos/hikawa.svg',
+    asanzo: 'logos/asanzo.svg',
+    akito: 'logos/akito.svg'
   };
 
   function getBrandLogoHtml(b, extraClass) {
@@ -1112,7 +1246,7 @@
     document.getElementById('brandsHeading').textContent = `Danh sách hãng (${brands.length})`;
 
     grid.innerHTML = brands.map(b => {
-      const count = allCodes.filter(c => c.brand === b.id).length;
+      const count = countRealCodes(allCodes.filter(c => c.brand === b.id));
       return `
         <div class="brand-card" data-brand="${escapeHtml(b.id)}">
           ${getBrandLogoHtml(b)}
@@ -1136,17 +1270,7 @@
           showBrandCheckTip(tipBtn.dataset.tipBrand);
           return;
         }
-        state.selectedDevice = 'all';
-        state.selectedBrand = card.dataset.brand;
-        state.selectedSystem = 'all';
-        state.selectedModel = 'all';
-        state.blinkOnly = false;
-        updateDevicePillsUI();
-        renderBrandChips();
-        renderSystemFilters();
-        renderModelFilters();
-        renderCodeList();
-        switchTab('search');
+        enterBrandSearch(card.dataset.brand);
       });
     });
   }
@@ -1333,17 +1457,7 @@
 
     document.getElementById('btnFilterThisBrand').addEventListener('click', () => {
       closeModal('brandTipModal');
-      state.selectedDevice = 'all';
-      state.selectedBrand = b.id;
-      state.selectedSystem = 'all';
-      state.selectedModel = 'all';
-      state.blinkOnly = false;
-      updateDevicePillsUI();
-      renderBrandChips();
-      renderSystemFilters();
-      renderModelFilters();
-      renderCodeList();
-      switchTab('search');
+      enterBrandSearch(b.id);
     });
 
     if (b.isCustom) {
@@ -1355,9 +1469,16 @@
         if (await appConfirm(`Xóa hãng "${b.name}"? Các mã lỗi/cảm biến đã lưu vẫn được giữ nguyên.`, { danger: true })) {
           state.customBrands = state.customBrands.filter(x => x.id !== b.id);
           saveJSON(STORAGE_KEYS.CUSTOM_BRANDS, state.customBrands);
-          if (state.selectedBrand === b.id) state.selectedBrand = 'all';
+          if (state.selectedBrand === b.id) {
+            state.selectedBrand = 'all';
+            state.selectedSystem = 'all';
+            state.selectedModel = 'all';
+          }
           closeModal('brandTipModal');
+          updateDevicePillsUI();
           renderBrandChips();
+          renderSystemFilters();
+          renderModelFilters();
           renderBrandsGrid();
           renderCodeList();
           showToast(`Đã xóa hãng ${b.name}`);
@@ -2410,8 +2531,12 @@
     openModal('pickerModal');
   }
 
-  function buildDevicePickerOptions() {
-    return getDeviceList().map(d => ({
+  function buildDevicePickerOptions(brandId, selectedValue) {
+    const brandDevices = brandId ? brandDeviceTypes(brandId) : [];
+    return getDeviceList()
+      .filter(d => !brandDevices.length || brandDevices.includes(d.id)
+        || d.id === selectedValue)
+      .map(d => ({
       value: d.id,
       label: d.label,
       icon: d.icon,
@@ -2420,14 +2545,19 @@
     }));
   }
 
-  function buildBrandPickerOptions() {
-    return getAllBrands().map(b => {
-      const devLabels = (b.devices || []).map(id => getDeviceInfo(id).label).join(' • ');
+  function buildBrandPickerOptions(deviceId, selectedValue) {
+    const allCodes = getAllCodes();
+    return getAllBrands()
+      .filter(b => !deviceId || b.id === selectedValue
+        || brandDeviceTypes(b.id).includes(deviceId))
+      .map(b => {
+      const devLabels = brandDeviceTypes(b.id).map(id => getDeviceInfo(id).label).join(' • ');
+      const realCount = countRealCodes(allCodes.filter(c => c.brand === b.id));
       return {
         value: b.id,
         label: b.name,
         color: b.color,
-        sub: b.category || devLabels || 'Hãng thiết bị',
+        sub: `${devLabels || b.category || 'Hãng thiết bị'} • ${formatViNumber(realCount)} mã`,
         badge: b.isCustom ? 'Tự thêm' : ''
       };
     });
@@ -2507,7 +2637,10 @@
     }
     saveJSON(STORAGE_KEYS.CUSTOM_BRANDS, state.customBrands);
     closeModal('brandModal');
+    updateDevicePillsUI();
     renderBrandChips();
+    renderSystemFilters();
+    renderModelFilters();
     renderBrandsGrid();
     renderCodeList();
     showToast(`Đã lưu hãng ${brandObj.name}`);
@@ -2573,6 +2706,7 @@
     saveJSON(STORAGE_KEYS.CUSTOM_DEVICES, state.customDevices);
     closeModal('deviceModal');
     renderDeviceFilters();
+    renderBrandChips();
     showToast(`Đã thêm loại thiết bị "${devObj.label}"`);
     nativeVibrate();
 
@@ -2657,7 +2791,11 @@
     } else {
       document.getElementById('sensorModalTitle').textContent = 'Thêm trị số đầu dò / cảm biến';
       document.getElementById('sfId').value = '';
-      const defDev = state.activeNtcTab === 'fridge' ? 'fridge' : (state.activeNtcTab === 'other' ? 'washer' : 'ac');
+      let defDev = state.activeNtcTab === 'fridge' ? 'fridge' : (state.activeNtcTab === 'other' ? 'washer' : 'ac');
+      if (state.selectedBrand !== 'all') {
+        const brandDevices = brandDeviceTypes(state.selectedBrand);
+        if (brandDevices.length && !brandDevices.includes(defDev)) defDev = brandDevices[0];
+      }
       document.getElementById('sfDevice').value = defDev;
       const firstBrand = getAllBrands()[0];
       document.getElementById('sfBrand').value = state.selectedBrand !== 'all' ? state.selectedBrand : (firstBrand ? firstBrand.id : 'daikin');
@@ -2741,7 +2879,11 @@
     } else {
       document.getElementById('customModalTitle').textContent = 'Thêm mã lỗi cá nhân';
       document.getElementById('cfId').value = '';
-      const defDev = state.selectedDevice !== 'all' ? state.selectedDevice : 'ac';
+      let defDev = state.selectedDevice !== 'all' ? state.selectedDevice : 'ac';
+      if (state.selectedBrand !== 'all') {
+        const brandDevices = brandDeviceTypes(state.selectedBrand);
+        if (brandDevices.length && !brandDevices.includes(defDev)) defDev = brandDevices[0];
+      }
       document.getElementById('cfDevice').value = defDev;
       document.getElementById('cfSystem').value = defDev === 'washer'
         ? 'front_load'
@@ -2798,11 +2940,14 @@
     }
     saveJSON(STORAGE_KEYS.CUSTOM_CODES, state.customCodes);
     closeModal('customModal');
+    updateDevicePillsUI();
+    renderBrandChips();
     renderSystemFilters();
     renderModelFilters();
     renderCodeList();
     renderNotebook();
     renderHomeRecent();
+    renderBrandsGrid();
     showToast(`Đã lưu mã lỗi ${newItem.code}`);
     nativeVibrate();
   }
@@ -3321,15 +3466,8 @@
     homeSearch.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        state.selectedDevice = 'all';
-        state.selectedBrand = 'all';
-        state.selectedSystem = 'all';
-        state.selectedModel = 'all';
-        state.blinkOnly = false;
-        updateDevicePillsUI();
-        renderBrandChips();
-        renderSystemFilters();
-        renderModelFilters();
+        // Tìm từ trang chủ giữ nguyên hãng/thiết bị đang lọc như ô tìm
+        // trong Tra cứu, không xoá hãng (Lily: làm cho các hãng luôn).
         syncAndSearch(homeSearch.value);
         switchTab('search');
       }
@@ -3447,7 +3585,7 @@
         title: 'Chọn loại thiết bị',
         subtitle: 'Có thể thêm loại thiết bị mới nếu cần',
         selectedValue: document.getElementById('cfDevice').value,
-        options: buildDevicePickerOptions(),
+        options: buildDevicePickerOptions(document.getElementById('cfBrand').value, document.getElementById('cfDevice').value),
         addLabel: '＋ Thêm loại thiết bị mới',
         onAdd: () => openDeviceModal((d) => {
           document.getElementById('cfDevice').value = d.id;
@@ -3475,7 +3613,7 @@
         subtitle: 'Gõ để tìm nhanh hoặc thêm hãng mới',
         searchable: true,
         selectedValue: document.getElementById('cfBrand').value,
-        options: buildBrandPickerOptions(),
+        options: buildBrandPickerOptions(document.getElementById('cfDevice').value, document.getElementById('cfBrand').value),
         addLabel: '＋ Thêm hãng mới',
         onAdd: () => openBrandModal(null, (b) => {
           document.getElementById('cfBrand').value = b.id;
@@ -3512,7 +3650,11 @@
 
     document.getElementById('cfSystemTrigger').addEventListener('click', () => {
       const sysMap = getSystemTypeMap();
-      const opts = Object.keys(sysMap).map(key => {
+      const cfDev = document.getElementById('cfDevice').value;
+      const opts = Object.keys(sysMap)
+        .filter(key => !cfDev || sysMap[key].device === cfDev
+          || key === document.getElementById('cfSystem').value)
+        .map(key => {
         const s = sysMap[key];
         const d = getDeviceInfo(s.device);
         return {
@@ -3540,7 +3682,7 @@
         title: 'Chọn loại thiết bị',
         subtitle: 'Tự động đổi các cột trị số cảm biến tương ứng',
         selectedValue: document.getElementById('sfDevice').value,
-        options: buildDevicePickerOptions(),
+        options: buildDevicePickerOptions(document.getElementById('sfBrand').value, document.getElementById('sfDevice').value),
         addLabel: '＋ Thêm loại thiết bị mới',
         onAdd: () => openDeviceModal((d) => {
           document.getElementById('sfDevice').value = d.id;
@@ -3563,7 +3705,7 @@
         subtitle: 'Chọn hãng có sẵn hoặc thêm hãng mới',
         searchable: true,
         selectedValue: document.getElementById('sfBrand').value,
-        options: buildBrandPickerOptions(),
+        options: buildBrandPickerOptions(document.getElementById('sfDevice').value, document.getElementById('sfBrand').value),
         addLabel: '＋ Thêm hãng mới',
         onAdd: () => openBrandModal(null, (b) => {
           document.getElementById('sfBrand').value = b.id;

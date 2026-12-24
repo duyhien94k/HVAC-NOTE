@@ -3,11 +3,16 @@
 Công cụ đồng bộ dữ liệu 2 chiều giữa cây thư mục Excel (data_excel/) và dữ liệu JS của ứng dụng.
 Không phụ thuộc thư viện ngoài (chỉ dùng thư viện chuẩn Python: zipfile, xml, re, json).
 
-Cấu trúc thư mục nguồn chuẩn trong data_excel/:
+Cấu trúc thư mục nguồn chuẩn trong data_excel/ (Loại máy -> hãng -> kiểu máy -> model -> bảng mã):
   data_excel/
-  ├── may_lanh/<hang>/<loai_may>/<ma_loi_chung.xlsx | model.xlsx>
-  ├── may_giat/<hang>/<loai_may>/<ma_loi_chung.xlsx | model.xlsx>
-  ├── tu_lanh/<hang>/<loai_may>/<ma_loi_chung.xlsx | model.xlsx>
+  ├── may_lanh/<hang>/<kieu_may>/<model>/bang_ma.xlsx   (bảng mã ĐẦY ĐỦ của model)
+  ├── may_giat/<hang>/<kieu_may>/<model>/bang_ma.xlsx
+  ├── tu_lanh/<hang>/<kieu_may>/<model>/bang_ma.xlsx
+  │     └── <chung>/bang_ma.xlsx = bảng mã chung đầy đủ nhất của kiểu máy,
+  │         suy ra bằng cách đối chiếu các bảng model (scripts/migrate_model_hierarchy.py).
+  │         Build khử trùng: mã chung sinh vào JS một lần, model chỉ sinh phần
+  │         khác bảng chung; app lọc model vẫn hiện đủ bảng model + mã chung.
+  │         Cấu trúc cũ <kieu_may>/<ma_loi_chung.xlsx|model.xlsx> vẫn đọc được.
   ├── cam_bien/
   │   ├── may_lanh/<ma_loi_chung.xlsx | model.xlsx>
   │   ├── tu_lanh/<ma_loi_chung.xlsx | model.xlsx>
@@ -1070,38 +1075,72 @@ def export_all():
             pass
 
     def write_device_tree(device_folder, items_with_group, default_device, default_mtypes, by_brand=False):
-        buckets = {}
-        if not by_brand:
-            for mt in default_mtypes:
-                buckets[("", mt, "ma_loi_chung")] = []
+        # Cấu trúc mới: <hang>/<kieu_may>/<model>/bang_ma.xlsx, mỗi model là
+        # bảng đầy đủ (chung + phần riêng của model, mã riêng ghi đè mã chung).
+        groups = {}  # (brand_dir, mt) -> {"": [rows chung], model: [rows riêng]}
         for grp, it in items_with_group:
             sys_type = it.get("systemType", "")
             dev = it.get("deviceType", default_device)
             mt = it.get("machineType") or SYSTEM_TO_MACHINE_FOLDER.get(sys_type, default_mtypes[0])
             model = str(it.get("model", "")).strip()
-            fname = model_file_map.get((dev, mt, model)) or (_file_slug(model) if model else "ma_loi_chung")
             brand_dir = (_file_slug(it.get("brand", "")) or "other") if by_brand else ""
             it_copy = dict(it)
             it_copy["group"] = grp
-            buckets.setdefault((brand_dir, mt, fname), []).extend(_items_to_rows([it_copy], grp, default_device))
+            groups.setdefault((brand_dir, mt), {}).setdefault(model, []).append(
+                _items_to_rows([it_copy], grp, default_device)[0]
+            )
+        model_idx = ERROR_COLUMNS.index("model")
+        code_idx = ERROR_COLUMNS.index("code")
+        blink_idx = ERROR_COLUMNS.index("blinkPattern")
+
+        def key(row):
+            return (str(row[code_idx]).strip().upper(), str(row[blink_idx]).strip().upper())
 
         file_count = 0
         row_count = 0
-        for (brand_dir, mt, fname), rows in sorted(buckets.items()):
-            parts = [EXCEL_DIR, device_folder]
-            if brand_dir:
-                parts.append(brand_dir)
-            parts.extend([mt, f"{fname}.xlsx"])
-            out_path = os.path.join(*parts)
-            sheet_name = "MaLoi_Chung" if fname == "ma_loi_chung" else "MaLoi_Model"
-            write_xlsx(out_path, [{
-                "name": sheet_name,
-                "headers": ERROR_COLUMNS,
-                "rows": rows,
-                "widths": ERROR_WIDTHS,
-            }])
-            file_count += 1
-            row_count += len(rows)
+        for (brand_dir, mt), by_model in sorted(groups.items()):
+            common = by_model.get("", [])
+            tables = {}
+            if common:
+                tables[""] = common
+            for model, own in by_model.items():
+                if not model:
+                    continue
+                full, order = {}, []
+                for row in common:
+                    r = list(row)
+                    r[model_idx] = model
+                    if key(r) not in full:
+                        order.append(key(r))
+                    full[key(r)] = r
+                for row in own:
+                    if key(row) not in full:
+                        order.append(key(row))
+                    full[key(row)] = row
+                tables[model] = [full[k] for k in order]
+            used_slugs = set()
+            for model in sorted(tables, key=lambda m: (m != "", m.lower())):
+                rows = tables[model]
+                slug = "chung" if not model else (
+                    model_file_map.get((default_device, mt, model)) or _file_slug(model)
+                )[:80].strip("_") or "model"
+                base, n = slug, 2
+                while slug in used_slugs:
+                    slug = f"{base}_{n}"
+                    n += 1
+                used_slugs.add(slug)
+                parts = [EXCEL_DIR, device_folder]
+                if brand_dir:
+                    parts.append(brand_dir)
+                parts.extend([mt, slug, "bang_ma.xlsx"])
+                write_xlsx(os.path.join(*parts), [{
+                    "name": "BangMa",
+                    "headers": ERROR_COLUMNS,
+                    "rows": rows,
+                    "widths": ERROR_WIDTHS,
+                }])
+                file_count += 1
+                row_count += len(rows)
         return row_count, file_count
 
     # 1. Máy lạnh
@@ -1359,23 +1398,17 @@ def _scan_device_tree(device_folder, default_device, used_ids, taxonomy_machines
                 "count": 0,
             }
 
-        for xlsx_path in _sorted_xlsx_files(sub_path):
-            stem = os.path.splitext(os.path.basename(xlsx_path))[0]
-            model_from_file = _infer_model_from_filename(stem)
-            parsed = _parse_error_file(
-                xlsx_path, default_device, meta, model_from_file, used_ids,
-                brand_from_folder=brand_from_folder,
-            )
+        def emit(parsed, file_label, count_models=True):
             for grp, obj in parsed:
                 collected.append((grp, obj))
                 taxonomy_machines[m_key]["count"] += 1
                 model_name = obj.get("model", "")
-                if model_name:
+                if model_name and count_models:
                     mk = (obj["deviceType"], obj["systemType"], m_key, model_name)
                     if mk not in taxonomy_models:
                         taxonomy_models[mk] = {
                             "model": model_name,
-                            "file": stem,
+                            "file": file_label,
                             "device": obj["deviceType"],
                             "systemType": obj["systemType"],
                             "machineType": m_key,
@@ -1384,6 +1417,67 @@ def _scan_device_tree(device_folder, default_device, used_ids, taxonomy_machines
                         }
                     taxonomy_models[mk]["brands"].add(obj["brand"])
                     taxonomy_models[mk]["count"] += 1
+
+        def obj_sig(obj):
+            return json.dumps(
+                {k: v for k, v in obj.items() if k not in ("id", "model")},
+                ensure_ascii=False, sort_keys=True,
+            )
+
+        # Cấu trúc mới: <kieu_may>/<model>/bang_ma.xlsx (bảng đầy đủ từng model,
+        # <chung> là bảng chung). Khử trùng khi sinh JS: chung sinh một lần,
+        # model chỉ sinh dòng khác chung; taxonomy count = độ dài bảng đầy đủ.
+        model_dirs = sorted(
+            d for d in os.listdir(sub_path)
+            if os.path.isdir(os.path.join(sub_path, d)) and not d.startswith(".")
+            and os.path.isfile(os.path.join(sub_path, d, "bang_ma.xlsx"))
+        ) if os.path.isdir(sub_path) else []
+        if model_dirs:
+            model_dirs.sort(key=lambda d: (d != "chung", d.lower()))
+            common_sigs = set()
+            for md in model_dirs:
+                xlsx_path = os.path.join(sub_path, md, "bang_ma.xlsx")
+                parsed = _parse_error_file(
+                    xlsx_path, default_device, meta, "", used_ids,
+                    brand_from_folder=brand_from_folder,
+                )
+                if md == "chung":
+                    for grp, obj in parsed:
+                        obj.pop("model", None)
+                        common_sigs.add(obj_sig(obj))
+                    emit(parsed, md)
+                else:
+                    # Đếm taxonomy theo bảng đầy đủ trước khi khử trùng.
+                    full_counts = {}
+                    for grp, obj in parsed:
+                        mn = obj.get("model", "")
+                        if mn:
+                            full_counts[mn] = full_counts.get(mn, 0) + 1
+                    delta = [(g, o) for g, o in parsed if obj_sig(o) not in common_sigs]
+                    emit(delta, md, count_models=False)
+                    for mn, cnt in full_counts.items():
+                        sample = next(o for _, o in parsed if o.get("model") == mn)
+                        mk = (sample["deviceType"], sample["systemType"], m_key, mn)
+                        if mk not in taxonomy_models:
+                            taxonomy_models[mk] = {
+                                "model": mn, "file": md,
+                                "device": sample["deviceType"],
+                                "systemType": sample["systemType"],
+                                "machineType": m_key, "brands": set(), "count": 0,
+                            }
+                        taxonomy_models[mk]["brands"].add(sample["brand"])
+                        taxonomy_models[mk]["count"] += cnt
+            continue
+
+        # Cấu trúc cũ: file xlsx nằm trực tiếp trong thư mục kiểu máy.
+        for xlsx_path in _sorted_xlsx_files(sub_path):
+            stem = os.path.splitext(os.path.basename(xlsx_path))[0]
+            model_from_file = _infer_model_from_filename(stem)
+            parsed = _parse_error_file(
+                xlsx_path, default_device, meta, model_from_file, used_ids,
+                brand_from_folder=brand_from_folder,
+            )
+            emit(parsed, stem)
     return collected
 
 

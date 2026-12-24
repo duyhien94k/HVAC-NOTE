@@ -146,7 +146,7 @@ class GenerateVersionOtaHashTest(unittest.TestCase):
 
 
 class TaxonomyDataTest(unittest.TestCase):
-    def test_total_error_codes_is_1176(self):
+    def test_total_error_codes_is_2833_table_rows_2708_real(self):
         taxonomy_js = (
             ROOT / "app" / "src" / "main" / "assets" / "www" / "data" / "taxonomy.js"
         ).read_text(encoding="utf-8")
@@ -156,12 +156,107 @@ class TaxonomyDataTest(unittest.TestCase):
         taxonomy = json.loads(match.group(1))
 
         total = sum(item["count"] for item in taxonomy["machineTypes"])
-        self.assertEqual(total, 1176)
+        self.assertEqual(total, 2833)
 
         by_device = {}
         for item in taxonomy["machineTypes"]:
             by_device[item["device"]] = by_device.get(item["device"], 0) + item["count"]
-        self.assertEqual(by_device, {"ac": 805, "washer": 238, "fridge": 133})
+        self.assertEqual(by_device, {"ac": 2275, "washer": 392, "fridge": 166})
+
+    def test_real_unique_code_count_and_mitsubishi_brands_split(self):
+        # Mã THỰC = khử trùng hãng+thiết bị+mã+nghĩa qua mọi nhánh/model,
+        # không cộng dồn mọi bảng mã (2833 dòng bảng -> 2708 mã thực).
+        data = ROOT / "app" / "src" / "main" / "assets" / "www" / "data"
+        items = []
+        for path in sorted(data.glob("codes_*.js")):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                line = line.strip().rstrip(",")
+                if line.startswith("{"):
+                    items.append(json.loads(line))
+        norm = lambda s: " ".join(str(s or "").strip().lower().split())
+        real = {(c["brand"], c.get("deviceType"), norm(c["code"]), norm(c.get("title")))
+                for c in items}
+        self.assertEqual(len(items), 2833)
+        self.assertEqual(len(real), 2708)
+
+        # Mitsubishi Electric / Mitsubishi Heavy là hai hãng riêng: pill
+        # model dưới mỗi hãng chỉ là tên series, không mang tên hãng kia.
+        models_by_brand = {}
+        for c in items:
+            if c.get("model"):
+                models_by_brand.setdefault(c["brand"], set()).add(c["model"])
+        self.assertNotIn("Mitsubishi Heavy", models_by_brand.get("mitsubishi", set()))
+        self.assertNotIn("Mitsubishi Electric", models_by_brand.get("mitsubishi", set()))
+        self.assertFalse(any("Heavy" in m for m in models_by_brand.get("mitsubishi", set())))
+        self.assertIn("FDT/FDU", models_by_brand.get("mhi", set()))
+        self.assertIn("Mr.Slim", models_by_brand.get("mitsubishi", set()))
+
+        app_js = (ROOT / "app" / "src" / "main" / "assets" / "www" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("function countRealCodes(codes)", app_js)
+        self.assertIn("countRealCodes(all)", app_js)
+
+    def test_every_brand_has_logo_file_and_precache(self):
+        www = ROOT / "app" / "src" / "main" / "assets" / "www"
+        brands_js = (www / "data" / "brands.js").read_text(encoding="utf-8")
+        brand_ids = re.findall(r"\bid:\s*'([^']+)'", brands_js)
+        self.assertEqual(len(brand_ids), 34)
+        app_js = (www / "app.js").read_text(encoding="utf-8")
+        mapping = dict(re.findall(r"^\s*(\w+):\s*'(logos/[^']+)'", app_js, re.M))
+        sw_js = (www / "sw.js").read_text(encoding="utf-8")
+        for brand in brand_ids:
+            self.assertIn(brand, mapping, f"{brand} missing logo mapping")
+            self.assertTrue((www / mapping[brand]).is_file(),
+                            f"{brand} logo file missing: {mapping[brand]}")
+            self.assertIn(f"./{mapping[brand]}", sw_js,
+                          f"{brand} logo not precached in sw.js")
+        # Hai hãng Mitsubishi tách riêng cả logo.
+        self.assertNotEqual(mapping["mitsubishi"], mapping["mhi"])
+
+    def test_new_brands_present(self):
+        brands_js = (ROOT / "app" / "src" / "main" / "assets" / "www" / "data" / "brands.js").read_text(encoding="utf-8")
+        for brand in ("funiki", "tcl", "comfee", "sumikura", "kangaroo", "hikawa", "asanzo", "akito"):
+            self.assertIn(f"id: '{brand}'", brands_js)
+        codes = ""
+        for name in ("codes_residential.js", "codes_ac_extended.js", "codes_washer.js", "codes_fridge.js"):
+            codes += (ROOT / "app" / "src" / "main" / "assets" / "www" / "data" / name).read_text(encoding="utf-8")
+        for brand in ("funiki", "tcl", "comfee", "sumikura", "kangaroo", "electrolux"):
+            self.assertIn(f'"brand": "{brand}"', codes)
+
+
+class ModelHierarchyTest(unittest.TestCase):
+    """Loại máy -> hãng -> kiểu máy -> model -> bang_ma.xlsx (bảng đầy đủ)."""
+
+    def test_hierarchy_layout_and_full_model_tables(self):
+        base = ROOT / "data_excel"
+        bang_ma = []
+        for dev in ("may_lanh", "may_giat", "tu_lanh"):
+            for path in (base / dev).rglob("*.xlsx"):
+                rel = path.relative_to(base / dev)
+                # <hang>/<kieu_may>/<model>/bang_ma.xlsx — không còn file ở cấp kiểu máy.
+                self.assertEqual(len(rel.parts), 4, str(rel))
+                self.assertEqual(rel.name, "bang_ma.xlsx", str(rel))
+                bang_ma.append(path)
+        self.assertEqual(len(bang_ma), 197)  # 116 model + 81 chung
+
+        es = load_module("excel_sync", SCRIPTS / "excel_sync.py")
+
+        def rows_of(path):
+            out = []
+            for sheet in es.read_xlsx(str(path)).values():
+                out.extend(r for r in sheet if str(r.get("code", "")).strip())
+            return out
+
+        # Bảng model đầy đủ: Electrolux EWX chứa cả mã chung áp dụng (19) + riêng.
+        ewx = rows_of(base / "may_giat/electrolux/cua_ngang/electrolux_ewx11_ewx13_ewx14/bang_ma.xlsx")
+        chung = rows_of(base / "may_giat/electrolux/cua_ngang/chung/bang_ma.xlsx")
+        self.assertGreater(len(ewx), 113)
+        self.assertEqual(len(chung), 19)
+        # App lọc model hiện bảng đầy đủ: mã riêng + mã chung chưa bị ghi đè.
+        app_js = (ROOT / "app/src/main/assets/www/app.js").read_text(encoding="utf-8")
+        self.assertIn("isInheritedCommon", app_js)
+        self.assertIn("fullModelCounts", app_js)
+        # Script chuyển đổi/đối chiếu bảng chung được giữ lại để dùng tiếp.
+        self.assertTrue((SCRIPTS / "migrate_model_hierarchy.py").exists())
 
 
 class ExcelTipsRefrigerantsTest(unittest.TestCase):
@@ -2643,3 +2738,188 @@ console.log('ok');
         res = subprocess.run(["node", "-e", script, str(www)],
                              capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, res.stderr)
+
+
+class BrandEntryFilterTest(unittest.TestCase):
+    """Bấm thẻ hãng vào Tra cứu (Lily 2026-12-24): hãng chỉ điều hoà
+    như Mitsubishi Electric không được hiện loại máy giặt/tủ lạnh
+    (Cửa ngang, Inverter/SBS, Tủ đông...); hãng nhiều thiết bị chỉ
+    hiện loại máy hãng thực có; số đếm là mã thực khử trùng."""
+
+    def test_brand_entry_and_system_scope_tokens(self):
+        js = (ROOT / "app/src/main/assets/www/app.js").read_text(encoding="utf-8")
+        for token in ("function brandDeviceTypes(brandId)",
+                      "function enterBrandSearch(brandId, deviceType)",
+                      "state.selectedDevice = devices.length === 1 ? devices[0] : 'all';",
+                      "enterBrandSearch(card.dataset.brand)",
+                      "enterBrandSearch(btn.dataset.homeBrand)",
+                      "enterBrandSearch(b.id)",
+                      # hàng loại máy lọc theo thiết bị + hãng đang chọn
+                      "(state.selectedBrand === 'all' || c.brand === state.selectedBrand)",
+                      "const usedSystems = new Set(scopedCodes.map(c => c.systemType)",
+                      # số đếm mã thực ở pill model/chung + dòng kết quả
+                      "const commonCount = countRealCodes(",
+                      "fullModelCounts[m] = countRealCodes([...own, ...inherited]);",
+                      "${countRealCodes(filtered)} mã phù hợp"):
+            self.assertIn(token, js)
+        # lối vào thẻ hãng không còn đặt thiết bị Tất cả vô điều kiện
+        self.assertNotIn("state.selectedBrand = card.dataset.brand;", js)
+
+    def test_brand_systems_from_bundled_data(self):
+        www = ROOT / "app/src/main/assets/www"
+        script = """
+global.window = {};
+const fs = require('fs');
+const path = process.argv[1];
+for (const f of ['data/taxonomy.js','data/brands.js','data/codes_residential.js',
+  'data/codes_industrial.js','data/codes_ac_blink.js','data/codes_ac_extended.js',
+  'data/codes_washer.js','data/codes_fridge.js']) {
+  eval(fs.readFileSync(path + '/' + f, 'utf8'));
+}
+const assert = require('assert');
+const infer = c => c.deviceType || (['front_load','top_load'].includes(c.systemType)
+  ? 'washer' : ['inverter_fridge','mono_fridge'].includes(c.systemType) ? 'fridge' : 'ac');
+const all = [...(window.HVAC_CODES_RESIDENTIAL||[]), ...(window.HVAC_CODES_INDUSTRIAL||[]),
+  ...(window.AC_BLINK_CODES||[]), ...(window.AC_EXTENDED_CODES||[]),
+  ...(window.WASHER_CODES||[]), ...(window.FRIDGE_CODES||[])]
+  .map(c => ({...c, deviceType: infer(c)}));
+const devicesOf = b => [...new Set(all.filter(c => c.brand === b).map(c => c.deviceType))].sort();
+const systemsOf = b => [...new Set(all.filter(c => c.brand === b).map(c => c.systemType))];
+// AC-only: vào hãng chọn luôn Điều Hoà, không loại máy giặt/tủ lạnh
+for (const b of ['mitsubishi', 'mhi', 'daikin']) {
+  assert.deepStrictEqual(devicesOf(b), ['ac'], b);
+  for (const s of ['front_load','top_load','inverter_fridge','mono_fridge','freezer'])
+    assert.ok(!systemsOf(b).includes(s), b + ' ' + s);
+}
+// Nhiều thiết bị: giữ Tất cả nhưng loại máy chỉ của hãng đó
+assert.deepStrictEqual(devicesOf('samsung'), ['ac','fridge','washer']);
+assert.ok(systemsOf('samsung').includes('front_load'));
+// Kangaroo giặt + tủ đông, không điều hoà
+assert.ok(!devicesOf('kangaroo').includes('ac'));
+console.log('ok', devicesOf('mitsubishi'), devicesOf('samsung'), devicesOf('kangaroo'));
+"""
+        res = subprocess.run(["node", "-e", script, str(www)],
+                             capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+
+
+class BrandDeviceFilterTest(unittest.TestCase):
+    """Đang ở Panasonic bấm Máy giặt ra máy giặt Panasonic; hãng không
+    có máy giặt/tủ lạnh như Mitsubishi thì ẩn pill thiết bị đó
+    (Lily 2026-12-24)."""
+
+    def test_keep_brand_and_hide_device_pills_tokens(self):
+        js = (ROOT / "app/src/main/assets/www/app.js").read_text(encoding="utf-8")
+        for token in (
+                # hàng thiết bị lọc theo hãng đang chọn
+                "const brandDevices = state.selectedBrand !== 'all'",
+                "? brandDeviceTypes(state.selectedBrand)",
+                "!brandDevices.length || brandDevices.includes(d.id)",
+                # đổi thiết bị giữ hãng, chỉ bỏ khi hãng không có thiết bị đó
+                "&& !brandDeviceTypes(state.selectedBrand).includes(state.selectedDevice)) {",
+                # hàng hãng lọc theo thiết bị bằng dữ liệu mã thực
+                "const brandsWithDevice = new Set(codes",
+                "if (brandsWithCodes.has(b.id)) return brandsWithDevice.has(b.id);"):
+            self.assertIn(token, js)
+        # handler pill thiết bị không còn xoá hãng vô điều kiện
+        device_handler = js.split("container.querySelectorAll('.sys-pill').forEach(btn => {", 1)[1]
+        device_handler = device_handler.split("function updateDevicePillsUI", 1)[0]
+        self.assertNotIn("state.selectedBrand = 'all';\n        state.selectedSystem", device_handler)
+
+    def test_panasonic_washer_and_mitsubishi_ac_only_from_data(self):
+        www = ROOT / "app/src/main/assets/www"
+        script = """
+global.window = {};
+const fs = require('fs');
+const path = process.argv[1];
+for (const f of ['data/taxonomy.js','data/brands.js','data/codes_residential.js',
+  'data/codes_industrial.js','data/codes_ac_blink.js','data/codes_ac_extended.js',
+  'data/codes_washer.js','data/codes_fridge.js']) {
+  eval(fs.readFileSync(path + '/' + f, 'utf8'));
+}
+const assert = require('assert');
+const infer = c => c.deviceType || (['front_load','top_load'].includes(c.systemType)
+  ? 'washer' : ['inverter_fridge','mono_fridge'].includes(c.systemType) ? 'fridge' : 'ac');
+const all = [...(window.HVAC_CODES_RESIDENTIAL||[]), ...(window.HVAC_CODES_INDUSTRIAL||[]),
+  ...(window.AC_BLINK_CODES||[]), ...(window.AC_EXTENDED_CODES||[]),
+  ...(window.WASHER_CODES||[]), ...(window.FRIDGE_CODES||[])]
+  .map(c => ({...c, deviceType: infer(c)}));
+const devicesOf = b => [...new Set(all.filter(c => c.brand === b).map(c => c.deviceType))].sort();
+// Panasonic đủ 3 thiết bị: bấm Máy giặt giữ hãng vẫn có mã giặt Panasonic
+assert.deepStrictEqual(devicesOf('panasonic'), ['ac','fridge','washer']);
+assert.ok(all.some(c => c.brand === 'panasonic' && c.deviceType === 'washer'));
+// Mitsubishi chỉ điều hoà: pill Máy giặt/Tủ lạnh phải ẩn
+assert.deepStrictEqual(devicesOf('mitsubishi'), ['ac']);
+assert.deepStrictEqual(devicesOf('mhi'), ['ac']);
+console.log('ok', devicesOf('panasonic'), devicesOf('mitsubishi'));
+"""
+        res = subprocess.run(["node", "-e", script, str(www)],
+                             capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+
+
+class BrandDeviceEverywhereTest(unittest.TestCase):
+    """Logic hãng/thiết bị áp dụng mọi lối vào, mọi hãng (Lily
+    2026-12-24: "Làm cho các hãng luôn đâu phải chỉ ở đó"): thẻ thiết
+    bị trang chủ/menu kéo/đèn nháy giữ hãng, nhãn hãng trên thẻ mã ở
+    mọi danh sách, picker form lọc chéo hãng-thiết bị, tìm từ trang
+    chủ không xoá hãng."""
+
+    def test_all_entry_points_tokens(self):
+        js = (ROOT / "app/src/main/assets/www/app.js").read_text(encoding="utf-8")
+        for token in (
+                # goToDeviceCategory giữ hãng tương thích
+                "const hasBlink = getAllCodes().some(c => c.brand === state.selectedBrand",
+                "|| (blinkOnly && !hasBlink)) {",
+                # nhãn hãng trên thẻ mã bấm được mọi danh sách
+                'data-brand-tag="${escapeHtml(item.brand)}"',
+                "enterBrandSearch(tag.dataset.brandTag, tag.dataset.brandDevice);",
+                "if (deviceType && devices.includes(deviceType)) state.selectedDevice = deviceType;",
+                # picker form lọc chéo + đếm mã thực
+                "function buildDevicePickerOptions(brandId, selectedValue)",
+                "function buildBrandPickerOptions(deviceId, selectedValue)",
+                "buildBrandPickerOptions(document.getElementById('cfDevice').value",
+                "buildDevicePickerOptions(document.getElementById('cfBrand').value",
+                "buildBrandPickerOptions(document.getElementById('sfDevice').value",
+                "buildDevicePickerOptions(document.getElementById('sfBrand').value",
+                "const realCount = countRealCodes(allCodes.filter(c => c.brand === b.id));",
+                # form mặc định khớp hãng đang chọn
+                "if (brandDevices.length && !brandDevices.includes(defDev)) defDev = brandDevices[0];"):
+            self.assertIn(token, js)
+        # goToDeviceCategory + tìm trang chủ không xoá hãng vô điều kiện
+        go = js.split("function goToDeviceCategory", 1)[1].split("function switchTab", 1)[0]
+        self.assertNotIn("state.selectedBrand = 'all';\n    state.selectedSystem", go)
+        home = js.split("homeSearch.addEventListener('keydown'", 1)[1].split("Bottom Navigation", 1)[0]
+        self.assertNotIn("state.selectedBrand = 'all';", home)
+
+    def test_every_brand_device_scope_from_data(self):
+        www = ROOT / "app/src/main/assets/www"
+        script = """
+global.window = {};
+const fs = require('fs');
+const path = process.argv[1];
+for (const f of ['data/taxonomy.js','data/brands.js','data/codes_residential.js',
+  'data/codes_industrial.js','data/codes_ac_blink.js','data/codes_ac_extended.js',
+  'data/codes_washer.js','data/codes_fridge.js']) {
+  eval(fs.readFileSync(path + '/' + f, 'utf8'));
+}
+const assert = require('assert');
+const infer = c => c.deviceType || (['front_load','top_load'].includes(c.systemType)
+  ? 'washer' : ['inverter_fridge','mono_fridge'].includes(c.systemType) ? 'fridge' : 'ac');
+const all = [...(window.HVAC_CODES_RESIDENTIAL||[]), ...(window.HVAC_CODES_INDUSTRIAL||[]),
+  ...(window.AC_BLINK_CODES||[]), ...(window.AC_EXTENDED_CODES||[]),
+  ...(window.WASHER_CODES||[]), ...(window.FRIDGE_CODES||[])]
+  .map(c => ({...c, deviceType: infer(c)}));
+const brands = window.HVAC_BRANDS || [];
+assert.ok(brands.length >= 34, brands.length);
+for (const b of brands) {
+  const devices = [...new Set(all.filter(c => c.brand === b.id).map(c => c.deviceType))];
+  assert.ok(devices.length >= 1, b.id + ' no codes');
+  for (const d of devices)
+    assert.ok(['ac','washer','fridge'].includes(d), b.id + ' ' + d);
+}
+console.log('ok brands', brands.length);
+"""
+        res = subprocess.run(["node", "-e", script, str(www)],
+                             capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)

@@ -29,24 +29,16 @@
 
 ## 📂 Cấu trúc dữ liệu nguồn Excel (`data_excel/`)
 
-Dữ liệu nguồn được tổ chức theo cây thư mục **Thiết bị → Hãng → Loại máy → Mã lỗi chung / Model riêng**:
+Dữ liệu nguồn được tổ chức theo cây thư mục **Loại máy → Hãng → Kiểu máy → Model → Bảng mã**:
 
 ```text
 data_excel/
-├── may_lanh/
-│   └── <hang>/ (daikin/, panasonic/, mitsubishi/, lg/, samsung/, toshiba/, ...)
-│       ├── treo_tuong/   (ma_loi_chung.xlsx + model riêng: reetech_rtv_b.xlsx, mitsubishi_heavy.xlsx...)
-│       ├── am_tran/      (ma_loi_chung.xlsx + model riêng: panasonic_cassette_f.xlsx, mitsubishi_mr_slim.xlsx...)
-│       ├── tu_dung/      (nagakawa_tu_dung.xlsx...)
-│       ├── vrv_vrf/      (daikin_vrv.xlsx, samsung_dvm.xlsx...)
-│       └── chiller/      (carrier_30xa_30xw.xlsx, trane_ch530.xlsx...)
-├── may_giat/
-│   └── <hang>/ (electrolux/, lg/, samsung/, panasonic/, aqua/, ...)
-│       ├── cua_ngang/    (ma_loi_chung.xlsx + samsung_addwash.xlsx, samsung_mach_shunt.xlsx...)
-│       └── cua_tren/     (ma_loi_chung.xlsx + lg_cua_tren_doi_cu.xlsx...)
-├── tu_lanh/
-│   └── <hang>/ (panasonic/, hitachi/, samsung/, toshiba/, lg/, ...)
-│       └── inverter_sbs/ (ma_loi_chung.xlsx + hitachi_multidoor.xlsx...)
+├── may_lanh/  (may_giat/, tu_lanh/ tương tự)
+│   └── <hang>/ (daikin/, panasonic/, mitsubishi/, lg/, samsung/, ...)
+│       ├── treo_tuong/
+│       │   ├── chung/bang_ma.xlsx                 (bảng mã chung đầy đủ nhất)
+│       │   └── <model>/bang_ma.xlsx               (bảng mã ĐẦY ĐỦ của model)
+│       ├── am_tran/  ├── tu_dung/  ├── vrv_vrf/  └── chiller/
 ├── cam_bien/
 │   ├── may_lanh/     (ma_loi_chung.xlsx - trị số đầu dò Điều hoà)
 │   ├── tu_lanh/      (ma_loi_chung.xlsx - trị số đầu dò Tủ lạnh)
@@ -55,6 +47,8 @@ data_excel/
     └── <hang_remote>/ (chunghop/, qunda/, huayu/, ...)
         └── ma_remote.xlsx (2 sheet: ThongTin_Remote & BangMa tất cả hãng điều hòa)
 ```
+
+Bảng chung được làm bằng cách đối chiếu các bảng model (`scripts/migrate_model_hierarchy.py --check`); build khử trùng nên tổng mã trong app không phình theo số bản sao trong Excel.
 
 - `scripts/excel_sync.py` — Công cụ đồng bộ 2 chiều cây thư mục Excel ↔ JS (không cần cài thêm thư viện ngoài):
   - `python3 scripts/excel_sync.py --build`: Tự động quét toàn bộ cây thư mục `data_excel/` (kể cả loại máy, file model hoặc hãng remote mới thêm) để sinh `app/src/main/assets/www/data/*.js` và `taxonomy.js`.
