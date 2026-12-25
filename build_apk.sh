@@ -38,8 +38,8 @@ echo "==> [1/7] Cleaning build directory..."
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR/res_compiled" "$BUILD_DIR/gen" "$BUILD_DIR/classes" "$DIST_DIR"
 
-echo "==> [2/7] Syncing data from Excel tree (data_excel/)..."
-python3 "$PROJECT_DIR/scripts/excel_sync.py" --build
+echo "==> [2/7] Validating JS data source..."
+python3 "$PROJECT_DIR/scripts/validate_data.py"
 
 echo "==> [3/7] Generating icons & version metadata..."
 python3 "$PROJECT_DIR/scripts/generate_icons.py"

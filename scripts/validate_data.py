@@ -43,9 +43,9 @@ def load_array(name):
     return json.loads(m.group(1))
 
 
-def _load_excel_sync():
+def _load_js_parser():
     spec = importlib.util.spec_from_file_location(
-        "excel_sync", ROOT / "scripts" / "excel_sync.py")
+        "export_public_data", ROOT / "scripts" / "export_public_data.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -53,11 +53,11 @@ def _load_excel_sync():
 
 def validate_tips(errors):
     """Trả về số mẹo; ghi lỗi vào errors."""
-    es = _load_excel_sync()
+    jp = _load_js_parser()
     text = (DATA / "tipsData.js").read_text(encoding="utf-8")
     try:
-        categories = es.parse_js_var(text, "HVAC_TIP_CATEGORIES")
-        tips = es.parse_js_var(text, "HVAC_TIPS")
+        categories = jp.parse_js_var(text, "HVAC_TIP_CATEGORIES")
+        tips = jp.parse_js_var(text, "HVAC_TIPS")
     except ValueError as exc:
         errors.append(f"tipsData.js: {exc}")
         return 0
@@ -103,10 +103,10 @@ def _is_number(v):
 
 def validate_refrigerants(errors):
     """Trả về số gas; ghi lỗi vào errors."""
-    es = _load_excel_sync()
+    jp = _load_js_parser()
     text = (DATA / "toolsData.js").read_text(encoding="utf-8")
     try:
-        refrigerants = es.parse_js_var(text, "HVAC_REFRIGERANTS")
+        refrigerants = jp.parse_js_var(text, "HVAC_REFRIGERANTS")
     except ValueError as exc:
         errors.append(f"toolsData.js: {exc}")
         return 0
@@ -162,15 +162,13 @@ def main():
     if dup_ids:
         errors.append(f"duplicate ids: {dup_ids}")
 
-    # Cùng mã nhưng khác nghĩa (title) là hai mã thực khác nhau; chỉ coi
-    # là trùng khi trùng cả mã lẫn nghĩa trong cùng nhánh/model.
     norm = lambda s: " ".join(str(s or "").strip().lower().split())
     key = lambda c: (c.get("deviceType"), c.get("brand"),
-                     norm(c.get("code")), norm(c.get("title")),
+                     norm(c.get("code")), norm(c.get("blinkPattern")),
                      c.get("machineType"), (c.get("model") or "").strip())
     dup_keys = [k for k, v in collections.Counter(map(key, codes)).items() if v > 1]
     if dup_keys:
-        errors.append(f"duplicate device/brand/code/title/machine/model: {dup_keys}")
+        errors.append(f"duplicate device/brand/code/blink/machine/model: {dup_keys}")
 
     # Số mã THỰC: khử trùng mã+nghĩa của cùng hãng qua mọi nhánh/model.
     real_key = lambda c: (c.get("brand"), c.get("deviceType"),

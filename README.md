@@ -6,7 +6,7 @@
 
 - **Link ứng dụng PWA:** **https://duyhien94k.github.io/HVAC-NOTE/**
 
-> Mở link lần đầu khi có mạng để hệ thống tự lưu toàn bộ dữ liệu (1.176 mã lỗi, bảng đầu dò, công cụ Gas/BTU) vào bộ nhớ đệm. Sau đó ứng dụng hoạt động **100% Offline** không cần Internet.
+> Mở link lần đầu khi có mạng để hệ thống tự lưu toàn bộ dữ liệu (2.701 mã lỗi thực, bảng đầu dò, công cụ Gas/BTU) vào bộ nhớ đệm. Sau đó ứng dụng hoạt động **100% Offline** không cần Internet.
 
 ### 📱 Hướng dẫn thêm vào màn hình chính trên iOS (iPhone / iPad)
 1. Mở **Safari** và truy cập: `https://duyhien94k.github.io/HVAC-NOTE/`
@@ -27,35 +27,24 @@
 2. Bấm vào tệp **`SoTayHVAC-v*.apk`** trong mục **Assets** để tải về.
 3. Mở file `.apk` vừa tải và chọn **Cài đặt** (hỗ trợ **Android 7.0** trở lên; bật *"Cho phép cài đặt từ nguồn này"* nếu máy hỏi lần đầu).
 
-## 📂 Cấu trúc dữ liệu nguồn Excel (`data_excel/`)
+## 📂 Dữ liệu công khai (`public_data/`)
 
-Dữ liệu nguồn được tổ chức theo cây thư mục **Loại máy → Hãng → Kiểu máy → Model → Bảng mã**:
+Nguồn dữ liệu chính nằm trực tiếp trong `app/src/main/assets/www/data/*.js`. Để mọi người dễ tải về sử dụng/tra cứu ngoài app, dự án xuất sẵn bộ dữ liệu công khai dạng JSON tại:
 
-```text
-data_excel/
-├── may_lanh/  (may_giat/, tu_lanh/ tương tự)
-│   └── <hang>/ (daikin/, panasonic/, mitsubishi/, lg/, samsung/, ...)
-│       ├── treo_tuong/
-│       │   ├── chung/bang_ma.xlsx                 (bảng mã chung đầy đủ nhất)
-│       │   └── <model>/bang_ma.xlsx               (bảng mã ĐẦY ĐỦ của model)
-│       ├── am_tran/  ├── tu_dung/  ├── vrv_vrf/  └── chiller/
-├── cam_bien/
-│   ├── may_lanh/     (ma_loi_chung.xlsx - trị số đầu dò Điều hoà)
-│   ├── tu_lanh/      (ma_loi_chung.xlsx - trị số đầu dò Tủ lạnh)
-│   └── bang_ntc/     (ma_loi_chung.xlsx - bảng điện trở NTC -15°C → 50°C)
-└── remote/
-    └── <hang_remote>/ (chunghop/, qunda/, huayu/, ...)
-        └── ma_remote.xlsx (2 sheet: ThongTin_Remote & BangMa tất cả hãng điều hòa)
+- **`public_data/hvac_note_data.json`** — Toàn bộ dữ liệu dạng JSON chuẩn (mã lỗi, hãng, cảm biến, bảng NTC, remote, mẹo hay, môi chất).
+
+Link tải trực tiếp (sau khi deploy PWA):
+- https://duyhien94k.github.io/HVAC-NOTE/public_data/hvac_note_data.json
+
+Tái xuất dữ liệu công khai bất kỳ lúc nào (không cần cài thư viện ngoài):
+
+```bash
+python3 scripts/export_public_data.py --out public_data
 ```
 
-Bảng chung được làm bằng cách đối chiếu các bảng model (`scripts/migrate_model_hierarchy.py --check`); build khử trùng nên tổng mã trong app không phình theo số bản sao trong Excel.
-
-- `scripts/excel_sync.py` — Công cụ đồng bộ 2 chiều cây thư mục Excel ↔ JS (không cần cài thêm thư viện ngoài):
-  - `python3 scripts/excel_sync.py --build`: Tự động quét toàn bộ cây thư mục `data_excel/` (kể cả loại máy, file model hoặc hãng remote mới thêm) để sinh `app/src/main/assets/www/data/*.js` và `taxonomy.js`.
-  - `python3 scripts/excel_sync.py --export`: Xuất ngược từ các file JS ra cây thư mục Excel trong `data_excel/`.
 - `app/src/main/assets/www/` — Giao diện Tra Cứu Mã Lỗi (Deep Navy Tối / Ice White Sáng, hỗ trợ chế độ **Tự động theo hệ thống**) & Offline PWA (`manifest.webmanifest`, `sw.js`, `icons/`).
-- `.github/workflows/build-apk.yml` — Workflow GitHub Actions tự động đọc dữ liệu từ cây thư mục `data_excel/`, đóng gói & ký APK khi bấm **Run workflow** hoặc push thay đổi.
-- `.github/workflows/deploy-pwa.yml` — Workflow tự động cập nhật & triển khai bản PWA Offline lên GitHub Pages.
+- `.github/workflows/build-apk.yml` — Workflow GitHub Actions kiểm tra dữ liệu JS, đóng gói & ký APK khi bấm **Run workflow** hoặc push thay đổi.
+- `.github/workflows/deploy-pwa.yml` — Workflow tự động cập nhật PWA Offline & xuất kèm `public_data/` lên GitHub Pages.
 
 ## 🛠️ Đóng gói APK trên máy Android (local)
 
@@ -63,7 +52,7 @@ Bảng chung được làm bằng cách đối chiếu các bảng model (`scrip
 bash build_apk.sh
 ```
 
-Script tự động đồng bộ từ cây thư mục `data_excel/`, tạo icon Android + PWA, biên dịch APK và ký v2 ra thư mục `dist/`.
+Script tự động kiểm tra dữ liệu JS, tạo icon Android + PWA, biên dịch APK và ký v2 ra thư mục `dist/`.
 
 ## 📄 Giấy phép (License)
 

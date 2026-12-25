@@ -6,7 +6,6 @@ on:
     branches:
       - main
     paths:
-      - "data_excel/**"
       - "app/**"
       - "scripts/**"
       - ".github/workflows/deploy-pwa.yml"
@@ -39,9 +38,9 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Sync JS datasets from Excel & generate PWA icons & version
+      - name: Validate JS datasets, generate PWA icons, version & public data
         run: |
-          python3 scripts/excel_sync.py --build
+          python3 scripts/validate_data.py
           python3 scripts/generate_icons.py
           python3 - <<'PY'
           import os, re, subprocess
@@ -59,6 +58,7 @@ jobs:
           subprocess.run(["python3", "scripts/generate_version.py", "--version", ver_name, "--code", ver_code, "--notes", notes, "--build-ota"], check=True)
           print("PWA CACHE_NAME:", tag, "VERSION:", ver_name, "CODE:", ver_code)
           PY
+          python3 scripts/export_public_data.py --out app/src/main/assets/www/public_data
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

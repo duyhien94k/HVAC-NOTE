@@ -10,7 +10,7 @@ window.HVAC_TAXONOMY = {
       "label": "Treo tường / Dân dụng",
       "color": "#38BDF8",
       "order": 10,
-      "count": 752
+      "count": 744
     },
     {
       "id": "am_tran",
@@ -19,7 +19,7 @@ window.HVAC_TAXONOMY = {
       "label": "Âm trần / Cassette",
       "color": "#A78BFA",
       "order": 20,
-      "count": 526
+      "count": 518
     },
     {
       "id": "tu_dung",
@@ -87,7 +87,7 @@ window.HVAC_TAXONOMY = {
   ],
   "models": [
     {
-      "model": "ASYG/ARXG/AUXG broader two-character table",
+      "model": "ASYG/ARXG/AUXG",
       "file": "asyg_arxg_auxg_broader_two_character_table",
       "device": "ac",
       "systemType": "commercial",
@@ -216,7 +216,7 @@ window.HVAC_TAXONOMY = {
       "brands": [
         "mhi"
       ],
-      "count": 34
+      "count": 26
     },
     {
       "model": "Fixed Speed LCAC indoor",
@@ -329,7 +329,7 @@ window.HVAC_TAXONOMY = {
       "count": 20
     },
     {
-      "model": "SkyAir GQI-Eco / other SkyAir manuals - supplementary codes",
+      "model": "SkyAir GQI-Eco",
       "file": "skyair_gqi_eco_other_skyair_manuals_supplementary_codes",
       "device": "ac",
       "systemType": "commercial",
@@ -560,7 +560,18 @@ window.HVAC_TAXONOMY = {
       "count": 67
     },
     {
-      "model": "['FC', 'FH27G']",
+      "model": "Akito tu dung",
+      "file": "akito_tu_dung",
+      "device": "ac",
+      "systemType": "tu_dung",
+      "machineType": "tu_dung",
+      "brands": [
+        "akito"
+      ],
+      "count": 1
+    },
+    {
+      "model": "FC, FH27G",
       "file": "fc_fh27g",
       "device": "ac",
       "systemType": "tu_dung",
@@ -571,7 +582,7 @@ window.HVAC_TAXONOMY = {
       "count": 3
     },
     {
-      "model": "['FC', 'FH45']",
+      "model": "FC, FH45",
       "file": "fc_fh45",
       "device": "ac",
       "systemType": "tu_dung",
@@ -582,7 +593,7 @@ window.HVAC_TAXONOMY = {
       "count": 5
     },
     {
-      "model": "['FC24', 'FH24', 'FC27', 'FH27']",
+      "model": "FC24, FH24, FC27, FH27",
       "file": "fc24_fh24_fc27_fh27",
       "device": "ac",
       "systemType": "tu_dung",
@@ -593,7 +604,7 @@ window.HVAC_TAXONOMY = {
       "count": 3
     },
     {
-      "model": "['FC24M', 'FH24M', 'FC27M', 'FH27M']",
+      "model": "FC24M, FH24M, FC27M, FH27M",
       "file": "fc24m_fh24m_fc27m_fh27m",
       "device": "ac",
       "systemType": "tu_dung",
@@ -604,7 +615,7 @@ window.HVAC_TAXONOMY = {
       "count": 1
     },
     {
-      "model": "['FC45D', 'FH45D']",
+      "model": "FC45D, FH45D",
       "file": "fc45d_fh45d",
       "device": "ac",
       "systemType": "tu_dung",
@@ -615,7 +626,7 @@ window.HVAC_TAXONOMY = {
       "count": 6
     },
     {
-      "model": "['FC45M', 'FH45M']",
+      "model": "FC45M, FH45M",
       "file": "fc45m_fh45m",
       "device": "ac",
       "systemType": "tu_dung",
@@ -626,24 +637,13 @@ window.HVAC_TAXONOMY = {
       "count": 4
     },
     {
-      "model": "['FD45D', 'FH45D', 'FC', 'FH24M']",
+      "model": "FD45D, FH45D, FC, FH24M",
       "file": "fd45d_fh45d_fc_fh24m",
       "device": "ac",
       "systemType": "tu_dung",
       "machineType": "tu_dung",
       "brands": [
         "funiki"
-      ],
-      "count": 1
-    },
-    {
-      "model": "Akito tu dung",
-      "file": "akito_tu_dung",
-      "device": "ac",
-      "systemType": "tu_dung",
-      "machineType": "tu_dung",
-      "brands": [
-        "akito"
       ],
       "count": 1
     },
@@ -657,17 +657,6 @@ window.HVAC_TAXONOMY = {
         "fujitsu"
       ],
       "count": 27
-    },
-    {
-      "model": "Floor Standing L5B/L5C - retrieval verified, full table not extracted",
-      "file": "floor_standing_l5b_l5c_retrieval_verified_full_table_not_extracted",
-      "device": "ac",
-      "systemType": "tu_dung",
-      "machineType": "tu_dung",
-      "brands": [
-        "hisense"
-      ],
-      "count": 17
     },
     {
       "model": "Floor-Standing TAC-42CF",
@@ -800,6 +789,17 @@ window.HVAC_TAXONOMY = {
         "lg"
       ],
       "count": 32
+    },
+    {
+      "model": "Tủ đứng L5B/L5C",
+      "file": "floor_standing_l5b_l5c_retrieval_verified_full_table_not_extracted",
+      "device": "ac",
+      "systemType": "tu_dung",
+      "machineType": "tu_dung",
+      "brands": [
+        "hisense"
+      ],
+      "count": 17
     },
     {
       "model": "Tủ đứng Midea VN",

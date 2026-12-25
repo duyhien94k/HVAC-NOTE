@@ -146,7 +146,7 @@ class GenerateVersionOtaHashTest(unittest.TestCase):
 
 
 class TaxonomyDataTest(unittest.TestCase):
-    def test_total_error_codes_is_2833_table_rows_2708_real(self):
+    def test_total_error_codes_is_2817_table_rows_2701_real(self):
         taxonomy_js = (
             ROOT / "app" / "src" / "main" / "assets" / "www" / "data" / "taxonomy.js"
         ).read_text(encoding="utf-8")
@@ -156,16 +156,16 @@ class TaxonomyDataTest(unittest.TestCase):
         taxonomy = json.loads(match.group(1))
 
         total = sum(item["count"] for item in taxonomy["machineTypes"])
-        self.assertEqual(total, 2833)
+        self.assertEqual(total, 2817)
 
         by_device = {}
         for item in taxonomy["machineTypes"]:
             by_device[item["device"]] = by_device.get(item["device"], 0) + item["count"]
-        self.assertEqual(by_device, {"ac": 2275, "washer": 392, "fridge": 166})
+        self.assertEqual(by_device, {"ac": 2259, "washer": 392, "fridge": 166})
 
     def test_real_unique_code_count_and_mitsubishi_brands_split(self):
         # Mã THỰC = khử trùng hãng+thiết bị+mã+nghĩa qua mọi nhánh/model,
-        # không cộng dồn mọi bảng mã (2833 dòng bảng -> 2708 mã thực).
+        # không cộng dồn mọi bảng mã (2817 dòng bảng -> 2701 mã thực).
         data = ROOT / "app" / "src" / "main" / "assets" / "www" / "data"
         items = []
         for path in sorted(data.glob("codes_*.js")):
@@ -176,8 +176,8 @@ class TaxonomyDataTest(unittest.TestCase):
         norm = lambda s: " ".join(str(s or "").strip().lower().split())
         real = {(c["brand"], c.get("deviceType"), norm(c["code"]), norm(c.get("title")))
                 for c in items}
-        self.assertEqual(len(items), 2833)
-        self.assertEqual(len(real), 2708)
+        self.assertEqual(len(items), 2817)
+        self.assertEqual(len(real), 2701)
 
         # Mitsubishi Electric / Mitsubishi Heavy là hai hãng riêng: pill
         # model dưới mỗi hãng chỉ là tên series, không mang tên hãng kia.
@@ -223,218 +223,29 @@ class TaxonomyDataTest(unittest.TestCase):
             self.assertIn(f'"brand": "{brand}"', codes)
 
 
-class ModelHierarchyTest(unittest.TestCase):
-    """Loại máy -> hãng -> kiểu máy -> model -> bang_ma.xlsx (bảng đầy đủ)."""
+class PublicDataExportTest(unittest.TestCase):
+    """JS in www/data/ is the source of truth; public_data/ holds downloadable JSON."""
 
-    def test_hierarchy_layout_and_full_model_tables(self):
-        base = ROOT / "data_excel"
-        bang_ma = []
-        for dev in ("may_lanh", "may_giat", "tu_lanh"):
-            for path in (base / dev).rglob("*.xlsx"):
-                rel = path.relative_to(base / dev)
-                # <hang>/<kieu_may>/<model>/bang_ma.xlsx — không còn file ở cấp kiểu máy.
-                self.assertEqual(len(rel.parts), 4, str(rel))
-                self.assertEqual(rel.name, "bang_ma.xlsx", str(rel))
-                bang_ma.append(path)
-        self.assertEqual(len(bang_ma), 197)  # 116 model + 81 chung
+    def test_public_data_bundle_generated_from_js(self):
+        pub = ROOT / "public_data"
+        self.assertFalse((ROOT / "data_excel").exists(), "data_excel/ should be removed")
+        self.assertFalse((pub / "hvac_note_data.xlsx").exists(), "xlsx should be removed")
+        self.assertFalse((pub / "hvac_note_data.zip").exists(), "zip should be removed")
+        self.assertFalse((SCRIPTS / "excel_sync.py").exists(), "excel_sync.py should be removed")
+        self.assertFalse((SCRIPTS / "migrate_model_hierarchy.py").exists(), "migrate_model_hierarchy.py should be removed")
+        self.assertTrue((pub / "hvac_note_data.json").is_file(), "missing public_data/hvac_note_data.json")
 
-        es = load_module("excel_sync", SCRIPTS / "excel_sync.py")
-
-        def rows_of(path):
-            out = []
-            for sheet in es.read_xlsx(str(path)).values():
-                out.extend(r for r in sheet if str(r.get("code", "")).strip())
-            return out
-
-        # Bảng model đầy đủ: Electrolux EWX chứa cả mã chung áp dụng (19) + riêng.
-        ewx = rows_of(base / "may_giat/electrolux/cua_ngang/electrolux_ewx11_ewx13_ewx14/bang_ma.xlsx")
-        chung = rows_of(base / "may_giat/electrolux/cua_ngang/chung/bang_ma.xlsx")
-        self.assertGreater(len(ewx), 113)
-        self.assertEqual(len(chung), 19)
-        # App lọc model hiện bảng đầy đủ: mã riêng + mã chung chưa bị ghi đè.
-        app_js = (ROOT / "app/src/main/assets/www/app.js").read_text(encoding="utf-8")
-        self.assertIn("isInheritedCommon", app_js)
-        self.assertIn("fullModelCounts", app_js)
-        # Script chuyển đổi/đối chiếu bảng chung được giữ lại để dùng tiếp.
-        self.assertTrue((SCRIPTS / "migrate_model_hierarchy.py").exists())
-
-
-class ExcelTipsRefrigerantsTest(unittest.TestCase):
-    """Mẹo hay + môi chất: Excel tách theo thiết bị trong data_excel/ là nguồn."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.es = load_module("excel_sync", SCRIPTS / "excel_sync.py")
-        cls.data = ROOT / "app" / "src" / "main" / "assets" / "www" / "data"
-
-    def _write_tip_tree(self, base: Path, rows_by_category=None):
-        es = self.es
-        rows_by_category = rows_by_category or {}
-        es.write_xlsx(str(base / "danh_muc.xlsx"), [
-            {"name": "DanhMuc", "headers": es.TIP_CATEGORY_COLUMNS,
-             "rows": [["all", "Tất cả"]] + [[c, c] for c in es.TIP_GROUPS]},
-        ])
-        for category, (folder, fname) in es.TIP_GROUPS.items():
-            es.write_xlsx(str(base / folder / fname), [
-                {"name": "MeoHay", "headers": es.TIP_COLUMNS,
-                 "rows": rows_by_category.get(category, [])},
-            ])
-
-    def _write_gas_tree(self, base: Path, gas_rows=None, pt_rows=None):
-        es = self.es
-        gas_rows = gas_rows or {}
-        pt_rows = pt_rows or {}
-        for category, folder, fname in es.REFRIGERANT_GROUPS:
-            es.write_xlsx(str(base / folder / fname), [
-                {"name": "MoiChat", "headers": es.REFRIGERANT_COLUMNS,
-                 "rows": gas_rows.get(category, [])},
-                {"name": "BangPT", "headers": es.PT_COLUMNS,
-                 "rows": pt_rows.get(category, [])},
-            ])
-
-    @staticmethod
-    def _gas_row(gid="R999"):
-        # Cột MoiChat không còn category (thư mục quyết định).
-        return [gid, f"{gid} (Test)", "#FFFFFF", "A1", "100", "0 °C", "FALSE",
-                "Nạp lỏng", "1 PSI", "2 PSI", "3 PSI", "5 °C", "5 °C", "POE"]
-
-    def test_excel_sources_exist_and_match_js(self):
-        es = self.es
-        tips_dir = ROOT / "data_excel" / "meo_hay"
-        gas_dir = ROOT / "data_excel" / "moi_chat"
-        self.assertFalse((tips_dir / "meo_hay.xlsx").exists())
-        self.assertFalse((gas_dir / "moi_chat.xlsx").exists())
-        self.assertTrue((tips_dir / "danh_muc.xlsx").exists())
-        for folder, fname in es.TIP_GROUPS.values():
-            self.assertTrue((tips_dir / folder / fname).exists(), folder)
-        for _, folder, fname in es.REFRIGERANT_GROUPS:
-            self.assertTrue((gas_dir / folder / fname).exists(), folder)
-
-        categories, tips = es.load_tips_excel()
-        tips_js = (self.data / "tipsData.js").read_text(encoding="utf-8")
-        self.assertEqual(categories, es.parse_js_var(tips_js, "HVAC_TIP_CATEGORIES"))
-        self.assertEqual(tips, es.parse_js_var(tips_js, "HVAC_TIPS"))
-        self.assertEqual(len(tips), 48)
-        self.assertEqual(
-            collections.Counter(t["category"] for t in tips),
-            {"ac": 12, "fridge": 9, "washer": 10, "gas": 8, "electric": 9},
-        )
-
-        refrigerants = es.load_refrigerants_excel()
-        tools_js = (self.data / "toolsData.js").read_text(encoding="utf-8")
-        self.assertEqual(refrigerants, es.parse_js_var(tools_js, "HVAC_REFRIGERANTS"))
-        self.assertEqual(len(refrigerants), 24)
-        self.assertEqual(
-            collections.Counter(g["category"] for g in refrigerants.values()),
-            {"ac": 8, "fridge": 5, "cold": 11},
-        )
-        for gas in refrigerants.values():
-            self.assertIsInstance(gas["gwp"], str)
-            self.assertIsInstance(gas["isBlend"], bool)
-            self.assertTrue(gas["pt"])
-
-    def test_round_trip_from_temp_excel(self):
-        es = self.es
+        exporter = load_module("export_public_data", SCRIPTS / "export_public_data.py")
         with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            tips_dir = tmp_path / "meo_hay"
-            self._write_tip_tree(tips_dir, {
-                "ac": [["tip-test-01", "Mẹo thử", "Tóm tắt",
-                        "Bước 1\nBước 2", "Lưu ý", "gas, áp suất"]],
-            })
-            categories, tips = es.load_tips_excel(str(tips_dir))
-            self.assertEqual(categories[0]["id"], "all")
-            self.assertEqual(tips[0]["category"], "ac")
-            self.assertEqual(tips[0]["steps"], ["Bước 1", "Bước 2"])
-            self.assertEqual(tips[0]["tags"], ["gas", "áp suất"])
-
-            tips_js_path = tmp_path / "tipsData.js"
-            es.write_tips_js(categories, tips, str(tips_js_path))
-            generated = tips_js_path.read_text(encoding="utf-8")
-            self.assertEqual(tips, es.parse_js_var(generated, "HVAC_TIPS"))
-
-            gas_dir = tmp_path / "moi_chat"
-            self._write_gas_tree(
-                gas_dir,
-                gas_rows={
-                    "ac": [self._gas_row()],
-                    "fridge": [self._gas_row("R998")],
-                    "cold": [self._gas_row("R997")],
-                },
-                pt_rows={
-                    "ac": [["R999", -20, 10.5, ""], ["R999", 0, 20, ""]],
-                    "fridge": [["R998", 0, 15, ""]],
-                    "cold": [["R997", 0, 25, ""]],
-                },
-            )
-            refrigerants = es.load_refrigerants_excel(str(gas_dir))
-            self.assertEqual(list(refrigerants), ["R999", "R998", "R997"])
-            self.assertEqual(refrigerants["R999"]["category"], "ac")
-            self.assertEqual(refrigerants["R998"]["category"], "fridge")
-            self.assertEqual(refrigerants["R997"]["category"], "cold")
-            self.assertEqual(refrigerants["R999"]["gwp"], "100")
-            self.assertIs(refrigerants["R999"]["isBlend"], False)
-            self.assertEqual(refrigerants["R999"]["pt"], {"-20": 10.5, "0": 20})
-            self.assertNotIn("ptBubble", refrigerants["R999"])
-
-            tools_text = (
-                "/* header */\nwindow.HVAC_REFRIGERANTS = { OLD: {} };\n"
-                "window.HVAC_NTC_TABLE = [];\n"
-            )
-            replaced = es.replace_refrigerants_block(tools_text, refrigerants)
-            self.assertIn("/* header */", replaced)
-            self.assertIn("window.HVAC_NTC_TABLE", replaced)
-            self.assertEqual(
-                refrigerants, es.parse_js_var(replaced, "HVAC_REFRIGERANTS"))
-
-    def test_duplicate_tip_id_and_unknown_pt_gas_are_rejected(self):
-        es = self.es
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            tips_dir = tmp_path / "meo_hay"
-            row = ["tip-x", "Tiêu đề", "", "Bước 1", "", ""]
-            self._write_tip_tree(tips_dir, {"ac": [row, list(row)]})
-            with self.assertRaisesRegex(ValueError, "trùng"):
-                es.load_tips_excel(str(tips_dir))
-
-            gas_dir = tmp_path / "moi_chat"
-            self._write_gas_tree(
-                gas_dir,
-                gas_rows={
-                    "ac": [self._gas_row()],
-                    "fridge": [self._gas_row("R998")],
-                    "cold": [self._gas_row("R997")],
-                },
-                pt_rows={
-                    # BangPT của nhóm máy lạnh chứa gas của nhóm khác -> lỗi.
-                    "ac": [["R998", 0, 10, ""]],
-                    "fridge": [["R998", 0, 15, ""]],
-                    "cold": [["R997", 0, 25, ""]],
-                },
-            )
-            with self.assertRaisesRegex(ValueError, "không có trong sheet MoiChat"):
-                es.load_refrigerants_excel(str(gas_dir))
-
-    def test_legacy_single_file_and_missing_group_are_rejected(self):
-        es = self.es
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            tips_dir = tmp_path / "meo_hay"
-            self._write_tip_tree(tips_dir)
-            (tips_dir / "meo_hay.xlsx").write_bytes(b"legacy")
-            with self.assertRaisesRegex(ValueError, "file cũ"):
-                es.load_tips_excel(str(tips_dir))
-            (tips_dir / "meo_hay.xlsx").unlink()
-            missing = tips_dir / "may_giat" / "meo_may_giat.xlsx"
-            missing.unlink()
-            with self.assertRaisesRegex(ValueError, "thiếu file"):
-                es.load_tips_excel(str(tips_dir))
-
-            gas_dir = tmp_path / "moi_chat"
-            self._write_gas_tree(gas_dir)
-            (gas_dir / "moi_chat.xlsx").write_bytes(b"legacy")
-            with self.assertRaisesRegex(ValueError, "file cũ"):
-                es.load_refrigerants_excel(str(gas_dir))
+            ds, jp = exporter.export_all(tmp)
+            st = ds["meta"]["stats"]
+            self.assertEqual(st["tableRows"], 2817)
+            self.assertEqual(st["realCodes"], 2701)
+            self.assertEqual(st["brands"], 34)
+            self.assertEqual(st["tips"], 48)
+            self.assertEqual(st["refrigerants"], 24)
+            loaded = json.loads(jp.read_text(encoding="utf-8"))
+            self.assertEqual(len(loaded["errorCodes"]), 2817)
 
 
 class SystemBarsThemeTest(unittest.TestCase):

@@ -6,9 +6,9 @@ on:
     branches:
       - main
     paths:
-      - "data_excel/**"
       - "app/**"
       - "scripts/**"
+      - "public_data/**"
       - ".github/workflows/**"
 
 permissions:
@@ -33,24 +33,15 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Generated JS data must match Excel source
-        run: |
-          python3 scripts/excel_sync.py --build
-          if ! git diff --exit-code -- app/src/main/assets/www/data; then
-            echo "::error::Generated JS in app/src/main/assets/www/data does not match data_excel/. Run: python3 scripts/excel_sync.py --build and commit the result."
-            exit 1
-          fi
-
-      - name: Data consistency check
+      - name: Data consistency check (JS source of truth)
         run: python3 scripts/validate_data.py
+
+      - name: Public data export check (JSON)
+        run: python3 scripts/export_public_data.py --out /tmp/hvac-public-data
 
       - name: JavaScript syntax check
         run: |
-          for f in app/src/main/assets/www/app.js \
-                   app/src/main/assets/www/sw.js \
-                   app/src/main/assets/www/qr.js \
-                   app/src/main/assets/www/icons.js \
-                   app/src/main/assets/www/version.js \
+          for f in app/src/main/assets/www/*.js \
                    app/src/main/assets/www/data/*.js; do
             node --check "$f"
           done
