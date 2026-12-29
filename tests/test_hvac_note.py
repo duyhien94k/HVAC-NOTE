@@ -651,7 +651,9 @@ console.log('preview guard ok');
         self.assertIn("public boolean isPreviewBuild()", java)
         self.assertIn("public String getPackageName()", java)
         self.assertIn("return !isPreviewBuildInternal();", java)  # supportsOtaUpdate
-        self.assertGreaterEqual(java.count("if (isPreviewBuildInternal()) return false;"), 3)
+        # 2 entry point còn lại: OTA đã xác thực SHA-256 + tải APK
+        # (đường OTA không xác thực đã bị loại bỏ).
+        self.assertGreaterEqual(java.count("if (isPreviewBuildInternal()) return false;"), 2)
 
 class JobsPolishTest(unittest.TestCase):
     """Polish Nhật ký: ô Tự nhập không tràn cột, lịch 7 ngày có khoảng ngày
@@ -2734,3 +2736,85 @@ console.log('ok brands', brands.length);
         res = subprocess.run(["node", "-e", script, str(www)],
                              capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+
+
+class BackupXssAndOtaHardeningTest(unittest.TestCase):
+    """Regression: a malicious QR/JSON backup must not achieve stored XSS
+    through a custom brand/device/sensor colour, and OTA must have no
+    unverified, downgrade or unbounded-download path."""
+
+    def test_backup_sanitisation_via_node(self):
+        if not shutil.which("node"):
+            self.skipTest("node not available")
+        js = (ROOT / "app/src/main/assets/www/app.js").read_text(encoding="utf-8")
+        safe_color = js[js.index("  function safeCssColor"):
+                        js.index("\n  function inferDeviceType")]
+        backup = js[js.index("  const BACKUP_MAX_BYTES"):
+                    js.index("\n  function uint8ToBase64Url")]
+        script = safe_color + "\n" + backup + r"""
+const assert = require('assert');
+const payload = JSON.parse(JSON.stringify({
+  b: [{ id: 'evil', name: 'Evil',
+        color: 'red"><img src=x onerror="AndroidBridge.shareText(1,2)">' },
+      { id: 'good', name: 'Good', color: '#0EA5E9' }],
+  s: [{ id: 's1', brand: 'X', color: 'x" onmouseover="alert(1)' }],
+  n: { note1: 'ghi chú hợp lệ' },
+  f: ['code-1'],
+}));
+// __proto__ phải bị loại, không được làm bẩn Object.prototype.
+const raw = JSON.parse('{"b":[],"__proto__":{"polluted":true}}');
+const parsed = normalizeBackupObject(payload);
+assert.strictEqual(parsed.customBrands[0].color, '#64748B');
+assert.strictEqual(parsed.customBrands[1].color, '#0EA5E9');
+assert.strictEqual(parsed.customSensors[0].color, '#64748B');
+assert.strictEqual(parsed.notes.note1, 'ghi chú hợp lệ');
+normalizeBackupObject(raw);
+assert.strictEqual({}.polluted, undefined);
+assert.strictEqual(safeCssColor('#abc'), '#abc');
+assert.strictEqual(safeCssColor('red; background:url(x)'), '#64748B');
+assert.throws(() => normalizeBackupObject({ n: { x: 'a'.repeat(50001) } }));
+let deep = {}; let cur = deep;
+for (let i = 0; i < 20; i++) { cur.next = {}; cur = cur.next; }
+assert.throws(() => normalizeBackupObject({ n: deep }));
+console.log('backup-xss ok');
+"""
+        res = subprocess.run(["node", "-e", script],
+                             capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+        self.assertIn("backup-xss ok", res.stdout)
+
+    def test_no_raw_colour_interpolation_into_style(self):
+        js = (ROOT / "app/src/main/assets/www/app.js").read_text(encoding="utf-8")
+        for raw in ("background:${b.color}", "background:${brand.color}",
+                    "background:${o.color}", "background:${color}",
+                    "color:${escapeHtml(b.color", "color:${escapeHtml(bg)}"):
+            self.assertNotIn(raw, js)
+        self.assertIn("function safeCssColor(value, fallback)", js)
+        self.assertIn("function sanitizeBackupValue(value, depth, budget)", js)
+
+    def test_ota_requires_hash_blocks_downgrade_and_caps_size(self):
+        js = (ROOT / "app/src/main/assets/www/app.js").read_text(encoding="utf-8")
+        java = (ROOT / "app/src/main/java/com/hvac/errorlookup/"
+                "MainActivity.java").read_text(encoding="utf-8")
+        # Không còn entry point OTA không kiểm tra SHA-256 ở cả JS lẫn native.
+        self.assertNotIn(".downloadAndApplyOta(", js)
+        self.assertNotIn("public boolean downloadAndApplyOta(final", java)
+        self.assertIn("downloadAndApplyOtaVerified(", js)
+        self.assertIn("public boolean downloadAndApplyOtaVerified(", java)
+        self.assertIn("const pwaHashOk = /^[0-9a-f]{64}$/.test(pwaSha256);", js)
+        self.assertIn("const otaHashOk = /^[0-9a-f]{64}$/.test(otaSha256);", js)
+        # Chặn hạ cấp ở native; không đội lốt gói cũ thành installed+1.
+        self.assertIn(
+            "targetCode <= Math.max(getInstalledVersionCode(), currentOtaCode)",
+            java)
+        self.assertNotIn("getInstalledVersionCode() + 1", java)
+        # Trần tải/giải nén OTA và trần tải APK.
+        for token in ("MAX_OTA_ZIP_BYTES", "MAX_OTA_EXTRACTED_BYTES",
+                      "MAX_OTA_ENTRIES", "MAX_APK_BYTES",
+                      "downloaded > MAX_OTA_ZIP_BYTES",
+                      "extractedBytes > MAX_OTA_EXTRACTED_BYTES",
+                      "++entryCount > MAX_OTA_ENTRIES"):
+            self.assertIn(token, java)
+        # APK cũ hơn bản đầu tiên có OTA xác thực phải đi đường APK.
+        gen = (ROOT / "scripts/generate_version.py").read_text(encoding="utf-8")
+        self.assertIn("DEFAULT_MIN_NATIVE_CODE = 137", gen)
