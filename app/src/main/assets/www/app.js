@@ -156,11 +156,17 @@
   }
 
   function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+    return String(str == null ? '' : str).replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // Màu lấy từ dữ liệu người dùng/backup chỉ được phép là mã hex. Không
+  // chèn chuỗi màu thô vào style="..." vì một backup độc hại có thể đóng
+  // thuộc tính rồi chèn HTML/event handler (stored XSS trong WebView).
+  function safeCssColor(value, fallback) {
+    const v = String(value == null ? '' : value).trim();
+    return /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(v)
+      ? v : (fallback || '#64748B');
   }
 
   function inferDeviceType(item) {
@@ -515,7 +521,7 @@
       const logoFile = BRAND_LOGO_FILES[b.id];
       const logoHtml = logoFile
         ? `<img src="${logoFile}" alt="${escapeHtml(b.name)}" loading="lazy" />`
-        : `<span class="home-brand-logo-text" style="color:${escapeHtml(b.color || '#1877F2')};">${escapeHtml(b.name || 'HVAC')}</span>`;
+        : `<span class="home-brand-logo-text" style="color:${safeCssColor(b.color, '#1877F2')};">${escapeHtml(b.name || 'HVAC')}</span>`;
       return `
         <button type="button" class="home-brand-tile" data-home-brand="${escapeHtml(b.id)}">
           <div class="home-brand-logo-box">${logoHtml}</div>
@@ -669,7 +675,7 @@
     const allChip = `<button class="chip ${state.selectedBrand === 'all' ? 'active' : ''}" data-brand="all">Tất cả</button>`;
     const chips = brands.map(b => `
       <button class="chip ${state.selectedBrand === b.id ? 'active' : ''}" data-brand="${escapeHtml(b.id)}">
-        <span class="chip-dot" style="background:${b.color}"></span>
+        <span class="chip-dot" style="background:${safeCssColor(b.color)}"></span>
         ${escapeHtml(b.name)}
       </button>
     `).join('');
@@ -919,7 +925,7 @@
         <div class="code-card-top">
           <div class="code-badge-group">
             <span class="code-pill">${escapeHtml(item.code)}</span>
-            <span class="brand-tag" data-brand-tag="${escapeHtml(item.brand)}" data-brand-device="${escapeHtml(item.deviceType || '')}" title="Xem mã lỗi ${escapeHtml(brand.name)}" style="background:${brand.color};cursor:pointer;">${escapeHtml(brand.name)}</span>
+            <span class="brand-tag" data-brand-tag="${escapeHtml(item.brand)}" data-brand-device="${escapeHtml(item.deviceType || '')}" title="Xem mã lỗi ${escapeHtml(brand.name)}" style="background:${safeCssColor(brand.color)};cursor:pointer;">${escapeHtml(brand.name)}</span>
             <span class="sys-tag icon-inline">${renderIcon(dev.icon)}<span>${escapeHtml(sys.label)}</span></span>
             ${modelName ? `<span class="model-tag icon-inline">${uiSvg('pin')}<span>${escapeHtml(modelName)}</span></span>` : ''}
             ${hasBlink ? `<span class="blink-badge icon-inline">${uiSvg('lightbulb')}<span>Đèn nháy</span></span>` : ''}
@@ -1042,7 +1048,7 @@
 
     document.getElementById('modalHeaderBadges').innerHTML = `
       <span class="code-pill" style="font-size:17px;">${escapeHtml(item.code)}</span>
-      <span class="brand-tag" style="background:${brand.color}">${escapeHtml(brand.name)}</span>
+      <span class="brand-tag" style="background:${safeCssColor(brand.color)}">${escapeHtml(brand.name)}</span>
       <span class="sys-tag icon-inline">${renderIcon(dev.icon)}<span>${escapeHtml(sys.label)}</span></span>
       ${modelName ? `<span class="model-tag icon-inline">${uiSvg('pin')}<span>${escapeHtml(modelName)}</span></span>` : ''}
     `;
@@ -1235,7 +1241,7 @@
       return `<div class="${cls}"><img class="brand-logo-img" src="${file}" alt="${escapeHtml(b.name)}" /></div>`;
     }
     const bg = (b && b.color) ? b.color : '#0284C7';
-    return `<div class="${cls}"><span style="font-size:15px;font-weight:900;letter-spacing:0.6px;color:${escapeHtml(bg)};text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(b.name || 'HVAC')}</span></div>`;
+    return `<div class="${cls}"><span style="font-size:15px;font-weight:900;letter-spacing:0.6px;color:${safeCssColor(bg, '#0284C7')};text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(b.name || 'HVAC')}</span></div>`;
   }
 
   function renderBrandsGrid() {
@@ -1429,7 +1435,7 @@
     const sectionsHtml = sections.length
       ? `<div class="brand-tip-sections">
           ${sections.map(sec => `
-            <div class="brand-tip-card" style="--tip-accent:${escapeHtml(sec.color || b.color || '#0EA5E9')};">
+            <div class="brand-tip-card" style="--tip-accent:${safeCssColor(sec.color || b.color, '#0EA5E9')};">
               <div class="brand-tip-card-head">
                 <span class="brand-tip-card-icon">${renderIcon(sec.icon || 'clipboard', 'ui-svg ui-svg-sm')}</span>
                 <span class="brand-tip-card-title">${escapeHtml(sec.title || 'Hướng dẫn')}</span>
@@ -1640,7 +1646,7 @@
     if (headEl) {
       const badge = getSafetyBadgeInfo(ref.safety);
       const isBlend = !!(ref.isBlend && ref.ptBubble);
-      const dotColor = escapeHtml(ref.color || '#38BDF8');
+      const dotColor = safeCssColor(ref.color, '#38BDF8');
       headEl.innerHTML = `
         <div class="gas-selected-row">
           <div class="gas-selected-title">
@@ -2418,7 +2424,7 @@
     const btn = document.getElementById(triggerId);
     if (!btn) return;
     const badgeContent = color
-      ? `<span class="picker-dot" style="background:${color}"></span>`
+      ? `<span class="picker-dot" style="background:${safeCssColor(color)}"></span>`
       : renderIcon(icon || 'gear');
     btn.innerHTML = `
       <div class="picker-trigger-left">
@@ -2478,7 +2484,7 @@
       let html = filtered.map(o => {
         const isSel = String(o.value) === String(selectedValue);
         const iconHtml = o.color
-          ? `<span class="picker-dot" style="background:${o.color}"></span>`
+          ? `<span class="picker-dot" style="background:${safeCssColor(o.color)}"></span>`
           : renderIcon(o.icon || 'wrench', 'ui-svg ui-svg-sm');
         return `
           <button type="button" class="picker-option ${isSel ? 'selected' : ''}" data-opt-val="${escapeHtml(o.value)}">
@@ -2622,7 +2628,7 @@
     const brandObj = {
       id: editId || (`custom-brand-${slug}-${Date.now().toString(36)}`),
       name,
-      color: document.getElementById('bfColor').value || '#0EA5E9',
+      color: safeCssColor(document.getElementById('bfColor').value, '#0EA5E9'),
       category,
       devices,
       systems: [],
@@ -2699,7 +2705,7 @@
       id: `custom_dev_${slug}_${Date.now().toString(36)}`,
       label,
       icon: document.getElementById('dfIcon').value || 'wrench',
-      color: document.getElementById('dfColor').value || '#06B6D4',
+      color: safeCssColor(document.getElementById('dfColor').value, '#06B6D4'),
       isCustom: true
     };
     state.customDevices = [...(state.customDevices || []), devObj];
@@ -2982,8 +2988,48 @@
     };
   }
 
-  function normalizeBackupObject(raw) {
-    if (!raw || typeof raw !== 'object') return null;
+  const BACKUP_MAX_BYTES = 10 * 1024 * 1024;
+  const BACKUP_MAX_NODES = 250000;
+  const BACKUP_MAX_DEPTH = 12;
+  const BACKUP_MAX_ARRAY = 5000;
+  const BACKUP_MAX_KEYS = 5000;
+  const BACKUP_MAX_STRING = 50000;
+
+  // Backup QR/JSON là dữ liệu không tin cậy (có thể do người khác gửi).
+  // Làm sạch đệ quy trước khi lưu vào localStorage: bỏ khoá nguy hiểm,
+  // chuẩn hoá mọi trường color thành mã hex, và chặn cấu trúc quá lớn/
+  // quá sâu thay vì khôi phục một phần rồi mất dữ liệu âm thầm.
+  function sanitizeBackupValue(value, depth, budget) {
+    if (--budget.remaining < 0) throw new Error('File sao lưu quá lớn');
+    if (value == null || typeof value === 'boolean') return value;
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    if (typeof value === 'string') {
+      if (value.length > BACKUP_MAX_STRING) throw new Error('File sao lưu chứa trường dữ liệu quá dài');
+      return value;
+    }
+    if (depth > BACKUP_MAX_DEPTH) throw new Error('File sao lưu lồng nhau quá sâu');
+    if (Array.isArray(value)) {
+      if (value.length > BACKUP_MAX_ARRAY) throw new Error('File sao lưu chứa danh sách quá lớn');
+      return value.map(item => sanitizeBackupValue(item, depth + 1, budget));
+    }
+    if (typeof value === 'object') {
+      const entries = Object.entries(value);
+      if (entries.length > BACKUP_MAX_KEYS) throw new Error('File sao lưu chứa quá nhiều trường dữ liệu');
+      const out = {};
+      for (const [key, item] of entries) {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+        out[key] = key === 'color'
+          ? safeCssColor(item)
+          : sanitizeBackupValue(item, depth + 1, budget);
+      }
+      return out;
+    }
+    return null;
+  }
+
+  function normalizeBackupObject(rawInput) {
+    if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) return null;
+    const raw = sanitizeBackupValue(rawInput, 0, { remaining: BACKUP_MAX_NODES });
     const c = Array.isArray(raw.c) ? raw.c : (Array.isArray(raw.customCodes) ? raw.customCodes : []);
     const b = Array.isArray(raw.b) ? raw.b : (Array.isArray(raw.customBrands) ? raw.customBrands : []);
     const d = Array.isArray(raw.d) ? raw.d : (Array.isArray(raw.customDevices) ? raw.customDevices : []);
@@ -3030,6 +3076,7 @@
 
   async function decodeBackupPayload(token) {
     let str = (token || '').trim();
+    if (str.length > BACKUP_MAX_BYTES) throw new Error('Mã sao lưu quá lớn (tối đa 10 MB)');
     const hashMatch = str.match(/#restore=([^\s&#]+)/);
     if (hashMatch) {
       str = decodeURIComponent(hashMatch[1]);
@@ -3039,11 +3086,29 @@
         throw new Error('Trình duyệt không hỗ trợ giải nén deflate-raw, hãy dùng file .json');
       }
       const bytes = base64UrlToUint8(str.slice(7));
+      if (bytes.length > BACKUP_MAX_BYTES) throw new Error('Mã sao lưu quá lớn (tối đa 10 MB)');
       const ds = new DecompressionStream('deflate-raw');
       const writer = ds.writable.getWriter();
       writer.write(bytes);
       writer.close();
-      const out = new Uint8Array(await new Response(ds.readable).arrayBuffer());
+      // Đọc theo luồng và dừng ngay khi vượt giới hạn: không để một mã
+      // QR/file nén độc hại giải nén thành dữ liệu khổng lồ trong bộ nhớ.
+      const reader = ds.readable.getReader();
+      const chunks = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.length;
+        if (total > BACKUP_MAX_BYTES) {
+          try { await reader.cancel(); } catch (_) {}
+          throw new Error('Dữ liệu sao lưu sau giải nén quá lớn (tối đa 10 MB)');
+        }
+        chunks.push(value);
+      }
+      const out = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.length; }
       return normalizeBackupObject(JSON.parse(new TextDecoder().decode(out)));
     }
     if (str.startsWith('HVACB1:')) {
@@ -3833,6 +3898,11 @@
     document.getElementById('backupFileInput').addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
+      if (file.size > BACKUP_MAX_BYTES) {
+        showToast('File sao lưu quá lớn (tối đa 10 MB)');
+        e.target.value = '';
+        return;
+      }
       const reader = new FileReader();
       reader.onload = () => {
         document.getElementById('restoreInput').value = String(reader.result || '');
@@ -4002,15 +4072,6 @@
         return !!(window.AndroidBridge
           && typeof window.AndroidBridge.supportsOtaUpdate === 'function'
           && window.AndroidBridge.supportsOtaUpdate()
-          && typeof window.AndroidBridge.downloadAndApplyOta === 'function');
-      } catch (e) {
-        return false;
-      }
-    }
-
-    function supportsVerifiedOta() {
-      try {
-        return !!(window.AndroidBridge
           && typeof window.AndroidBridge.downloadAndApplyOtaVerified === 'function');
       } catch (e) {
         return false;
@@ -4305,7 +4366,7 @@
       const pwaCode = Number((pwaJson && pwaJson.versionCode) || 0);
       const pwaBundle = String((pwaJson && pwaJson.otaBundle) || '').trim();
       const pwaSha256 = String((pwaJson && pwaJson.otaSha256) || '').trim().toLowerCase();
-      const pwaHashOk = !supportsVerifiedOta() || /^[0-9a-f]{64}$/.test(pwaSha256);
+      const pwaHashOk = /^[0-9a-f]{64}$/.test(pwaSha256);
       // OTA chỉ dùng được khi gói web thật sự mới hơn web đang chạy;
       // web đã mới nhất mà native cũ thì chỉ còn đường APK.
       const otaUsable = Boolean(canOta && pwaJson && pwaVer && pwaBundle && pwaHashOk
@@ -4327,7 +4388,7 @@
 
         // Native builds with verified OTA must not apply a bundle without a
         // published SHA-256; fall through to the APK route in that case.
-        const otaHashOk = !supportsVerifiedOta() || /^[0-9a-f]{64}$/.test(otaSha256);
+        const otaHashOk = /^[0-9a-f]{64}$/.test(otaSha256);
         if (otaBundle && otaHashOk && minNative <= nativeCode && compareSemVer(pwaVer, currentVer) > 0) {
           return {
             latestVer: pwaVer,
@@ -4724,18 +4785,14 @@
       updateState.downloading = true;
       setUpdateButtonsBusy('ota');
       setCarProgress(5, 0, 0, 'Đang kết nối máy chủ cập nhật nhanh...');
-      const started = supportsVerifiedOta()
-        ? window.AndroidBridge.downloadAndApplyOtaVerified(
-          updateState.otaUrl,
-          updateState.latestVer || '',
-          Number(updateState.latestCode || 0),
-          updateState.otaSha256 || ''
-        )
-        : window.AndroidBridge.downloadAndApplyOta(
-          updateState.otaUrl,
-          updateState.latestVer || '',
-          Number(updateState.latestCode || 0)
-        );
+      // Không còn đường OTA không kiểm tra SHA-256: APK cũ chưa có
+      // downloadAndApplyOtaVerified phải cập nhật APK thay vì nhận OTA.
+      const started = window.AndroidBridge.downloadAndApplyOtaVerified(
+        updateState.otaUrl,
+        updateState.latestVer || '',
+        Number(updateState.latestCode || 0),
+        updateState.otaSha256 || ''
+      );
       if (!started) {
         window.__onApkDownloadComplete(false, 'Không khởi tạo được trình cập nhật nhanh');
       }

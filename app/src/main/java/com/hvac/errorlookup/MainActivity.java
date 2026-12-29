@@ -56,6 +56,13 @@ public class MainActivity extends Activity {
     private static final String OTA_PREFS = "hvac_ota_prefs";
     private static final String KEY_OTA_VER = "ota_version";
     private static final String KEY_OTA_CODE = "ota_code";
+    // Trần dung lượng cập nhật: gói OTA hiện tại chỉ vài MB, các giới hạn
+    // này đủ rộng cho tăng trưởng dữ liệu nhưng chặn tải/giải nén vô hạn
+    // (zip bomb) làm đầy bộ nhớ máy.
+    private static final long MAX_OTA_ZIP_BYTES = 20L * 1024L * 1024L;
+    private static final long MAX_OTA_EXTRACTED_BYTES = 50L * 1024L * 1024L;
+    private static final int MAX_OTA_ENTRIES = 500;
+    private static final long MAX_APK_BYTES = 50L * 1024L * 1024L;
     private static final int REQUEST_FILE_CHOOSER = 1001;
     private static final int REQUEST_CAMERA_PERMISSION = 1002;
     private static final int REQUEST_LOCATION_PERMISSION = 1003;
@@ -1007,17 +1014,10 @@ public class MainActivity extends Activity {
         }
 
         /**
-         * Tải gói web/dữ liệu OTA (ota-www.zip) và giải nén trực tiếp trong app — không cần tải hay cài lại APK.
-         */
-        @JavascriptInterface
-        public boolean downloadAndApplyOta(final String zipUrl, final String targetVer, final int targetCode) {
-            if (isPreviewBuildInternal()) return false;
-            return startOtaDownload(zipUrl, targetVer, targetCode, null);
-        }
-
-        /**
          * OTA with SHA-256 verification against the hash published in version.json.
-         * New web bundles must use this entry point; the hash check runs before unzip.
+         * This is the ONLY OTA entry point: the former unverified
+         * downloadAndApplyOta() was removed so no JS (including injected
+         * script) can apply a bundle without the hash check before unzip.
          */
         @JavascriptInterface
         public boolean downloadAndApplyOtaVerified(final String zipUrl, final String targetVer,
@@ -1033,6 +1033,15 @@ public class MainActivity extends Activity {
                                          final int targetCode, final String expectedSha256) {
             if (isDownloadingApk) return false;
             if (!UpdatePolicy.isAllowedOtaUrl(zipUrl)) return false;
+            if (expectedSha256 == null
+                    || !expectedSha256.matches("[0-9a-f]{64}")) return false;
+            // Chặn hạ cấp ở native, không chỉ dựa vào JS: gói OTA phải mới
+            // hơn cả APK đang cài lẫn OTA đang chạy.
+            int currentOtaCode = context.getSharedPreferences(OTA_PREFS, MODE_PRIVATE)
+                    .getInt(KEY_OTA_CODE, 0);
+            if (targetCode <= Math.max(getInstalledVersionCode(), currentOtaCode)) {
+                return false;
+            }
             isDownloadingApk = true;
 
             new Thread(new Runnable() {
@@ -1055,6 +1064,9 @@ public class MainActivity extends Activity {
                         conn = openNoCacheConnection(fetchUrl);
 
                         long totalBytes = conn.getContentLength();
+                        if (totalBytes > MAX_OTA_ZIP_BYTES) {
+                            throw new Exception("Gói cập nhật OTA quá lớn, đã hủy tải");
+                        }
                         in = conn.getInputStream();
                         out = new FileOutputStream(zipFile);
 
@@ -1064,8 +1076,11 @@ public class MainActivity extends Activity {
                         long lastNotify = 0L;
                         int read;
                         while ((read = in.read(buf)) != -1) {
-                            out.write(buf, 0, read);
                             downloaded += read;
+                            if (downloaded > MAX_OTA_ZIP_BYTES) {
+                                throw new Exception("Gói cập nhật OTA quá lớn, đã hủy tải");
+                            }
+                            out.write(buf, 0, read);
                             int pct = (totalBytes > 0)
                                     ? (int) Math.min(85L, (downloaded * 85L) / totalBytes)
                                     : Math.min(80, (int) (downloaded / 6144));
@@ -1085,7 +1100,7 @@ public class MainActivity extends Activity {
                         conn.disconnect();
                         conn = null;
 
-                        if (expectedSha256 != null && !expectedSha256.equals(UpdatePolicy.sha256Hex(zipFile))) {
+                        if (!expectedSha256.equals(UpdatePolicy.sha256Hex(zipFile))) {
                             throw new Exception("Gói cập nhật không khớp mã kiểm tra SHA-256, đã hủy áp dụng");
                         }
 
@@ -1100,7 +1115,12 @@ public class MainActivity extends Activity {
                         String stageCanon = stageDir.getCanonicalPath();
                         zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zipFile)));
                         ZipEntry entry;
+                        int entryCount = 0;
+                        long extractedBytes = 0L;
                         while ((entry = zis.getNextEntry()) != null) {
+                            if (++entryCount > MAX_OTA_ENTRIES) {
+                                throw new Exception("Gói cập nhật OTA chứa quá nhiều file");
+                            }
                             String entryName = entry.getName();
                             if (entryName == null || entryName.length() == 0) continue;
                             File destFile = new File(stageDir, entryName);
@@ -1117,6 +1137,10 @@ public class MainActivity extends Activity {
                                 try {
                                     int n;
                                     while ((n = zis.read(buf)) != -1) {
+                                        extractedBytes += n;
+                                        if (extractedBytes > MAX_OTA_EXTRACTED_BYTES) {
+                                            throw new Exception("Gói cập nhật OTA giải nén quá lớn");
+                                        }
                                         fos.write(buf, 0, n);
                                     }
                                     fos.flush();
@@ -1156,7 +1180,7 @@ public class MainActivity extends Activity {
                         }
                         deleteRecursive(bakDir);
 
-                        int saveCode = targetCode > getInstalledVersionCode() ? targetCode : (getInstalledVersionCode() + 1);
+                        int saveCode = targetCode; // đã chặn hạ cấp ở startOtaDownload()
                         SharedPreferences prefs = context.getSharedPreferences(OTA_PREFS, MODE_PRIVATE);
                         prefs.edit()
                                 .putString(KEY_OTA_VER, targetVer != null ? targetVer : "")
@@ -1274,6 +1298,9 @@ public class MainActivity extends Activity {
                         conn = openNoCacheConnection(apkUrl);
 
                         long totalBytes = conn.getContentLength();
+                        if (totalBytes > MAX_APK_BYTES) {
+                            throw new Exception("File APK cập nhật quá lớn, đã hủy tải");
+                        }
                         in = conn.getInputStream();
                         out = new FileOutputStream(tmpFile);
 
@@ -1283,8 +1310,11 @@ public class MainActivity extends Activity {
                         long lastNotify = 0L;
                         int read;
                         while ((read = in.read(buf)) != -1) {
-                            out.write(buf, 0, read);
                             downloaded += read;
+                            if (downloaded > MAX_APK_BYTES) {
+                                throw new Exception("File APK cập nhật quá lớn, đã hủy tải");
+                            }
+                            out.write(buf, 0, read);
                             int pct = (totalBytes > 0)
                                     ? (int) Math.min(100L, (downloaded * 100L) / totalBytes)
                                     : Math.min(95, (int) (downloaded / 4096));
