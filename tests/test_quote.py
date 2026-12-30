@@ -256,7 +256,8 @@ console.log(JSON.stringify({
         self.assertIn(".cust-actions-sub { grid-template-columns: repeat(3, minmax(0, 1fr));", css)
         # Allowlist native google.com/maps/ bao phủ cả /maps/dir/
         java = (ROOT / "app/src/main/java/com/hvac/errorlookup/MainActivity.java").read_text(encoding="utf-8")
-        self.assertIn('startsWith("https://www.google.com/maps/")', java)
+        self.assertIn('"www.google.com".equalsIgnoreCase(uri.getHost())', java)
+        self.assertIn('path.startsWith("/maps/")', java)
 
 
 class QuoteMaterialsSpacingTest(unittest.TestCase):

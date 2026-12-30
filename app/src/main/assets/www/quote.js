@@ -972,13 +972,24 @@
 
   // ---------- Giao diện ----------
   function loadJSON(key, fallback) {
+    const store = (typeof window !== 'undefined' && window.HvacStorage) ||
+      (typeof globalThis !== 'undefined' && globalThis.HvacStorage);
+    if (store) return store.loadJSON(key, fallback);
     try {
       const raw = localStorage.getItem(key);
       return raw ? JSON.parse(raw) : fallback;
     } catch (_) { return fallback; }
   }
+  // Trả true/false qua storage.js (báo lỗi tiếng Việt khi đầy bộ nhớ);
+  // luồng lưu báo giá/khách hàng phải kiểm tra, không báo "đã lưu" khi false.
   function saveJSON(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {}
+    const store = (typeof window !== 'undefined' && window.HvacStorage) ||
+      (typeof globalThis !== 'undefined' && globalThis.HvacStorage);
+    if (store) return store.saveJSON(key, value);
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (_) { return false; }
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
@@ -1034,16 +1045,16 @@
     return list.map(sanitizeCatalogItem).filter(x => normalizeName(x.name) && !x.seed);
   }
   function rememberItems(items) {
-    saveJSON(CATALOG_KEY, rememberCatalogItems(savedCatalog(), items, Date.now()));
+    return saveJSON(CATALOG_KEY, rememberCatalogItems(savedCatalog(), items, Date.now()));
   }
   function rememberCustomer(customer) {
-    if (!customerKey(customer)) return null;
+    if (!customerKey(customer)) return true; // không có khách để nhớ
     const list = upsertCustomer(savedCustomers(), customer, Date.now(), editingCustomerId);
-    saveJSON(CUSTOMER_KEY, list);
+    if (!saveJSON(CUSTOMER_KEY, list)) return false;
     const saved = list.find(c => customerKey(c) === customerKey(customer)) ||
       list.find(c => c.id === editingCustomerId);
     if (saved) editingCustomerId = saved.id;
-    return saved || null;
+    return true;
   }
 
   function blankQuote() {
@@ -1071,7 +1082,7 @@
       const key = normalizeName(it.name);
       if (key && price > 0) prices[key] = { price, unit: it.unit || '' };
     });
-    saveJSON(PRICE_KEY, prices);
+    return saveJSON(PRICE_KEY, prices);
   }
 
   function field(label, id, value, attrs) {
@@ -1441,22 +1452,27 @@
     });
     on('qSaveQuote', 'click', () => {
       const q = collectQuote();
-      rememberPrices(q.items);
-      rememberItems(q.items);
-      rememberCustomer(q.customer);
       const list = savedQuotes();
       if (editingQuoteId) {
         const idx = list.findIndex(x => x.id === editingQuoteId);
         if (idx >= 0) list[idx] = { ...q, id: editingQuoteId };
-        else list.unshift({ ...q, id: 'quote_' + Date.now() });
+        else list.unshift({ ...q, id: editingQuoteId });
       } else {
         editingQuoteId = 'quote_' + Date.now();
         list.unshift({ ...q, id: editingQuoteId });
       }
-      saveJSON(QUOTES_KEY, list.slice(0, 200));
+      if (!saveJSON(QUOTES_KEY, list.slice(0, 200))) {
+        // Chưa lưu được: giữ nguyên form + dữ liệu đang nhập để thử lại,
+        // không báo "đã lưu". Toast lỗi đã hiện từ storage.js.
+        return;
+      }
+      const sideOk = rememberPrices(q.items) && rememberItems(q.items) &&
+        rememberCustomer(q.customer);
       renderQuoteToolPreservingScroll();
       if (window.HVAC_JOBS && window.HVAC_JOBS.refresh) window.HVAC_JOBS.refresh();
-      toastFn('Đã lưu báo giá — xem ở Công cụ > Lịch sử');
+      toastFn(sideOk
+        ? 'Đã lưu báo giá — xem ở Công cụ > Lịch sử'
+        : 'Đã lưu báo giá, nhưng chưa nhớ được khách/vật tư vì bộ nhớ máy có vấn đề');
       vibrateFn();
     });
     on('qNewQuote', 'click', () => {
@@ -1564,7 +1580,7 @@
       const sq = savedQuotes().find(x => x.id === btn.dataset.id);
       const who = sq && sq.customer && sq.customer.name ? ' của ' + sq.customer.name : '';
       if (!await appConfirm('Xoá báo giá đã lưu' + who + '?', { danger: true })) return;
-      saveJSON(QUOTES_KEY, savedQuotes().filter(x => x.id !== btn.dataset.id));
+      if (!saveJSON(QUOTES_KEY, savedQuotes().filter(x => x.id !== btn.dataset.id))) return;
       if (editingQuoteId === btn.dataset.id) editingQuoteId = null;
       again();
       toastFn('Đã xoá báo giá');
@@ -1592,7 +1608,7 @@
       sd.profiles.push(p);
     }
     sd.defaultId = p.id;
-    saveJSON(STORE_KEY, sd);
+    if (!saveJSON(STORE_KEY, sd)) return null;
     return p;
   }
 
@@ -1615,6 +1631,7 @@
       const name = val('setStoreName');
       if (!name) { toastFn('Hãy điền tên cửa hàng trước'); return; }
       const saved = saveDefaultStore({ name, phone: val('setStorePhone'), address: val('setStoreAddress') });
+      if (!saved) return; // giữ nguyên dữ liệu đang nhập, toast lỗi đã hiện
       toastFn('Đã lưu ' + saved.name + ' làm cửa hàng mặc định');
       vibrateFn();
       if (onSaved) onSaved(saved);
@@ -1789,7 +1806,7 @@
       const cust = { name: val('mgCustName'), phone: val('mgCustPhone'),
         address: val('mgCustAddress'), note: val('mgCustNote') };
       if (!customerKey(cust)) { toastFn('Hãy điền tên hoặc SĐT khách trước'); return; }
-      saveJSON(CUSTOMER_KEY, upsertCustomer(savedCustomers(), cust, Date.now(), null));
+      if (!saveJSON(CUSTOMER_KEY, upsertCustomer(savedCustomers(), cust, Date.now(), null))) return;
       showAddCustomer = false;
       rerender();
       toastFn('Đã nhớ khách ' + (cust.name || cust.phone));
@@ -1799,7 +1816,7 @@
       const cust = { name: val('mgEditCustName'), phone: val('mgEditCustPhone'),
         address: val('mgEditCustAddress'), note: val('mgEditCustNote') };
       if (!customerKey(cust)) { toastFn('Hãy điền tên hoặc SĐT khách trước'); return; }
-      saveJSON(CUSTOMER_KEY, upsertCustomer(savedCustomers(), cust, Date.now(), manageCustomerId));
+      if (!saveJSON(CUSTOMER_KEY, upsertCustomer(savedCustomers(), cust, Date.now(), manageCustomerId))) return;
       manageCustomerId = null;
       rerender();
       toastFn('Đã cập nhật khách ' + (cust.name || cust.phone));
@@ -1821,7 +1838,7 @@
       const c = savedCustomers().find(x => x.id === btn.dataset.id);
       const who = (c && (c.name || c.phone)) || 'khách này';
       if (!await appConfirm('Xoá khách "' + who + '" khỏi danh bạ đã nhớ?', { danger: true })) return;
-      saveJSON(CUSTOMER_KEY, savedCustomers().filter(x => x.id !== btn.dataset.id));
+      if (!saveJSON(CUSTOMER_KEY, savedCustomers().filter(x => x.id !== btn.dataset.id))) return;
       if (manageCustomerId === btn.dataset.id) manageCustomerId = null;
       if (editingCustomerId === btn.dataset.id) editingCustomerId = null;
       rerender();
@@ -1862,7 +1879,7 @@
     function saveMaterial(entry, key, wasSeed) {
       if (!normalizeName(entry.name)) { toastFn('Hãy điền tên vật tư trước'); return false; }
       const res = saveCatalogEntry(savedCatalog(), entry, key, Date.now());
-      saveJSON(CATALOG_KEY, res.list);
+      if (!saveJSON(CATALOG_KEY, res.list)) return false; // giữ form đang nhập
       if (entry.price > 0) rememberPrices([entry]);
       manageMaterialKey = null;
       manageMaterialSeed = false;
@@ -1922,8 +1939,8 @@
     host.querySelectorAll('.qcat-del').forEach(btn => btn.addEventListener('click', async () => {
       if (!await appConfirm('Xoá vật tư "' + btn.dataset.name + '" khỏi danh mục đã nhớ?',
         { danger: true })) return;
-      saveJSON(CATALOG_KEY, savedCatalog()
-        .filter(x => normalizeName(x.name) !== normalizeName(btn.dataset.name)));
+      if (!saveJSON(CATALOG_KEY, savedCatalog()
+        .filter(x => normalizeName(x.name) !== normalizeName(btn.dataset.name)))) return;
       if (manageMaterialKey
         && normalizeName(manageMaterialKey) === normalizeName(btn.dataset.name)) {
         manageMaterialKey = null;
@@ -1934,8 +1951,8 @@
     }));
     host.querySelectorAll('.qcat-price').forEach(inp => inp.addEventListener('change', () => {
       const price = parseMoney(inp.value);
-      saveJSON(CATALOG_KEY, upsertCatalogItem(savedCatalog(),
-        { name: inp.dataset.name, price }, Date.now(), false));
+      if (!saveJSON(CATALOG_KEY, upsertCatalogItem(savedCatalog(),
+        { name: inp.dataset.name, price }, Date.now(), false))) return;
       rememberPrices([{ name: inp.dataset.name, price }]);
       rerender();
       toastFn('Đã cập nhật giá đã nhớ cho ' + inp.dataset.name);
@@ -1957,38 +1974,46 @@
     return { stores: storeData(), prices: priceMemory(), quotes: savedQuotes(), customers: savedCustomers(), catalog: savedCatalog() };
   }
   function applyBackupData(data, mode) {
-    if (!data || typeof data !== 'object') return;
+    if (!data || typeof data !== 'object') return false;
+    const entries = [];
     if (mode === 'replace') {
-      if (data.stores) saveJSON(STORE_KEY, data.stores);
-      if (data.prices) saveJSON(PRICE_KEY, data.prices);
-      if (Array.isArray(data.quotes)) saveJSON(QUOTES_KEY, data.quotes);
-      if (Array.isArray(data.customers)) saveJSON(CUSTOMER_KEY, mergeCustomers([], data.customers));
-      if (Array.isArray(data.catalog)) saveJSON(CATALOG_KEY, mergeCatalog([], data.catalog));
+      if (data.stores) entries.push([STORE_KEY, data.stores]);
+      if (data.prices) entries.push([PRICE_KEY, data.prices]);
+      if (Array.isArray(data.quotes)) entries.push([QUOTES_KEY, data.quotes]);
+      if (Array.isArray(data.customers)) entries.push([CUSTOMER_KEY, mergeCustomers([], data.customers)]);
+      if (Array.isArray(data.catalog)) entries.push([CATALOG_KEY, mergeCatalog([], data.catalog)]);
     } else {
       if (data.stores && Array.isArray(data.stores.profiles)) {
         const sd = storeData();
         const ids = new Set(sd.profiles.map(p => p.id));
         data.stores.profiles.forEach(p => { if (p && p.id && !ids.has(p.id)) sd.profiles.push(p); });
         if (!sd.defaultId && data.stores.defaultId) sd.defaultId = data.stores.defaultId;
-        saveJSON(STORE_KEY, sd);
+        entries.push([STORE_KEY, sd]);
       }
-      if (data.prices) saveJSON(PRICE_KEY, { ...data.prices, ...priceMemory() });
+      if (data.prices) entries.push([PRICE_KEY, { ...data.prices, ...priceMemory() }]);
       if (Array.isArray(data.quotes)) {
         const existing = savedQuotes();
         const ids = new Set(existing.map(x => x.id));
-        saveJSON(QUOTES_KEY, existing.concat(data.quotes.filter(x => x && !ids.has(x.id))));
+        entries.push([QUOTES_KEY, existing.concat(data.quotes.filter(x => x && !ids.has(x.id)))]);
       }
       if (Array.isArray(data.customers)) {
-        saveJSON(CUSTOMER_KEY, mergeCustomers(savedCustomers(), data.customers));
+        entries.push([CUSTOMER_KEY, mergeCustomers(savedCustomers(), data.customers)]);
       }
       if (Array.isArray(data.catalog)) {
-        saveJSON(CATALOG_KEY, mergeCatalog(savedCatalog(), data.catalog));
+        entries.push([CATALOG_KEY, mergeCatalog(savedCatalog(), data.catalog)]);
       }
     }
+    const store = (typeof window !== 'undefined' && window.HvacStorage) ||
+      (typeof globalThis !== 'undefined' && globalThis.HvacStorage);
+    const ok = store && store.saveMany
+      ? store.saveMany(entries)
+      : entries.every(([k, v]) => saveJSON(k, v));
+    if (!ok) return false; // app.js quay lui toàn bộ, không khôi phục một phần
     current = blankQuote();
     editingQuoteId = null;
     editingCustomerId = null;
     renderQuoteTool();
+    return true;
   }
 
   return {
@@ -2003,6 +2028,7 @@
     initQuoteTool, renderCustomers, renderMaterials, renderStoreSettings,
     savedQuotesCount, savedQuotesCardHtml, bindSavedQuotesEvents,
     defaultStoreName, defaultStoreProfile, saveDefaultStore, getBackupData, applyBackupData,
+    refresh: () => { if (current) renderQuoteTool(); },
     QUOTE_TYPES, quoteTypeOf, quoteTypeLabel, quoteTitle, presetItemsFor, itemsAreUntouchedPresets,
     resolveQuoteStore
   };

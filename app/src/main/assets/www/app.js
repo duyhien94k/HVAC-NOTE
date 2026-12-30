@@ -129,6 +129,7 @@
 
   // ==================== HELPERS ====================
   function loadJSON(key, fallback) {
+    if (window.HvacStorage) return window.HvacStorage.loadJSON(key, fallback);
     try {
       const raw = localStorage.getItem(key);
       return raw ? JSON.parse(raw) : fallback;
@@ -137,10 +138,17 @@
     }
   }
 
+  // Trả true/false (storage.js): lỗi ghi (đầy bộ nhớ…) được báo tiếng Việt
+  // qua toast, không còn nuốt lỗi. Luồng lưu quan trọng phải kiểm tra kết
+  // quả và không báo "đã lưu" khi trả false.
   function saveJSON(key, value) {
+    if (window.HvacStorage) return window.HvacStorage.saveJSON(key, value);
     try {
       localStorage.setItem(key, JSON.stringify(value));
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   function normalizeVi(str) {
@@ -208,14 +216,25 @@
   }
 
   let toastTimer = null;
-  function showToast(msg) {
+  function showToast(msg, durationMs) {
     const el = document.getElementById('toast');
     if (!el) return;
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
+    toastTimer = setTimeout(() => el.classList.remove('show'), durationMs || 2300);
   }
+
+  // Lỗi lưu trữ từ storage.js (kể cả khi jobs.js/quote.js lưu) hiện toast
+  // tiếng Việt đủ lâu để đọc; CustomEvent là đường dự phòng.
+  if (window.HvacStorage && window.HvacStorage.setErrorHandler) {
+    window.HvacStorage.setErrorHandler(detail => {
+      if (detail && detail.message) showToast(detail.message, 5000);
+    });
+  }
+  window.addEventListener('hvac-storage-error', (e) => {
+    if (e.detail && e.detail.message) showToast(e.detail.message, 5000);
+  });
 
   function nativeVibrate() {
     try {
@@ -845,6 +864,7 @@
     }
     const q = normalizeVi(state.searchQuery);
     const tokens = q ? q.split(' ').filter(Boolean) : [];
+    const brandOrderMap = new Map(getAllBrands().map((br, i) => [br.id, i]));
 
     return all.filter(item => {
       if (state.selectedDevice !== 'all' && item.deviceType !== state.selectedDevice) return false;
@@ -895,8 +915,8 @@
       // machine type, natural code order (E1 < E2 < E10), then common
       // codes before model-specific ones.
       const brandOrder = id => {
-        const idx = getAllBrands().findIndex(br => br.id === id);
-        return idx === -1 ? 999 : idx;
+        const idx = brandOrderMap.has(id) ? brandOrderMap.get(id) : 999;
+        return idx;
       };
       const byBrand = brandOrder(a.brand) - brandOrder(b.brand);
       if (byBrand) return byBrand;
@@ -946,6 +966,74 @@
     `;
   }
 
+  // Render theo đợt: danh sách không lọc có ~2.800 thẻ, dựng hết một lần
+  // làm chậm máy yếu. Chỉ dựng CODE_RENDER_BATCH thẻ đầu, nút "Xem thêm"
+  // nối thêm từng đợt (không dựng lại thẻ cũ nên giữ vị trí cuộn và quay
+  // lại từ chi tiết vẫn nguyên số thẻ đã mở).
+  const CODE_RENDER_BATCH = 100;
+  let codeRenderLimit = CODE_RENDER_BATCH;
+  let codeRenderSignature = '';
+  let lastFilteredCodes = [];
+  let codeCountPrefix = '';
+
+  function codeListSignature(filtered) {
+    return [
+      state.selectedDevice, state.selectedBrand, state.selectedSystem,
+      state.selectedModel, state.blinkOnly ? '1' : '0', state.searchQuery,
+      filtered.length,
+      filtered.length ? filtered[0].id : '',
+      filtered.length ? filtered[filtered.length - 1].id : ''
+    ].join('|');
+  }
+
+  function updateCodeCountText() {
+    const countEl = document.getElementById('resultsCount');
+    if (!countEl) return;
+    const shown = Math.min(codeRenderLimit, lastFilteredCodes.length);
+    countEl.textContent = shown < lastFilteredCodes.length
+      ? `${codeCountPrefix} • đang hiện ${shown}/${lastFilteredCodes.length} thẻ`
+      : codeCountPrefix;
+  }
+
+  function codeLoadMoreHtml() {
+    const shown = Math.min(codeRenderLimit, lastFilteredCodes.length);
+    if (shown >= lastFilteredCodes.length) return '';
+    return `<div class="code-load-more" style="text-align:center;padding:14px 0;">
+      <button type="button" class="btn btn-secondary" id="btnCodeLoadMore">Xem thêm mã lỗi (đang hiện ${shown}/${lastFilteredCodes.length})</button>
+    </div>`;
+  }
+
+  function bindCodeLoadMore(listEl) {
+    const btn = document.getElementById('btnCodeLoadMore');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+      const from = Math.min(codeRenderLimit, lastFilteredCodes.length);
+      codeRenderLimit += CODE_RENDER_BATCH;
+      const next = lastFilteredCodes.slice(from, codeRenderLimit);
+      // Nối thẻ mới trước nút Xem thêm, chỉ gắn click cho thẻ mới.
+      const wrap = btn.closest('.code-load-more');
+      const tmp = document.createElement('div');
+      tmp.innerHTML = next.map(buildCodeCardHTML).join('');
+      const fresh = Array.from(tmp.children);
+      fresh.forEach(node => listEl.insertBefore(node, wrap));
+      fresh.forEach(node => {
+        node.addEventListener('click', () => openCodeDetail(node.dataset.id));
+        node.querySelectorAll('[data-brand-tag]').forEach(tag => {
+          tag.addEventListener('click', (e) => {
+            e.stopPropagation();
+            enterBrandSearch(tag.dataset.brandTag, tag.dataset.brandDevice);
+          });
+        });
+      });
+      if (codeRenderLimit >= lastFilteredCodes.length) {
+        wrap.remove();
+      } else {
+        btn.textContent = `Xem thêm mã lỗi (đang hiện ${Math.min(codeRenderLimit, lastFilteredCodes.length)}/${lastFilteredCodes.length})`;
+      }
+      updateCodeCountText();
+    });
+  }
+
   function renderCodeList() {
     updateDrawerCounts();
     const listEl = document.getElementById('codeList');
@@ -953,6 +1041,15 @@
     const resetBtn = document.getElementById('btnResetFilters');
     const filtered = getFilteredCodes();
     const total = countRealCodes(getAllCodes());
+
+    // Đổi lọc/tìm kiếm thì quay về đợt đầu; render lại cùng bộ lọc (vd sau
+    // khi đóng chi tiết, đổi yêu thích) giữ nguyên số thẻ đã mở thêm.
+    const signature = codeListSignature(filtered);
+    if (signature !== codeRenderSignature) {
+      codeRenderSignature = signature;
+      codeRenderLimit = CODE_RENDER_BATCH;
+    }
+    lastFilteredCodes = filtered;
 
     const isFiltered =
       state.selectedDevice !== 'all' ||
@@ -973,9 +1070,11 @@
     else if (state.selectedModel !== 'all') summaryParts.push(state.selectedModel);
     const devPrefix = summaryParts.length ? `${summaryParts.join(' › ')}: ` : '';
 
-    countEl.textContent = isFiltered
+    codeCountPrefix = isFiltered
       ? `${devPrefix}${countRealCodes(filtered)} mã phù hợp`
       : `Hiển thị tất cả ${countRealCodes(filtered)} / ${total} mã lỗi`;
+    countEl.textContent = codeCountPrefix;
+    updateCodeCountText();
 
     if (!filtered.length) {
       listEl.innerHTML = `
@@ -991,8 +1090,11 @@
       return;
     }
 
-    listEl.innerHTML = filtered.map(buildCodeCardHTML).join('');
+    listEl.innerHTML =
+      filtered.slice(0, codeRenderLimit).map(buildCodeCardHTML).join('') +
+      codeLoadMoreHtml();
     bindCardClicks(listEl);
+    bindCodeLoadMore(listEl);
   }
 
   function bindCardClicks(container) {
@@ -1017,14 +1119,13 @@
   }
 
   function toggleFavorite(id) {
-    if (state.favorites.includes(id)) {
-      state.favorites = state.favorites.filter(x => x !== id);
-      showToast('Đã bỏ khỏi mục Yêu thích');
-    } else {
-      state.favorites = [id, ...state.favorites];
-      showToast('Đã lưu vào mục Yêu thích');
-    }
-    saveJSON(STORAGE_KEYS.FAVORITES, state.favorites);
+    const wasFav = state.favorites.includes(id);
+    const next = wasFav
+      ? state.favorites.filter(x => x !== id)
+      : [id, ...state.favorites];
+    if (!saveJSON(STORAGE_KEYS.FAVORITES, next)) return; // toast lỗi đã hiện
+    state.favorites = next;
+    showToast(wasFav ? 'Đã bỏ khỏi mục Yêu thích' : 'Đã lưu vào mục Yêu thích');
     nativeVibrate();
     renderCodeList();
     if (state.activeTab === 'notebook') renderNotebook();
@@ -1169,7 +1270,7 @@
       } else {
         delete state.notes[id];
       }
-      saveJSON(STORAGE_KEYS.NOTES, state.notes);
+      if (!saveJSON(STORAGE_KEYS.NOTES, state.notes)) return; // giữ nguyên chữ đang nhập
       renderCodeList();
       showToast('Đã lưu ghi chú cá nhân');
       nativeVibrate();
@@ -2966,6 +3067,9 @@
     qrPayloads: [],
     qrIndex: 0,
     encodedString: '',
+    encodedEncrypted: false,
+    encodedDirty: true,
+    needsPassword: false,
     multiParts: {},
     multiTotal: 0,
     pendingRestoreObj: null,
@@ -3074,12 +3178,30 @@
     return 'HVACB1:' + uint8ToBase64Url(jsonBytes);
   }
 
-  async function decodeBackupPayload(token) {
+  async function decodeBackupPayload(token, password) {
     let str = (token || '').trim();
     if (str.length > BACKUP_MAX_BYTES) throw new Error('Mã sao lưu quá lớn (tối đa 10 MB)');
     const hashMatch = str.match(/#restore=([^\s&#]+)/);
     if (hashMatch) {
       str = decodeURIComponent(hashMatch[1]);
+    }
+    // File .json đã mã hoá là wrapper {"hvacBackup":"encrypted","token":"HVACENC1:..."}
+    if (str.startsWith('{')) {
+      try {
+        const wrapper = JSON.parse(str);
+        if (wrapper && typeof wrapper.token === 'string' &&
+            wrapper.token.trim().startsWith('HVACENC1:')) {
+          str = wrapper.token.trim();
+        }
+      } catch (_) { /* JSON thường sẽ được parse ở dưới */ }
+    }
+    if (str.startsWith('HVACENC1:')) {
+      if (!window.HvacBackupCrypto) {
+        throw new Error('Bản sao lưu đã mã hoá nhưng thiết bị không hỗ trợ giải mã (WebCrypto).');
+      }
+      // Sai mật khẩu / dữ liệu bị sửa: decryptText ném lỗi, không trả một phần.
+      const inner = await window.HvacBackupCrypto.decryptText(str, password || '');
+      return decodeBackupPayload(inner);
     }
     if (str.startsWith('HVACZ1:')) {
       if (typeof DecompressionStream !== 'function') {
@@ -3159,11 +3281,98 @@
     }
   }
 
-  async function refreshBackupQrExport() {
+  function backupEncryptSelected() {
+    const toggle = document.getElementById('backupEncryptToggle');
+    return !!(toggle && toggle.checked);
+  }
+
+  // Cảnh báo riêng tư trước MỖI lần xuất/chia sẻ bản sao lưu văn bản thuần
+  // (QR, copy mã, tải file, lưu/gửi ảnh QR): một lần cho mỗi lần xuất.
+  // Đã chọn mã hoá thì không cần cảnh báo này.
+  async function confirmPlaintextExport() {
+    if (backupEncryptSelected()) return true;
+    const message =
+      'Bản sao lưu KHÔNG mã hoá chứa dữ liệu riêng tư: tên, số điện thoại, ' +
+      'địa chỉ khách hàng, báo giá, công việc và ghi chú. Bất kỳ ai có mã QR ' +
+      'hoặc file này đều đọc được toàn bộ. Chỉ gửi/lưu ở nơi tin cậy, hoặc ' +
+      'bật "Mã hoá bản sao lưu bằng mật khẩu" ở trên. Tiếp tục xuất?';
+    if (typeof appConfirm !== 'function') return false; // không có hộp thoại thì không xuất
+    return appConfirm(message, {
+      title: 'Cảnh báo riêng tư',
+      confirmText: 'Tiếp tục xuất',
+      cancelText: 'Huỷ'
+    });
+  }
+
+  function readExportPassword() {
+    if (!backupEncryptSelected()) return '';
+    const pwEl = document.getElementById('backupEncryptPassword');
+    const pw2El = document.getElementById('backupEncryptPassword2');
+    const pw = pwEl ? pwEl.value : '';
+    const pw2 = pw2El ? pw2El.value : '';
+    if (!window.HvacBackupCrypto) {
+      throw new Error('Thiết bị/trình duyệt không hỗ trợ WebCrypto nên không mã hoá được.');
+    }
+    if (pw.length < 6) throw new Error('Mật khẩu sao lưu cần tối thiểu 6 ký tự.');
+    if (pw !== pw2) throw new Error('Hai lần nhập mật khẩu chưa khớp nhau.');
+    return pw;
+  }
+
+  // Mã sao lưu hiện tại (HVACZ1/HVACB1, hoặc HVACENC1 nếu chọn mã hoá).
+  // Chỉ tạo lại khi lựa chọn mã hoá/mật khẩu thay đổi (encodedDirty).
+  async function ensureBackupEncoded() {
+    if (backupRuntime.encodedString && !backupRuntime.encodedDirty) {
+      return backupRuntime.encodedString;
+    }
+    const password = readExportPassword();
+    const plain = await encodeBackupString(collectBackupObject());
+    backupRuntime.encodedString = password
+      ? await window.HvacBackupCrypto.encryptText(plain, password)
+      : plain;
+    backupRuntime.encodedEncrypted = !!password;
+    backupRuntime.encodedDirty = false;
+    return backupRuntime.encodedString;
+  }
+
+  // Xoá QR/mã đã tạo: mở tab xuất không tự hiện QR văn bản thuần nữa, và
+  // đổi lựa chọn mã hoá không để lại QR cũ trên màn hình.
+  function resetBackupExport(clearPasswords) {
+    backupRuntime.qrPayloads = [];
+    backupRuntime.qrIndex = 0;
+    backupRuntime.encodedString = '';
+    backupRuntime.encodedEncrypted = false;
+    backupRuntime.encodedDirty = true;
+    if (clearPasswords) {
+      ['backupEncryptPassword', 'backupEncryptPassword2'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+    }
+    const canvas = document.getElementById('backupQrCanvas');
+    if (canvas && canvas.getContext) {
+      const ctx = canvas.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    const pagerEl = document.getElementById('backupQrPager');
+    if (pagerEl) pagerEl.style.display = 'none';
+    const statusEl = document.getElementById('backupQrStatus');
+    if (statusEl) {
+      statusEl.textContent = 'Chọn mã hoá bằng mật khẩu (nên bật khi gửi qua Zalo/email) rồi bấm "Tạo mã QR sao lưu", hoặc tải file .json.';
+    }
+  }
+
+  async function refreshBackupQrExport(opts) {
+    if (!(opts && opts.alreadyWarned) && !await confirmPlaintextExport()) return false;
     const statusEl = document.getElementById('backupQrStatus');
     if (statusEl) statusEl.textContent = 'Đang tạo mã QR sao lưu...';
-    const encoded = await encodeBackupString(collectBackupObject());
-    backupRuntime.encodedString = encoded;
+    let encoded;
+    try {
+      encoded = await ensureBackupEncoded();
+    } catch (err) {
+      if (statusEl) statusEl.textContent = err.message || 'Không tạo được mã sao lưu.';
+      showToast(err.message || 'Không tạo được mã sao lưu', 4500);
+      return false;
+    }
     backupRuntime.qrIndex = 0;
 
     const urlPayload = `${PWA_RESTORE_BASE}#restore=${encoded}`;
@@ -3181,6 +3390,7 @@
       backupRuntime.qrPayloads = list;
     }
     renderActiveBackupQr();
+    return true;
   }
 
   function stopQrCamera() {
@@ -3229,14 +3439,24 @@
       return inspectRestoreInput(assembled);
     }
 
+    const looksEncrypted = trimmed.includes('HVACENC1:');
+    const pwWrap = document.getElementById('backupRestorePasswordWrap');
+    if (pwWrap) pwWrap.style.display = looksEncrypted ? 'block' : 'none';
+    const pwEl = document.getElementById('backupRestorePassword');
     try {
-      const parsed = await decodeBackupPayload(trimmed);
+      const parsed = await decodeBackupPayload(trimmed, pwEl ? pwEl.value : '');
       if (!parsed) throw new Error('Không nhận diện được định dạng sao lưu');
       backupRuntime.pendingRestoreObj = parsed;
+      backupRuntime.needsPassword = false;
+      if (pwWrap) pwWrap.style.display = 'none';
       prevEl.style.display = 'block';
       prevEl.innerHTML = `<strong>Dữ liệu hợp lệ:</strong> ${parsed.customCodes.length} mã lỗi • ${parsed.customBrands.length} hãng • ${parsed.customDevices.length} thiết bị • ${parsed.customSensors.length} đầu dò • ${(parsed.customTips || []).length} mẹo • ${Object.keys(parsed.notes).length} ghi chú • ${parsed.favorites.length} yêu thích.`;
     } catch (err) {
       backupRuntime.pendingRestoreObj = null;
+      backupRuntime.needsPassword =
+        looksEncrypted && (!err.code || err.code === 'HVAC_ENCRYPTED_NEEDS_PASSWORD' ||
+          err.code === 'HVAC_DECRYPT_FAILED');
+      if (pwWrap && looksEncrypted) pwWrap.style.display = 'block';
       prevEl.style.display = 'block';
       prevEl.innerHTML = `️ ${escapeHtml(err.message || 'Mã sao lưu hoặc JSON không hợp lệ')}`;
     }
@@ -3270,6 +3490,9 @@
             if (backupRuntime.pendingRestoreObj) {
               stopQrCamera();
               showToast('Đã đọc xong mã QR sao lưu!');
+            } else if (backupRuntime.needsPassword) {
+              stopQrCamera();
+              showToast('Mã QR đã mã hoá — nhập mật khẩu rồi bấm Phục hồi dữ liệu', 4500);
             } else if (backupRuntime.multiTotal > 1) {
               hint.textContent = `Đã quét ${Object.keys(backupRuntime.multiParts).length}/${backupRuntime.multiTotal} — đưa tiếp phần kế...`;
             }
@@ -3289,36 +3512,68 @@
     return Array.from(map.values());
   }
 
+  // Trả true chỉ khi mọi phần (app + báo giá + công việc) đã ghi xong.
+  // Ghi lỗi (đầy bộ nhớ…) thì quay lui về snapshot cũ, không khôi phục
+  // một phần và không báo thành công; dữ liệu đang nhập được giữ nguyên.
   function applyBackupObject(parsed, mode) {
-    if (!parsed) return;
+    if (!parsed) return false;
+    const next = {};
     if (mode === 'replace') {
-      state.customCodes = parsed.customCodes;
-      state.customBrands = parsed.customBrands;
-      state.customDevices = parsed.customDevices;
-      state.customSensors = parsed.customSensors;
-      state.customTips = parsed.customTips || [];
-      state.notes = parsed.notes;
-      state.favorites = parsed.favorites;
+      next.customCodes = parsed.customCodes;
+      next.customBrands = parsed.customBrands;
+      next.customDevices = parsed.customDevices;
+      next.customSensors = parsed.customSensors;
+      next.customTips = parsed.customTips || [];
+      next.notes = parsed.notes;
+      next.favorites = parsed.favorites;
     } else {
-      state.customCodes = mergeById(state.customCodes, parsed.customCodes);
-      state.customBrands = mergeById(state.customBrands, parsed.customBrands);
-      state.customDevices = mergeById(state.customDevices, parsed.customDevices);
-      state.customSensors = mergeById(state.customSensors, parsed.customSensors);
-      state.customTips = mergeById(state.customTips || [], parsed.customTips || []);
-      state.notes = { ...(state.notes || {}), ...(parsed.notes || {}) };
-      state.favorites = Array.from(new Set([...(parsed.favorites || []), ...(state.favorites || [])]));
+      next.customCodes = mergeById(state.customCodes, parsed.customCodes);
+      next.customBrands = mergeById(state.customBrands, parsed.customBrands);
+      next.customDevices = mergeById(state.customDevices, parsed.customDevices);
+      next.customSensors = mergeById(state.customSensors, parsed.customSensors);
+      next.customTips = mergeById(state.customTips || [], parsed.customTips || []);
+      next.notes = { ...(state.notes || {}), ...(parsed.notes || {}) };
+      next.favorites = Array.from(new Set([...(parsed.favorites || []), ...(state.favorites || [])]));
     }
 
-    saveJSON(STORAGE_KEYS.CUSTOM_CODES, state.customCodes);
-    saveJSON(STORAGE_KEYS.CUSTOM_BRANDS, state.customBrands);
-    saveJSON(STORAGE_KEYS.CUSTOM_DEVICES, state.customDevices);
-    saveJSON(STORAGE_KEYS.CUSTOM_SENSORS, state.customSensors);
-    saveJSON(STORAGE_KEYS.CUSTOM_TIPS, state.customTips);
-    saveJSON(STORAGE_KEYS.NOTES, state.notes);
-    saveJSON(STORAGE_KEYS.FAVORITES, state.favorites);
-    if (window.HVAC_QUOTE && parsed.quote) window.HVAC_QUOTE.applyBackupData(parsed.quote, mode);
-    if (window.HVAC_JOBS && parsed.jobs) window.HVAC_JOBS.applyBackupData(parsed.jobs, mode);
+    const appEntries = [
+      [STORAGE_KEYS.CUSTOM_CODES, next.customCodes],
+      [STORAGE_KEYS.CUSTOM_BRANDS, next.customBrands],
+      [STORAGE_KEYS.CUSTOM_DEVICES, next.customDevices],
+      [STORAGE_KEYS.CUSTOM_SENSORS, next.customSensors],
+      [STORAGE_KEYS.CUSTOM_TIPS, next.customTips],
+      [STORAGE_KEYS.NOTES, next.notes],
+      [STORAGE_KEYS.FAVORITES, next.favorites]
+    ];
+    // Khoá của quote.js/jobs.js để quay lui toàn bộ nếu một phần ghi lỗi.
+    const allKeys = appEntries.map(e => e[0]).concat([
+      'hvac_quote_stores_v1', 'hvac_quote_prices_v1', 'hvac_quotes_v1',
+      'hvac_quote_customers_v1', 'hvac_quote_catalog_v1', 'hvac_jobs_v1'
+    ]);
+    const snapshot = window.HvacStorage ? window.HvacStorage.snapshot(allKeys) : null;
+    const rollback = () => {
+      if (snapshot && window.HvacStorage) window.HvacStorage.restoreSnapshot(snapshot);
+      if (window.HVAC_QUOTE && window.HVAC_QUOTE.refresh) window.HVAC_QUOTE.refresh();
+      if (window.HVAC_JOBS && window.HVAC_JOBS.refresh) window.HVAC_JOBS.refresh();
+    };
 
+    const savedApp = window.HvacStorage
+      ? window.HvacStorage.saveMany(appEntries)
+      : appEntries.every(([k, v]) => saveJSON(k, v));
+    if (!savedApp) return false; // state chưa đổi, toast lỗi đã hiện
+
+    if (window.HVAC_QUOTE && parsed.quote &&
+        window.HVAC_QUOTE.applyBackupData(parsed.quote, mode) === false) {
+      rollback();
+      return false;
+    }
+    if (window.HVAC_JOBS && parsed.jobs &&
+        window.HVAC_JOBS.applyBackupData(parsed.jobs, mode) === false) {
+      rollback();
+      return false;
+    }
+
+    Object.assign(state, next);
     updateDrawerCounts();
     renderDeviceFilters();
     renderBrandChips();
@@ -3329,6 +3584,7 @@
     renderNTCTable();
     renderBackupStatsUI();
     nativeVibrate();
+    return true;
   }
 
   function switchBackupTab(tab) {
@@ -3339,13 +3595,19 @@
     document.getElementById('backup-panel-export').style.display = tab === 'export' ? 'block' : 'none';
     document.getElementById('backup-panel-import').style.display = tab === 'import' ? 'block' : 'none';
     if (tab !== 'import') stopQrCamera();
-    if (tab === 'export') refreshBackupQrExport();
+    if (tab === 'export') resetBackupExport(false);
   }
 
   function openBackupModal(initialTab, prefillRestoreText) {
     renderBackupStatsUI();
     backupRuntime.multiParts = {};
     backupRuntime.multiTotal = 0;
+    backupRuntime.needsPassword = false;
+    resetBackupExport(true);
+    const restorePw = document.getElementById('backupRestorePassword');
+    if (restorePw) restorePw.value = '';
+    const restorePwWrap = document.getElementById('backupRestorePasswordWrap');
+    if (restorePwWrap) restorePwWrap.style.display = 'none';
     if (prefillRestoreText) {
       document.getElementById('restoreInput').value = prefillRestoreText;
       inspectRestoreInput(prefillRestoreText);
@@ -3520,7 +3782,12 @@
     const searchInput = document.getElementById('searchInput');
     const clearBtn = document.getElementById('btnClearSearch');
 
+    let searchDebounceTimer = null;
     function syncAndSearch(val) {
+      if (searchDebounceTimer) {
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = null;
+      }
       state.searchQuery = val;
       searchInput.value = val;
       homeSearch.value = val;
@@ -3543,9 +3810,18 @@
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
-    // Search Input
+    // Search Input: debounce 180ms — gõ liên tục không lọc/dựng lại danh
+    // sách từng ký tự; ô tìm kiếm và nút xoá vẫn phản hồi ngay.
     searchInput.addEventListener('input', () => {
-      syncAndSearch(searchInput.value);
+      const val = searchInput.value;
+      state.searchQuery = val;
+      homeSearch.value = val;
+      clearBtn.classList.toggle('visible', val.length > 0);
+      if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        searchDebounceTimer = null;
+        renderCodeList();
+      }, 180);
     });
     clearBtn.addEventListener('click', () => {
       syncAndSearch('');
@@ -3803,25 +4079,63 @@
         renderActiveBackupQr();
       }
     });
-    document.getElementById('btnCopyBackupCode').addEventListener('click', () => {
-      const text = backupRuntime.qrPayloads.length === 1
-        ? backupRuntime.qrPayloads[0]
-        : backupRuntime.encodedString;
+    // Đổi lựa chọn mã hoá/mật khẩu: xoá QR cũ để không còn QR văn bản
+    // thuần (hoặc mật khẩu cũ) trên màn hình.
+    const encryptToggle = document.getElementById('backupEncryptToggle');
+    if (encryptToggle) encryptToggle.addEventListener('change', () => {
+      const fields = document.getElementById('backupEncryptFields');
+      if (fields) fields.style.display = encryptToggle.checked ? 'block' : 'none';
+      resetBackupExport(!encryptToggle.checked);
+    });
+    ['backupEncryptPassword', 'backupEncryptPassword2'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', () => resetBackupExport(false));
+    });
+    document.getElementById('btnGenerateBackupQr').addEventListener('click', () => {
+      refreshBackupQrExport();
+    });
+    document.getElementById('btnCopyBackupCode').addEventListener('click', async () => {
+      if (!await confirmPlaintextExport()) return;
+      let text;
+      try {
+        const encoded = await ensureBackupEncoded();
+        text = backupRuntime.qrPayloads.length === 1 &&
+            backupRuntime.qrPayloads[0].includes(encoded)
+          ? backupRuntime.qrPayloads[0]
+          : encoded;
+      } catch (err) {
+        showToast(err.message || 'Không tạo được mã sao lưu', 4500);
+        return;
+      }
       nativeCopy(text, 'Đã sao chép mã sao lưu (gửi sang máy mới để phục hồi)');
     });
-    document.getElementById('btnDownloadBackupJson').addEventListener('click', () => {
-      const jsonStr = JSON.stringify({
-        customCodes: state.customCodes,
-        customBrands: state.customBrands,
-        customDevices: state.customDevices,
-        customSensors: state.customSensors,
-        customTips: state.customTips || [],
-        notes: state.notes,
-        favorites: state.favorites,
-        quote: window.HVAC_QUOTE ? window.HVAC_QUOTE.getBackupData() : null,
-        jobs: window.HVAC_JOBS ? window.HVAC_JOBS.getBackupData() : null
-      }, null, 2);
-      const fname = `SoTayHVAC-Backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.getElementById('btnDownloadBackupJson').addEventListener('click', async () => {
+      if (!await confirmPlaintextExport()) return;
+      let jsonStr;
+      let fname = `SoTayHVAC-Backup-${new Date().toISOString().slice(0, 10)}.json`;
+      try {
+        if (backupEncryptSelected()) {
+          const token = await ensureBackupEncoded();
+          jsonStr = JSON.stringify(
+            { hvacBackup: 'encrypted', version: 1, token }, null, 2);
+          fname = `SoTayHVAC-Backup-MaHoa-${new Date().toISOString().slice(0, 10)}.json`;
+        } else {
+          jsonStr = JSON.stringify({
+            customCodes: state.customCodes,
+            customBrands: state.customBrands,
+            customDevices: state.customDevices,
+            customSensors: state.customSensors,
+            customTips: state.customTips || [],
+            notes: state.notes,
+            favorites: state.favorites,
+            quote: window.HVAC_QUOTE ? window.HVAC_QUOTE.getBackupData() : null,
+            jobs: window.HVAC_JOBS ? window.HVAC_JOBS.getBackupData() : null
+          }, null, 2);
+        }
+      } catch (err) {
+        showToast(err.message || 'Không tạo được file sao lưu', 4500);
+        return;
+      }
       if (window.AndroidBridge && typeof window.AndroidBridge.saveBackupFile === 'function') {
         const ok = window.AndroidBridge.saveBackupFile(fname, jsonStr, 'application/json');
         if (ok) {
@@ -3845,7 +4159,13 @@
         nativeCopy(jsonStr, 'Đã sao chép nội dung JSON sao lưu');
       }
     });
-    document.getElementById('btnSaveQrPng').addEventListener('click', () => {
+    document.getElementById('btnSaveQrPng').addEventListener('click', async () => {
+      if (!await confirmPlaintextExport()) return;
+      // Chưa tạo QR (hoặc vừa đổi mật khẩu) thì tạo trước, không cảnh báo lần hai.
+      if (!backupRuntime.qrPayloads.length &&
+          !await refreshBackupQrExport({ alreadyWarned: true })) {
+        return;
+      }
       const canvas = document.getElementById('backupQrCanvas');
       if (!canvas) return;
       const fname = `SoTayHVAC-QR-${backupRuntime.qrIndex + 1}.png`;
@@ -3895,6 +4215,10 @@
     document.getElementById('restoreInput').addEventListener('input', (e) => {
       inspectRestoreInput(e.target.value);
     });
+    const restorePwInput = document.getElementById('backupRestorePassword');
+    if (restorePwInput) restorePwInput.addEventListener('change', () => {
+      inspectRestoreInput(document.getElementById('restoreInput').value);
+    });
     document.getElementById('backupFileInput').addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
@@ -3920,7 +4244,16 @@
     });
     document.getElementById('btnApplyRestore').addEventListener('click', async () => {
       if (!backupRuntime.pendingRestoreObj) {
-        showToast('Vui lòng quét QR, chọn file .json hoặc dán mã hợp lệ trước');
+        // Bản sao lưu mã hoá: thử giải mã bằng mật khẩu vừa nhập trước.
+        const raw = document.getElementById('restoreInput').value;
+        if (raw && raw.includes('HVACENC1:')) {
+          await inspectRestoreInput(raw);
+        }
+      }
+      if (!backupRuntime.pendingRestoreObj) {
+        showToast(backupRuntime.needsPassword
+          ? 'Hãy nhập đúng mật khẩu của bản sao lưu đã mã hoá'
+          : 'Vui lòng quét QR, chọn file .json hoặc dán mã hợp lệ trước', 4500);
         return;
       }
       if (backupRuntime.restoreMode === 'replace' &&
@@ -3928,7 +4261,12 @@
             { title: 'Phục hồi ghi đè', confirmText: 'Ghi đè', danger: true })) {
         return;
       }
-      applyBackupObject(backupRuntime.pendingRestoreObj, backupRuntime.restoreMode);
+      if (!applyBackupObject(backupRuntime.pendingRestoreObj, backupRuntime.restoreMode)) {
+        // Ghi lỗi (đầy bộ nhớ…): giữ nguyên modal + mã/mật khẩu đang nhập,
+        // không báo thành công. Toast lỗi đã hiện từ storage.js.
+        showToast('Chưa phục hồi được — dữ liệu cũ vẫn nguyên, hãy giải phóng bộ nhớ rồi thử lại', 5000);
+        return;
+      }
       if (window.location.hash && window.location.hash.includes('restore=')) {
         try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (_) {}
       }

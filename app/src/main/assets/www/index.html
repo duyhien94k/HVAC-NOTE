@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#071324" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -1238,6 +1238,20 @@
 
         <!-- Panel 1: Export QR / JSON -->
         <div id="backup-panel-export">
+          <div class="form-group" style="margin-bottom:10px;">
+            <label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;">
+              <input type="checkbox" id="backupEncryptToggle" style="margin-top:3px;" />
+              <span><strong>Mã hoá bản sao lưu bằng mật khẩu</strong><br/>
+              <span style="font-size:12px;color:var(--text-secondary);">Nên bật khi gửi QR/file qua Zalo, email… Ai có mã QR/file mà không có mật khẩu sẽ không đọc được tên, SĐT, địa chỉ khách. Quên mật khẩu là không phục hồi được.</span></span>
+            </label>
+            <div id="backupEncryptFields" style="display:none;margin-top:10px;">
+              <label class="form-label" for="backupEncryptPassword">Mật khẩu sao lưu (tối thiểu 6 ký tự)</label>
+              <input type="password" id="backupEncryptPassword" class="form-control" autocomplete="new-password" placeholder="Nhập mật khẩu" />
+              <label class="form-label" for="backupEncryptPassword2" style="margin-top:8px;">Nhập lại mật khẩu</label>
+              <input type="password" id="backupEncryptPassword2" class="form-control" autocomplete="new-password" placeholder="Nhập lại mật khẩu" />
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary btn-block" id="btnGenerateBackupQr" style="margin-bottom:10px;"><span>Tạo mã QR sao lưu</span></button>
           <div class="qr-card">
             <div class="qr-canvas-frame">
               <canvas id="backupQrCanvas"></canvas>
@@ -1279,10 +1293,15 @@
 
           <div class="form-group">
             <label class="form-label">Hoặc dán mã sao lưu / Link QR / JSON</label>
-            <textarea id="restoreInput" class="form-control" style="min-height:90px;font-family:monospace;font-size:12px;" placeholder="Dán chuỗi HVACZ1:..., HVACB1:..., link #restore=... hoặc JSON vào đây..."></textarea>
+            <textarea id="restoreInput" class="form-control" style="min-height:90px;font-family:monospace;font-size:12px;" placeholder="Dán chuỗi HVACZ1:..., HVACB1:..., HVACENC1:... (đã mã hoá), link #restore=... hoặc JSON vào đây..."></textarea>
           </div>
 
           <div id="restorePreviewBox" style="display:none;margin-bottom:10px;" class="tip-callout"></div>
+
+          <div class="form-group" id="backupRestorePasswordWrap" style="display:none;">
+            <label class="form-label" for="backupRestorePassword">Mật khẩu bản sao lưu (bản sao lưu này đã được mã hoá)</label>
+            <input type="password" id="backupRestorePassword" class="form-control" autocomplete="current-password" placeholder="Nhập mật khẩu rồi bấm Phục hồi dữ liệu" />
+          </div>
 
           <div class="form-group">
             <label class="form-label">Chế độ phục hồi</label>
@@ -1584,6 +1603,8 @@
   <script src="confirm-dialog.js"></script>
   <script src="time-picker.js"></script>
   <script src="address-tools.js"></script>
+  <script src="storage.js"></script>
+  <script src="backup-crypto.js"></script>
   <script src="quote.js"></script>
   <script src="shsc.js"></script>
   <script src="jobs.js"></script>

@@ -742,7 +742,8 @@ console.log('jobs-polish ok');
         self.assertIn("onGeolocationPermissionsShowPrompt", java)
         self.assertIn("REQUEST_LOCATION_PERMISSION", java)
         self.assertIn("public boolean openExternalUrl(String url)", java)
-        self.assertIn('url.startsWith("https://www.google.com/maps/")', java)
+        self.assertIn('"www.google.com".equalsIgnoreCase(uri.getHost())', java)
+        self.assertIn('path.startsWith("/maps/")', java)
 
     def test_today_cell_no_overflow_label(self):
         # Ô hôm nay hiện Thứ như các ô khác + chấm nhỏ, không chữ "Hôm nay" tràn ô.
@@ -1966,7 +1967,7 @@ class AppIconBadgeTest(unittest.TestCase):
                       "nm.cancel(BADGE_NOTIFICATION_ID)",
                       "public boolean setAppBadgeCount(final int count)",
                       "public boolean postWorkNotificationWithCount",
-                      "pendingNotifCount = count",
+                      "pendingNotifCount = safeCount",
                       # đa launcher: Xiaomi/Samsung/Sony/HTC/vivo/Huawei/OPPO
                       "applyLauncherBadges(badge)",
                       "extraNotification",

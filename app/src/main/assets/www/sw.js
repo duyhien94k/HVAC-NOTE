@@ -17,6 +17,8 @@ const CORE_ASSETS = [
   './confirm-dialog.js',
   './time-picker.js',
   './address-tools.js',
+  './storage.js',
+  './backup-crypto.js',
   './quote.js',
   './shsc.js',
   './jobs.js',

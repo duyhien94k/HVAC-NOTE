@@ -867,8 +867,167 @@ public class MainActivity extends Activity {
             this.context = context;
         }
 
+        // ---- Validate tham số từ JS (bridge hardening) ----
+        // Mọi chuỗi qua bridge đều có trần độ dài đủ rộng cho dữ liệu hợp
+        // lệ (backup JSON tối đa ~10MB phía JS, báo giá PDF/Excel vài MB)
+        // nhưng chặn payload khổng lồ làm treo/đầy bộ nhớ native, và chặn
+        // ký tự điều khiển/CRLF ở các trường nhạy cảm (email, URL, tên file).
+        private static final int MAX_CLIPBOARD_CHARS = 12 * 1024 * 1024;
+        private static final int MAX_SHARE_TITLE_CHARS = 500;
+        private static final int MAX_SHARE_TEXT_CHARS = 100000;
+        private static final int MAX_EMAIL_ADDRESS_CHARS = 254;
+        private static final int MAX_EMAIL_SUBJECT_CHARS = 200;
+        private static final int MAX_EMAIL_BODY_CHARS = 20000;
+        private static final int MAX_EXTERNAL_URL_CHARS = 2048;
+        private static final int MAX_NOTIFICATION_TITLE_CHARS = 200;
+        private static final int MAX_NOTIFICATION_BODY_CHARS = 2000;
+        private static final int MAX_BADGE_COUNT = 9999;
+        private static final int MAX_REMINDERS_JSON_CHARS = 512 * 1024;
+        private static final int MAX_UPDATE_URL_CHARS = 2048;
+        private static final int MAX_TARGET_VERSION_CHARS = 64;
+        // versionCode hiện tại chỉ vài trăm và tăng theo commit; trần này
+        // chặn targetCode phi lý (vd Integer.MAX_VALUE) khoá chết OTA vì
+        // mọi bản thật sau đó đều bị coi là hạ cấp.
+        private static final int MAX_TARGET_VERSION_CODE = 10000000;
+        private static final int MAX_FILE_NAME_CHARS = 180;
+        private static final int MAX_BACKUP_CONTENT_CHARS = 12 * 1024 * 1024;
+        private static final int MAX_BASE64_IMAGE_CHARS = 16 * 1024 * 1024;
+        private static final int MAX_BASE64_FILE_CHARS = 32 * 1024 * 1024;
+        private static final int MAX_TOAST_CHARS = 500;
+        private static final int MAX_MIME_CHARS = 128;
+
+        private static boolean isValidText(String value, int maxChars, boolean allowEmpty) {
+            if (value == null || value.length() > maxChars) return false;
+            return allowEmpty || value.trim().length() > 0;
+        }
+
+        private static boolean hasControlChars(String value, boolean allowNewlineTab) {
+            if (value == null) return true;
+            for (int i = 0; i < value.length(); i++) {
+                char c = value.charAt(i);
+                if (allowNewlineTab && (c == '\n' || c == '\r' || c == '\t')) continue;
+                if (c < 0x20 || c == 0x7F) return true;
+            }
+            return false;
+        }
+
+        private static boolean isValidEmailAddress(String to) {
+            return isValidText(to, MAX_EMAIL_ADDRESS_CHARS, false)
+                    && !hasControlChars(to, false)
+                    && to.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
+        }
+
+        // Badge/count ngoài khoảng thì kẹp về [0, MAX_BADGE_COUNT] thay vì
+        // từ chối: số âm vẫn nghĩa là xoá badge như trước, số khổng lồ
+        // không tràn sang provider của launcher.
+        private static int clampBadgeCount(int count) {
+            if (count < 0) return 0;
+            return Math.min(count, MAX_BADGE_COUNT);
+        }
+
+        private static boolean isValidTargetVersionCode(int targetCode) {
+            return targetCode > 0 && targetCode <= MAX_TARGET_VERSION_CODE;
+        }
+
+        private static boolean isValidVersionLabel(String targetVer) {
+            return isValidText(targetVer, MAX_TARGET_VERSION_CHARS, false)
+                    && targetVer.matches("[A-Za-z0-9._+\\-]+");
+        }
+
+        private static boolean isValidUpdateUrl(String url) {
+            return isValidText(url, MAX_UPDATE_URL_CHARS, false)
+                    && !hasControlChars(url, false)
+                    && url.indexOf(' ') < 0;
+        }
+
+        // Chỉ Google Maps: parse Uri rồi kiểm tra từng thành phần thay vì
+        // so khớp tiền tố chuỗi (chặn userinfo/cổng lạ/host giả mạo).
+        private static boolean isAllowedMapsUrl(String url) {
+            if (!isValidText(url, MAX_EXTERNAL_URL_CHARS, false)
+                    || hasControlChars(url, false) || url.indexOf(' ') >= 0) {
+                return false;
+            }
+            try {
+                Uri uri = Uri.parse(url);
+                String path = uri.getPath();
+                int port = uri.getPort();
+                return "https".equalsIgnoreCase(uri.getScheme())
+                        && "www.google.com".equalsIgnoreCase(uri.getHost())
+                        && uri.getUserInfo() == null
+                        && (port == -1 || port == 443)
+                        && path != null && path.startsWith("/maps/");
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        // Tên file an toàn: bỏ ký tự lạ, bỏ dấu chấm dẫn đầu, chặn tên
+        // toàn dấu chấm ("...", "..") hoặc rỗng sau khi làm sạch.
+        private static String sanitizeFileName(String fileName) {
+            if (!isValidText(fileName, MAX_FILE_NAME_CHARS, false)
+                    || hasControlChars(fileName, false)) {
+                return null;
+            }
+            String safe = fileName.trim().replaceAll("[^A-Za-z0-9._-]", "_");
+            int start = 0;
+            while (start < safe.length() && safe.charAt(start) == '.') start++;
+            safe = safe.substring(start);
+            if (safe.length() == 0 || safe.replace(".", "").length() == 0) return null;
+            String base = safe;
+            int dot = safe.lastIndexOf('.');
+            if (dot > 0) base = safe.substring(0, dot);
+            if (base.replace(".", "").replace("_", "").replace("-", "").length() == 0) {
+                return null;
+            }
+            return safe;
+        }
+
+        // MIME theo allowlist: null/rỗng dùng mặc định như trước, giá trị
+        // ngoài danh sách (vd text/html, APK) bị từ chối (trả null).
+        private static String normalizeMimeType(String mimeType, String fallback,
+                                                String[] allowed) {
+            if (mimeType == null || mimeType.trim().length() == 0) return fallback;
+            if (mimeType.length() > MAX_MIME_CHARS || hasControlChars(mimeType, false)) {
+                return null;
+            }
+            String mime = mimeType.trim().toLowerCase();
+            int semi = mime.indexOf(';');
+            if (semi >= 0) mime = mime.substring(0, semi).trim();
+            for (int i = 0; i < allowed.length; i++) {
+                if (allowed[i].equals(mime)) return mime;
+            }
+            return null;
+        }
+
+        // Base64 (tuỳ chọn tiền tố data:...;base64,) có trần độ dài và chỉ
+        // chứa bảng chữ base64, chặn chuỗi rác khổng lồ vào bộ giải mã.
+        private static boolean isValidBase64Payload(String data, int maxChars) {
+            if (!isValidText(data, maxChars, false)) return false;
+            String payload = data;
+            int comma = data.indexOf(',');
+            if (comma >= 0) {
+                String prefix = data.substring(0, comma);
+                if (comma > MAX_MIME_CHARS + 16
+                        || !prefix.toLowerCase().startsWith("data:")
+                        || !prefix.toLowerCase().endsWith(";base64")) {
+                    return false;
+                }
+                payload = data.substring(comma + 1);
+            }
+            if (payload.trim().length() == 0) return false;
+            for (int i = 0; i < payload.length(); i++) {
+                char c = payload.charAt(i);
+                boolean ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+                        || (c >= '0' && c <= '9') || c == '+' || c == '/'
+                        || c == '=' || c == '\n' || c == '\r' || c == ' ' || c == '\t';
+                if (!ok) return false;
+            }
+            return true;
+        }
+
         @JavascriptInterface
         public void copyToClipboard(String text) {
+            if (!isValidText(text, MAX_CLIPBOARD_CHARS, false)) return;
             ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
             if (cm != null) {
                 cm.setPrimaryClip(ClipData.newPlainText("HVAC Error", text));
@@ -877,6 +1036,10 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void shareText(String title, String text) {
+            if (!isValidText(text, MAX_SHARE_TEXT_CHARS, false)) return;
+            if (title == null) title = "";
+            if (!isValidText(title, MAX_SHARE_TITLE_CHARS, true)
+                    || hasControlChars(title, false)) return;
             Intent intent = new Intent(Intent.ACTION_SEND);
             intent.setType("text/plain");
             intent.putExtra(Intent.EXTRA_SUBJECT, title);
@@ -888,6 +1051,15 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean openEmail(String to, String subject, String body) {
+            // Chặn CRLF/ký tự điều khiển trong địa chỉ + tiêu đề (header
+            // injection khi app mail ghép mailto), trần độ dài subject/body.
+            if (!isValidEmailAddress(to)) return false;
+            if (subject == null) subject = "";
+            if (body == null) body = "";
+            if (!isValidText(subject, MAX_EMAIL_SUBJECT_CHARS, true)
+                    || hasControlChars(subject, false)) return false;
+            if (!isValidText(body, MAX_EMAIL_BODY_CHARS, true)
+                    || hasControlChars(body, true)) return false;
             try {
                 Intent intent = new Intent(Intent.ACTION_SENDTO);
                 intent.setData(Uri.parse("mailto:"));
@@ -908,7 +1080,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean openExternalUrl(String url) {
             try {
-                if (url == null || !url.startsWith("https://www.google.com/maps/")) return false;
+                if (!isAllowedMapsUrl(url)) return false;
                 Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 context.startActivity(intent);
@@ -929,11 +1101,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean postWorkNotificationWithCount(final String title, final String body,
                                                      final int count) {
-            if (title == null || body == null) return false;
+            if (!isValidText(title, MAX_NOTIFICATION_TITLE_CHARS, false)
+                    || hasControlChars(title, false)) return false;
+            if (!isValidText(body, MAX_NOTIFICATION_BODY_CHARS, true)
+                    || hasControlChars(body, true)) return false;
+            final int safeCount = clampBadgeCount(count);
             if (!hasNotificationPermission()) {
                 pendingNotifTitle = title;
                 pendingNotifBody = body;
-                pendingNotifCount = count;
+                pendingNotifCount = safeCount;
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},
@@ -942,14 +1118,14 @@ public class MainActivity extends Activity {
                 });
                 return true;
             }
-            return postWorkNotificationInternal(title, body, count);
+            return postWorkNotificationInternal(title, body, safeCount);
         }
 
         // JS gọi mỗi khi số badge chuông thay đổi (mở app, lưu/hoàn thành
         // ca, Bỏ qua hôm nay) để số trên icon luôn khớp.
         @JavascriptInterface
         public boolean setAppBadgeCount(final int count) {
-            return setAppBadgeCountInternal(count);
+            return setAppBadgeCountInternal(clampBadgeCount(count));
         }
 
         // JS đẩy danh sách hẹn việc sắp tới (JSON) để native đặt báo
@@ -958,6 +1134,9 @@ public class MainActivity extends Activity {
         // quyền luôn để tới giờ còn hiện được.
         @JavascriptInterface
         public boolean scheduleAppointmentReminders(final String json) {
+            if (!isValidText(json, MAX_REMINDERS_JSON_CHARS, false)) return false;
+            String trimmed = json.trim();
+            if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) return false;
             boolean ok = AppointmentReminderReceiver.scheduleAll(context, json);
             if (ok && json != null && json.length() > 2
                     && !hasNotificationPermission()) {
@@ -1023,7 +1202,12 @@ public class MainActivity extends Activity {
         public boolean downloadAndApplyOtaVerified(final String zipUrl, final String targetVer,
                                                    final int targetCode, final String expectedSha256) {
             if (isPreviewBuildInternal()) return false;
-            if (expectedSha256 == null || !expectedSha256.trim().matches("(?i)[0-9a-f]{64}")) {
+            if (!isValidUpdateUrl(zipUrl) || !isValidVersionLabel(targetVer)
+                    || !isValidTargetVersionCode(targetCode)) {
+                return false;
+            }
+            if (expectedSha256 == null || expectedSha256.length() > MAX_TARGET_VERSION_CHARS
+                    || !expectedSha256.trim().matches("(?i)[0-9a-f]{64}")) {
                 return false;
             }
             return startOtaDownload(zipUrl, targetVer, targetCode, expectedSha256.trim().toLowerCase());
@@ -1032,6 +1216,8 @@ public class MainActivity extends Activity {
         private boolean startOtaDownload(final String zipUrl, final String targetVer,
                                          final int targetCode, final String expectedSha256) {
             if (isDownloadingApk) return false;
+            if (!isValidUpdateUrl(zipUrl) || !isValidVersionLabel(targetVer)
+                    || !isValidTargetVersionCode(targetCode)) return false;
             if (!UpdatePolicy.isAllowedOtaUrl(zipUrl)) return false;
             if (expectedSha256 == null
                     || !expectedSha256.matches("[0-9a-f]{64}")) return false;
@@ -1262,6 +1448,7 @@ public class MainActivity extends Activity {
         public boolean downloadAndInstallApk(final String apkUrl) {
             if (isPreviewBuildInternal()) return false;
             if (isDownloadingApk) return false;
+            if (!isValidUpdateUrl(apkUrl)) return false;
             if (!UpdatePolicy.isAllowedApkUrl(apkUrl)) return false;
             isDownloadingApk = true;
             pendingInstallAfterPermission = false;
@@ -1388,6 +1575,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void showToast(String msg) {
+            if (!isValidText(msg, MAX_TOAST_CHARS, false)) return;
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show();
         }
 
@@ -1403,9 +1591,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean saveBackupFile(String fileName, String content, String mimeType) {
-            if (fileName == null || fileName.length() == 0 || content == null) return false;
-            String safeName = fileName.replaceAll("[^A-Za-z0-9._-]", "_");
-            String safeMime = (mimeType != null && mimeType.length() > 0) ? mimeType : "application/json";
+            String safeName = sanitizeFileName(fileName);
+            if (safeName == null
+                    || !isValidText(content, MAX_BACKUP_CONTENT_CHARS, true)) return false;
+            String safeMime = normalizeMimeType(mimeType, "application/json",
+                    new String[]{"application/json", "text/plain", "text/csv"});
+            if (safeMime == null) return false;
             byte[] bytes;
             try {
                 bytes = content.getBytes("UTF-8");
@@ -1453,8 +1644,9 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean saveBase64Image(String fileName, String base64Data, boolean shareAfter) {
-            if (fileName == null || fileName.length() == 0 || base64Data == null || base64Data.length() == 0) return false;
-            String safeName = fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+            String safeName = sanitizeFileName(fileName);
+            if (safeName == null
+                    || !isValidBase64Payload(base64Data, MAX_BASE64_IMAGE_CHARS)) return false;
             try {
                 String clean = base64Data;
                 int comma = clean.indexOf(',');
@@ -1510,9 +1702,16 @@ public class MainActivity extends Activity {
         /** Lưu file nhị phân (PDF/Excel báo giá) từ JS (base64) vào Download/SoTayHVAC, tuỳ chọn mở chia sẻ. */
         @JavascriptInterface
         public boolean saveBase64File(String fileName, String base64Data, String mimeType, boolean shareAfter) {
-            if (fileName == null || fileName.length() == 0 || base64Data == null || base64Data.length() == 0) return false;
-            String safeName = fileName.replaceAll("[^A-Za-z0-9._-]", "_");
-            String safeMime = (mimeType != null && mimeType.length() > 0) ? mimeType : "application/octet-stream";
+            String safeName = sanitizeFileName(fileName);
+            if (safeName == null
+                    || !isValidBase64Payload(base64Data, MAX_BASE64_FILE_CHARS)) return false;
+            String safeMime = normalizeMimeType(mimeType, "application/octet-stream",
+                    new String[]{"application/pdf",
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            "application/vnd.ms-excel", "text/csv", "text/plain",
+                            "application/json", "image/png", "image/jpeg",
+                            "application/octet-stream"});
+            if (safeMime == null) return false;
             try {
                 String clean = base64Data;
                 int comma = clean.indexOf(',');

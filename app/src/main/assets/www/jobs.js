@@ -490,13 +490,24 @@
 
   // ---------- Storage ----------
   function loadJSON(key, fallback) {
+    const store = (typeof window !== 'undefined' && window.HvacStorage) ||
+      (typeof globalThis !== 'undefined' && globalThis.HvacStorage);
+    if (store) return store.loadJSON(key, fallback);
     try {
       const raw = localStorage.getItem(key);
       return raw ? JSON.parse(raw) : fallback;
     } catch (e) { return fallback; }
   }
+  // Trả true/false qua storage.js (báo lỗi tiếng Việt khi đầy bộ nhớ);
+  // luồng lưu công việc phải kiểm tra và không báo "đã lưu" khi false.
   function saveJSON(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+    const store = (typeof window !== 'undefined' && window.HvacStorage) ||
+      (typeof globalThis !== 'undefined' && globalThis.HvacStorage);
+    if (store) return store.saveJSON(key, value);
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) { return false; }
   }
   function savedJobs() { return sortJobs(loadJSON(JOBS_KEY, [])); }
   function dismissMap() { const m = loadJSON(DISMISS_KEY, {}); return (m && typeof m === 'object') ? m : {}; }
@@ -1210,7 +1221,7 @@
       }
       const jobs = savedJobs().map(j =>
         j.id === job.id ? rescheduleAppointment(j, date, time) : j);
-      saveJSON(JOBS_KEY, sortJobs(jobs));
+      if (!saveJSON(JOBS_KEY, sortJobs(jobs))) return; // giữ hộp thoại + ngày đang chọn
       // Hẹn lại thì bỏ dấu Bỏ qua hôm nay của hẹn này để nhắc theo lịch mới.
       const m = dismissMap();
       delete m[dismissKeyOf(job.id, 'appointment')];
@@ -1342,7 +1353,7 @@
         collectDraft();
         if (!await appConfirm('Huỷ hẹn của ' + (job.customerName || 'khách này') +
           '? Hẹn sẽ bị xoá hẳn và không nhắc nữa.', { danger: true })) return;
-        saveJSON(JOBS_KEY, savedJobs().filter(j => j.id !== job.id));
+        if (!saveJSON(JOBS_KEY, savedJobs().filter(j => j.id !== job.id))) return;
         const m = dismissMap();
         delete m[dismissKeyOf(job.id, 'appointment')];
         saveJSON(DISMISS_KEY, m);
@@ -1471,16 +1482,22 @@
       if (panelSource === 'maint-complete' && maintSourceId) {
         jobs = applyMaintenanceCompletion(jobs, maintSourceId, d);
       }
-      saveJSON(JOBS_KEY, sortJobs(jobs));
+      if (!saveJSON(JOBS_KEY, sortJobs(jobs))) {
+        // Chưa lưu được (đầy bộ nhớ…): giữ nguyên panel + dữ liệu đang
+        // nhập để thử lại, không báo "đã lưu". Toast lỗi đã hiện.
+        draft = d;
+        return;
+      }
+      let sideOk = true;
       // Vật tư đã thay được nhớ vào danh mục chung với báo giá (kèm giá).
       if (quote && quote.rememberCatalogItems && d.items && d.items.length) {
-        saveJSON(CATALOG_KEY, quote.rememberCatalogItems(loadJSON(CATALOG_KEY, []), d.items, now));
+        sideOk = saveJSON(CATALOG_KEY, quote.rememberCatalogItems(loadJSON(CATALOG_KEY, []), d.items, now)) && sideOk;
       }
       // Nhớ khách vào danh sách chung với báo giá.
       if (quote && quote.upsertCustomer && (d.customerName || d.customerPhone)) {
-        saveJSON(CUSTOMER_KEY, quote.upsertCustomer(loadJSON(CUSTOMER_KEY, []), {
+        sideOk = saveJSON(CUSTOMER_KEY, quote.upsertCustomer(loadJSON(CUSTOMER_KEY, []), {
           name: d.customerName, phone: d.customerPhone, address: d.customerAddress, note: ''
-        }, now));
+        }, now)) && sideOk;
       }
       editingId = null;
       maintSourceId = null;
@@ -1488,9 +1505,11 @@
       panelSource = 'new';
       draft = blankDraft();
       renderJobsPreservingScroll();
-      toastFn(isAppointment(d)
-        ? 'Đã lưu hẹn — xem ở Công cụ > Công việc / Lịch sử'
-        : 'Đã lưu ca — xem ở Công cụ > Lịch sử');
+      toastFn(!sideOk
+        ? 'Đã lưu ca, nhưng chưa nhớ được khách/vật tư vì bộ nhớ máy có vấn đề'
+        : isAppointment(d)
+          ? 'Đã lưu hẹn — xem ở Công cụ > Công việc / Lịch sử'
+          : 'Đã lưu ca — xem ở Công cụ > Lịch sử');
       if (jobReminders([sanitizeJob(d)]).length) maybeNotifyWork('save');
     });
     const cancelBtn = document.getElementById('jCancel');
@@ -1547,7 +1566,7 @@
         collectDraft();
         if (!await appConfirm('Xoá ca của ' + ((job && job.customerName) || 'khách này') + '?',
           { danger: true })) return;
-        saveJSON(JOBS_KEY, savedJobs().filter(j => j.id !== btn.dataset.id));
+        if (!saveJSON(JOBS_KEY, savedJobs().filter(j => j.id !== btn.dataset.id))) return;
         if (editingId === btn.dataset.id) { editingId = null; panelOpen = false; draft = blankDraft(); }
         renderJobsPreservingScroll();
         toastFn('Đã xoá ca');
@@ -1612,14 +1631,17 @@
 
   function getBackupData() { return { jobs: savedJobs() }; }
   function applyBackupData(data, mode) {
-    if (!data || !Array.isArray(data.jobs)) return;
-    saveJSON(JOBS_KEY, mode === 'replace' ? sortJobs(data.jobs) : mergeJobs(savedJobs(), data.jobs));
+    if (!data || !Array.isArray(data.jobs)) return false;
+    if (!saveJSON(JOBS_KEY, mode === 'replace' ? sortJobs(data.jobs) : mergeJobs(savedJobs(), data.jobs))) {
+      return false; // app.js sẽ quay lui các phần khác, không khôi phục một phần
+    }
     editingId = null;
     panelOpen = false;
     panelSource = 'new';
     selectedDay = todayIso();
     draft = blankDraft();
     renderJobs();
+    return true;
   }
 
   return {
