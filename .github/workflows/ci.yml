@@ -9,6 +9,8 @@ on:
       - "app/**"
       - "scripts/**"
       - "public_data/**"
+      - "tests/**"
+      - "build_apk.sh"
       - ".github/workflows/**"
 
 permissions:
@@ -51,3 +53,9 @@ jobs:
 
       - name: Unit tests
         run: python3 -m unittest discover -s tests -v
+
+      # Absolute size ceiling for the web bundle (limits live in
+      # scripts/build_common.py; APK/OTA are checked in their own
+      # workflows). Catches accidentally bundled large files early.
+      - name: Bundle size check (www)
+        run: python3 scripts/build_common.py check-size --kind www app/src/main/assets/www

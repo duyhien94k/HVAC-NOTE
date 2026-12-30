@@ -90,17 +90,14 @@ jobs:
           fi
 
           # Shared version source: same commit => same version in APK and PWA.
+          # fetch-depth: 0 above is mandatory: resolve_version.py refuses
+          # shallow clones so versionCode can never go backwards.
           python3 scripts/resolve_version.py --input-version "${INPUT_VER:-}" > build/ver.env
           source build/ver.env
-          python3 - "$VERSION_NAME" "$VERSION_CODE" <<'PY'
-          import re, sys
-          ver_name, ver_code = sys.argv[1], sys.argv[2]
-          manifest = open("app/src/main/AndroidManifest.xml", encoding="utf-8").read()
-          patched = re.sub(r'android:versionCode="\d+"', f'android:versionCode="{ver_code}"', manifest, count=1)
-          patched = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{ver_name}"', patched, count=1)
-          with open("build/AndroidManifest.xml", "w", encoding="utf-8") as f:
-              f.write(patched)
-          PY
+          python3 scripts/build_common.py patch-manifest \
+            --version "$VERSION_NAME" --code "$VERSION_CODE" \
+            --manifest app/src/main/AndroidManifest.xml \
+            --out build/AndroidManifest.xml
 
           if [ -n "${INPUT_NOTES:-}" ]; then
             NOTES_RAW="$INPUT_NOTES"
@@ -109,6 +106,12 @@ jobs:
           fi
           python3 scripts/generate_version.py --version "$VERSION_NAME" --code "$VERSION_CODE" --notes "$NOTES_RAW"
           printf '%s\n' "$NOTES_RAW" > build/release_notes.md
+          # Traceability: release notes record the exact commit built.
+          python3 scripts/build_common.py release-notes \
+            --notes-file build/release_notes.md \
+            --version "$VERSION_NAME" --code "$VERSION_CODE" \
+            --commit "$GITHUB_SHA" \
+            --apk "SoTayHVAC-v${VERSION_NAME}.apk"
 
           "$BT/aapt2" compile --dir app/src/main/res -o build/res_compiled/resources.zip
           "$BT/aapt2" link \
@@ -125,18 +128,21 @@ jobs:
 
           "$BT/d8" --min-api 24 --lib "$ANDROID_JAR" --output build build/classes/com/hvac/errorlookup/*.class
 
-          python3 - <<'PY'
-          import zipfile
-          with zipfile.ZipFile("build/unaligned.apk", "a", compression=zipfile.ZIP_DEFLATED) as zf:
-              zf.write("build/classes.dex", "classes.dex")
-          PY
+          python3 scripts/build_common.py add-to-zip \
+            --zip build/unaligned.apk --file build/classes.dex \
+            --arcname classes.dex
 
           "$BT/zipalign" -p -f 4 build/unaligned.apk build/aligned.apk
 
           FINAL_APK="dist/SoTayHVAC-v${VERSION_NAME}.apk"
           python3 scripts/sign_apk_v2.py build/aligned.apk "$FINAL_APK" keystore/hvac_release_rsa2048.json --require-existing-key
           "$BT/zipalign" -c 4 "$FINAL_APK"
-          ls -lh "$FINAL_APK"
+          # Size guard (limit in scripts/build_common.py) + checksum file
+          # published next to the APK so users can verify the download.
+          python3 scripts/build_common.py check-size --kind apk "$FINAL_APK"
+          python3 scripts/build_common.py sha256sums \
+            --out dist/SHA256SUMS "$FINAL_APK"
+          ls -lh "$FINAL_APK" dist/SHA256SUMS
 
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
@@ -146,7 +152,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: SoTayHVAC-APK
-          path: dist/*.apk
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS
           retention-days: 30
 
       - name: Publish APK to GitHub Releases
@@ -155,10 +163,10 @@ jobs:
         run: |
           TAG="v${VERSION_NAME}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$FINAL_APK" --clobber
+            gh release upload "$TAG" "$FINAL_APK" dist/SHA256SUMS --clobber
             gh release edit "$TAG" --title "Sổ Tay HVAC ${TAG}" --notes-file build/release_notes.md --latest
           else
-            gh release create "$TAG" "$FINAL_APK" \
+            gh release create "$TAG" "$FINAL_APK" dist/SHA256SUMS \
               --target main \
               --title "Sổ Tay HVAC ${TAG}" \
               --notes-file build/release_notes.md \

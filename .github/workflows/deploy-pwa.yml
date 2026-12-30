@@ -59,6 +59,16 @@ jobs:
           print("PWA CACHE_NAME:", tag, "VERSION:", ver_name, "CODE:", ver_code)
           PY
           python3 scripts/export_public_data.py --out app/src/main/assets/www/public_data
+          # OTA size guard + published checksum. SHA256SUMS is written
+          # after ota-www.zip is built, so it is deployed next to the zip
+          # on Pages (…/SHA256SUMS) without being inside the zip itself.
+          # The app already verifies otaSha256 from version.json; this
+          # file lets anyone verify the bundle manually.
+          python3 scripts/build_common.py check-size --kind ota \
+            app/src/main/assets/www/ota-www.zip
+          python3 scripts/build_common.py sha256sums \
+            --out app/src/main/assets/www/SHA256SUMS \
+            app/src/main/assets/www/ota-www.zip
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
