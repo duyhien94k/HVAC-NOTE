@@ -26,6 +26,13 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <queries>
+        <provider android:authorities="com.sec.badge" />
+        <provider android:authorities="com.huawei.android.launcher.settings" />
+        <provider android:authorities="com.android.badge" />
+        <provider android:authorities="com.miui.home.launcher.settings" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:hardwareAccelerated="true"

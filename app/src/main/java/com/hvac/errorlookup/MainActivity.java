@@ -527,6 +527,14 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean hasContentProvider(String authority) {
+        try {
+            return getPackageManager().resolveContentProvider(authority, 0) != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private boolean applyLauncherBadges(int count) {
         boolean applied = false;
         String pkg = getPackageName();
@@ -542,19 +550,21 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         // Samsung: badge provider.
-        try {
-            Uri uri = Uri.parse("content://com.sec.badge/apps");
-            ContentValues values = new ContentValues();
-            values.put("package", pkg);
-            values.put("class", cls);
-            values.put("badgecount", count);
-            int updated = getContentResolver().update(uri, values,
-                    "package=? AND class=?", new String[]{pkg, cls});
-            if (updated == 0 && count > 0) {
-                getContentResolver().insert(uri, values);
+        if (hasContentProvider("com.sec.badge")) {
+            try {
+                Uri uri = Uri.parse("content://com.sec.badge/apps");
+                ContentValues values = new ContentValues();
+                values.put("package", pkg);
+                values.put("class", cls);
+                values.put("badgecount", count);
+                int updated = getContentResolver().update(uri, values,
+                        "package=? AND class=?", new String[]{pkg, cls});
+                if (updated == 0 && count > 0) {
+                    getContentResolver().insert(uri, values);
+                }
+                applied = true;
+            } catch (Exception ignored) {
             }
-            applied = true;
-        } catch (Exception ignored) {
         }
         // Sony.
         try {
@@ -587,45 +597,49 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         // Huawei: badge provider.
-        try {
-            Bundle extras = new Bundle();
-            extras.putString("package", pkg);
-            extras.putString("class", cls);
-            extras.putInt("badgecount", count);
-            getContentResolver().call(
-                    Uri.parse("content://com.huawei.android.launcher.settings/badge/"),
-                    "change_badge", null, extras);
-            applied = true;
-        } catch (Exception ignored) {
+        if (hasContentProvider("com.huawei.android.launcher.settings")) {
+            try {
+                Bundle extras = new Bundle();
+                extras.putString("package", pkg);
+                extras.putString("class", cls);
+                extras.putInt("badgecount", count);
+                getContentResolver().call(
+                        Uri.parse("content://com.huawei.android.launcher.settings/badge/"),
+                        "change_badge", null, extras);
+                applied = true;
+            } catch (Exception ignored) {
+            }
         }
         // OPPO/ColorOS: provider badge (update, chưa có dòng thì insert),
         // call setAppBadgeCount và broadcast unsettledevent — ColorOS các
         // đời nhận khác nhau, gửi cả ba, lỗi từng cách thì bỏ qua.
-        try {
-            Uri badgeUri = Uri.parse("content://com.android.badge/badge");
-            ContentValues values = new ContentValues();
-            values.put("app_badge_count", count);
-            int updated = getContentResolver().update(badgeUri,
-                    values, "package_name=?", new String[]{pkg});
-            if (updated == 0) {
-                ContentValues insert = new ContentValues();
-                insert.put("package_name", pkg);
-                insert.put("class_name", cls);
-                insert.put("app_badge_count", count);
-                getContentResolver().insert(badgeUri, insert);
+        if (hasContentProvider("com.android.badge")) {
+            try {
+                Uri badgeUri = Uri.parse("content://com.android.badge/badge");
+                ContentValues values = new ContentValues();
+                values.put("app_badge_count", count);
+                int updated = getContentResolver().update(badgeUri,
+                        values, "package_name=?", new String[]{pkg});
+                if (updated == 0) {
+                    ContentValues insert = new ContentValues();
+                    insert.put("package_name", pkg);
+                    insert.put("class_name", cls);
+                    insert.put("app_badge_count", count);
+                    getContentResolver().insert(badgeUri, insert);
+                }
+                applied = true;
+            } catch (Exception ignored) {
             }
-            applied = true;
-        } catch (Exception ignored) {
-        }
-        try {
-            Bundle extras = new Bundle();
-            extras.putInt("app_badge_count", count);
-            extras.putString("package_name", pkg);
-            extras.putString("class_name", cls);
-            getContentResolver().call(Uri.parse("content://com.android.badge/badge"),
-                    "setAppBadgeCount", null, extras);
-            applied = true;
-        } catch (Exception ignored) {
+            try {
+                Bundle extras = new Bundle();
+                extras.putInt("app_badge_count", count);
+                extras.putString("package_name", pkg);
+                extras.putString("class_name", cls);
+                getContentResolver().call(Uri.parse("content://com.android.badge/badge"),
+                        "setAppBadgeCount", null, extras);
+                applied = true;
+            } catch (Exception ignored) {
+            }
         }
         try {
             Intent intent = new Intent("com.oppo.unsettledevent");
@@ -638,14 +652,16 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
         }
         // Xiaomi: launcher favorites provider (bổ trợ cho extraNotification).
-        try {
-            ContentValues values = new ContentValues();
-            values.put("itemCount", count);
-            getContentResolver().update(
-                    Uri.parse("content://com.miui.home.launcher.settings/favorites"),
-                    values, "intent LIKE ?", new String[]{"%" + pkg + "%"});
-            applied = true;
-        } catch (Exception ignored) {
+        if (hasContentProvider("com.miui.home.launcher.settings")) {
+            try {
+                ContentValues values = new ContentValues();
+                values.put("itemCount", count);
+                getContentResolver().update(
+                        Uri.parse("content://com.miui.home.launcher.settings/favorites"),
+                        values, "intent LIKE ?", new String[]{"%" + pkg + "%"});
+                applied = true;
+            } catch (Exception ignored) {
+            }
         }
         return applied;
     }
